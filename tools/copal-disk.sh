@@ -103,6 +103,7 @@ shared_biosboot() {  # <raw device> <dir> <disk name, for unmount-all>
     # <device> <dd operands...>: as this user if the device is writable
     # (an attached image usually is), through priv if not (a real card).
     # dd's own complaint is kept in $_w/err, so a refusal says why.
+    # shellcheck disable=SC2329  # called through _try, below
     _dd() { _dv=$1; shift; if [ -w "$_dv" ]; then dd "$@" 2>"$_w/err"; else priv dd "$@" 2>"$_w/err"; fi; }
     _rd() { if [ -r "$1" ]; then dd if="$1" of="$2" bs=512 count=1 2>/dev/null; else priv dd if="$1" of="$2" bs=512 count=1 2>/dev/null; fi; }
     _rd "$1" "$_w/mbr" || { rm -rf "$_w"; die "could not read sector 0 of $1"; }

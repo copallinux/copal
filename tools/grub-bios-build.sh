@@ -54,6 +54,7 @@ for _p in "$WORK"/*.apk; do
     # about the signature segment, which is harmless here.
     tar -xzf "$_p" -C "$WORK/root" 2>/dev/null || true
 done
+# shellcheck disable=SC2012  # one apk fetch just made, named by apk
 VERSION=$(cd "$WORK" && ls grub-bios-*.apk | sed 's/^grub-bios-//; s/\.apk$//')
 
 G="$WORK/root/usr/lib/grub/i386-pc"
@@ -72,6 +73,7 @@ _bl=$(od -An -tu1 -j 500 -N 1 "$OUT/core.img" | tr -d ' ')
 [ "$_bl" = 2 ] || { echo "grub-bios-build: core.img blocklist starts at $_bl, not 2" >&2; exit 1; }
 
 (cd "$OUT" && sha256sum boot.img core.img > SHA256SUMS)
+# shellcheck disable=SC2086,SC2116  # $(echo $MODULES) folds the list onto one line, on purpose
 cat > "$OUT/SOURCE" <<EOF
 GRUB $VERSION (Alpine packages grub and grub-bios, $(cat /etc/alpine-release 2>/dev/null || echo unknown) $(uname -m)),
 built by tools/grub-bios-build.sh on $(date -u +%Y-%m-%d).

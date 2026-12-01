@@ -1,0 +1,227 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-virgl -- give a virtual machine's desktop the host's GPU.
+#
+# Alpine builds Mesa without the virgl driver, on every architecture, so a
+# guest under UTM, QEMU, libvirt or GNOME Boxes draws its whole desktop on the
+# CPU with llvmpipe even when the host offers it a GPU. On the bench guest
+# (Apple M1, UTM) that was 22 ms a frame, Hyprland at 61-92% of a core, and
+# two framebuffers shown out of order while typing. With this prefix it was
+# 2.8 ms, 2%, and none (docs/virgl-hyprland-lab-report.md).
+#
+# What it does: builds the same Mesa release from Mesa's own tarball, checked
+# against the sha512 Alpine's APKBUILD carries, with the virgl and softpipe
+# drivers only, into /opt/copal/mesa-virgl. Nothing under /usr is touched;
+# /etc/profile.d/copal-vm-gfx.sh points a login at the prefix only when the
+# host offers VIRGL and the prefix is there, so removing either puts the
+# machine back on llvmpipe at the next login.
+#
+#   copal virgl              what this machine has and what this session uses
+#   doas copal virgl build   build and install the prefix (about 10 minutes)
+#   doas copal virgl build --if-offered
+#                            the same, but quietly nothing on a machine whose
+#                            GPU does not offer VIRGL (what stage 17 runs)
+#   doas copal virgl remove  delete the prefix
+#
+# Kept in tools/copal-virgl; `make sync-virgl` copies it into copal-prep.sh,
+# which writes it to /usr/local/bin/copal-virgl.
+
+set -u
+
+PREFIX=/opt/copal/mesa-virgl
+WORK=/var/tmp/copal-virgl
+LOG=/var/log/copal-virgl-build.log
+
+# The release and its checksum, as Alpine 3.24's main/mesa/APKBUILD has them.
+# A prefix of the same release as the system Mesa is the tested state; a newer
+# one is fine, an older one is not worth the risk. Bump both lines together.
+MESA_VERSION=26.1.6
+MESA_SHA512=6746b73f5b87e8ff3723eee586b4b5f033dbe6d13cd0309d743b7fa484c350268859ec8ff21aadcbca7a04070cdaa7828146dd28dde4b1935bb879891d687f0b
+MESA_URL=https://mesa.freedesktop.org/archive/mesa-$MESA_VERSION.tar.xz
+
+# Everything meson found on the bench build, by Alpine package name. Added as
+# one virtual package and deleted as one afterwards, so a package that was
+# already installed (stage 7's compilers) stays installed.
+BUILD_DEPS="build-base meson samurai pkgconf bison flex xz
+python3 py3-mako py3-yaml py3-packaging
+libdrm-dev eudev-dev zlib-dev zstd-dev expat-dev
+wayland-dev wayland-protocols xorgproto
+libx11-dev libxext-dev libxfixes-dev libxrandr-dev libxshmfence-dev
+libxxf86vm-dev libxcb-dev xcb-util-keysyms-dev"
+
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mcopal virgl:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# The virtio-gpu device, if this is a guest with one. The GPU driver binds on
+# the virtio bus, not PCI, so ask the driver for its devices.
+gpu_dev() {
+    for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -r "$_d/features" ] && { printf '%s\n' "$_d"; return 0; }
+    done
+    return 1
+}
+
+# VIRTIO_GPU_F_VIRGL is feature bit 0, and sysfs prints the negotiated
+# feature bits as a string of 0s and 1s, bit 0 first.
+offered() {
+    _d=$(gpu_dev) || return 1
+    [ "$(cut -c1 "$_d/features" 2>/dev/null)" = 1 ]
+}
+
+# A Mesa with the driver compiled in carries its functions by name; a Mesa
+# without it carries only the test hook's string. The day Alpine adds virgl,
+# this is how the prefix knows to step aside.
+has_virgl() {  # <libgallium path>
+    grep -aq virgl_bind_blend_state "$1" 2>/dev/null
+}
+system_has_virgl() {
+    for _g in /usr/lib/libgallium-*.so; do
+        [ -f "$_g" ] && has_virgl "$_g" && return 0
+    done
+    return 1
+}
+prefix_ok() {
+    [ -r "$PREFIX/lib/dri/virtio_gpu_dri.so" ] || return 1
+    for _g in "$PREFIX"/lib/libgallium-*.so; do
+        [ -f "$_g" ] && has_virgl "$_g" && return 0
+    done
+    return 1
+}
+
+cmd_status() {
+    if _d=$(gpu_dev); then
+        if offered; then
+            printf 'host GPU     virtio-gpu offers VIRGL (%s)\n' "${_d##*/}"
+        else
+            printf 'host GPU     virtio-gpu without VIRGL -- the host gives no 3D\n'
+            note "in UTM: Display > Emulated Display Card, a '-gl' device"
+        fi
+    else
+        printf 'host GPU     not a virtio-gpu guest -- virgl does not apply here\n'
+    fi
+    if system_has_virgl; then
+        printf 'system Mesa  has virgl -- this prefix is not needed\n'
+    else
+        printf 'system Mesa  no virgl (Alpine builds none)\n'
+    fi
+    if prefix_ok; then
+        printf 'prefix       %s, %s\n' "$PREFIX" "$(cat "$PREFIX/VERSION" 2>/dev/null || echo 'version unknown')"
+    elif [ -d "$PREFIX" ]; then
+        printf 'prefix       %s is incomplete -- doas copal virgl build\n' "$PREFIX"
+    else
+        printf 'prefix       not built -- doas copal virgl build\n'
+    fi
+    case "${LIBGL_DRIVERS_PATH:-}" in
+        "$PREFIX"/*) printf 'this login   on the prefix (virgl)\n' ;;
+        "")          printf 'this login   on the system Mesa\n' ;;
+        *)           printf 'this login   LIBGL_DRIVERS_PATH=%s (set by hand?)\n' "$LIBGL_DRIVERS_PATH" ;;
+    esac
+    if command -v eglinfo >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        _r=$(eglinfo -p wayland 2>/dev/null | sed -n 's/^OpenGL ES profile renderer: //p' | head -1)
+        [ -n "$_r" ] && printf 'renderer     %s\n' "$_r"
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || die "run it as root: doas copal virgl $1"
+}
+
+cmd_build() {
+    _quiet=0
+    [ "${1:-}" = --if-offered ] && _quiet=1
+    need_root build
+
+    if ! offered; then
+        [ "$_quiet" = 1 ] && return 0
+        warn "this machine's GPU does not offer VIRGL; the prefix would never be used."
+        note "Building anyway, for a guest that will be moved to a GL display."
+    fi
+    if system_has_virgl; then
+        say "Alpine's Mesa already has virgl; nothing to build"
+        [ -d "$PREFIX" ] && note "the old prefix in $PREFIX can go: doas copal virgl remove"
+        return 0
+    fi
+    if prefix_ok && grep -q "^Mesa $MESA_VERSION " "$PREFIX/VERSION" 2>/dev/null; then
+        say "Mesa $MESA_VERSION with virgl is already in $PREFIX"
+        return 0
+    fi
+
+    say "Building Mesa $MESA_VERSION with virgl into $PREFIX"
+    note "about 10 minutes on four cores; the log is $LOG"
+
+    mkdir -p "$WORK" || die "cannot create $WORK"
+    _free=$(df -Pm "$WORK" | awk 'NR==2 {print $4}')
+    [ "${_free:-0}" -ge 1200 ] || die "$WORK has ${_free:-0} MB free; the build needs 1200"
+
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet --virtual .copal-virgl-build $BUILD_DEPS \
+        || die "could not install the build tools (is the network up?)"
+
+    # From here on, the build tools come off again whatever happens.
+    trap 'apk del --quiet .copal-virgl-build >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+
+    _tar="$WORK/mesa-$MESA_VERSION.tar.xz"
+    wget -q -O "$_tar" "$MESA_URL" || die "could not download $MESA_URL"
+    printf '%s  %s\n' "$MESA_SHA512" "$_tar" | sha512sum -c - >/dev/null 2>&1 \
+        || die "mesa-$MESA_VERSION.tar.xz does not match Alpine's checksum -- not building it"
+    xz -dc "$_tar" | tar -x -C "$WORK" || die "could not unpack the tarball"
+
+    _src="$WORK/mesa-$MESA_VERSION"
+    _jobs=$(nproc 2>/dev/null || echo 2)
+    [ "$_jobs" -gt 1 ] && _jobs=$((_jobs - 1))
+
+    # Only what the bench build proved: virgl for the host's GPU, softpipe as
+    # the fallback a missing VIRGL would land on (LLVM is a 400 MB dependency
+    # for a path the login script never takes). No Vulkan, no video.
+    {
+        meson setup "$_src/build" "$_src" --prefix="$PREFIX" --buildtype=release \
+            -Dgallium-drivers=virgl,softpipe -Dvulkan-drivers= \
+            -Dplatforms=wayland,x11 -Dgbm=enabled -Degl=enabled \
+            -Dgles1=disabled -Dgles2=enabled -Dglx=dri -Dllvm=disabled \
+            -Dvideo-codecs= -Dgallium-va=disabled -Dgallium-rusticl=false \
+            -Dlibunwind=disabled -Dvalgrind=disabled \
+        && nice -n 10 ninja -C "$_src/build" -j "$_jobs" \
+        && DESTDIR="$WORK/dest" ninja -C "$_src/build" install
+    } > "$LOG" 2>&1 || {
+        tail -n 25 "$LOG" >&2
+        die "the build failed; the whole log is $LOG"
+    }
+
+    _new="$WORK/dest$PREFIX"
+    [ -r "$_new/lib/dri/virtio_gpu_dri.so" ] || die "the build installed no virtio_gpu_dri.so"
+    rm -rf "$_new/include" "$_new/share"
+    printf 'Mesa %s with virgl, softpipe; built %s\n' "$MESA_VERSION" "$(date '+%Y-%m-%d')" > "$_new/VERSION"
+
+    # Swap the whole directory in at once: a login part-way through sees the
+    # old prefix or the new one, never half of each.
+    mkdir -p "${PREFIX%/*}"
+    rm -rf "$PREFIX.old"
+    [ -d "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
+    mv "$_new" "$PREFIX" || { [ -d "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"; die "could not install $PREFIX"; }
+    rm -rf "$PREFIX.old"
+
+    say "Installed $PREFIX ($(du -sh "$PREFIX" | cut -f1))"
+    if offered; then
+        note "Log out and back in: the desktop will draw on the host's GPU."
+        note "'copal virgl' afterwards should say: this login on the prefix (virgl)."
+    fi
+}
+
+cmd_remove() {
+    need_root remove
+    [ -d "$PREFIX" ] || { say "No prefix in $PREFIX"; return 0; }
+    rm -rf "$PREFIX" "$PREFIX.old"
+    say "Removed $PREFIX; the next login draws with llvmpipe again"
+}
+
+case "${1:-}" in
+    ""|status)    cmd_status ;;
+    build)        shift; cmd_build "$@" ;;
+    remove)       cmd_remove ;;
+    -h|--help)    sed -n '5,30s/^# \{0,1\}//p' "$0" ;;
+    *)            printf 'copal virgl: unknown verb "%s" (status, build, remove)\n' "$1" >&2; exit 2 ;;
+esac

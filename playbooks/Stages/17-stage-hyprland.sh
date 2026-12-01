@@ -128,6 +128,24 @@ stage_hyprland() {
         esac
     done
 
+    # A virtual machine's GPU. Alpine's Mesa has no virgl driver, so a guest
+    # whose host offers one draws everything above on the CPU anyway: on the
+    # bench (M1, UTM) 22 ms a frame and typing shown out of order, against
+    # 2.8 ms and none with it (docs/virgl-hyprland-lab-report.md). copal-virgl
+    # builds a Mesa with the driver into /opt/copal/mesa-virgl -- only where
+    # the host offers VIRGL, and quietly nothing elsewhere -- and the login
+    # script configure_vm_graphics_env writes picks it up. Rewritten here too,
+    # so a guest whose stage 1 ran before the prefix existed gets the new one.
+    # Not fatal: a failed build leaves the machine on llvmpipe, as before.
+    for _g in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -e "$_g" ] && [ -x /usr/local/bin/copal-virgl ] || break
+        say "The host's GPU (virgl)"
+        configure_vm_graphics_env
+        sh /usr/local/bin/copal-virgl build --if-offered \
+            || warn "the virgl build failed -- the desktop stays on llvmpipe; 'doas copal virgl build' retries"
+        break
+    done
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark
@@ -149,16 +167,19 @@ stage_hyprland() {
     # The upstream tools, asked for by name so the day Alpine packages them
     # this stage starts using them without being edited -- the wrappers below
     # already prefer them. Today all three are expected to be missing.
-    try_add hyprpaper  || note "hyprpaper is not packaged -- swaybg paints the wallpaper instead"
-    try_add hyprshot   || note "hyprshot is not packaged -- grim + slurp take the screenshots"
+    add_if_packaged hyprpaper  || note "hyprpaper is not packaged -- swaybg paints the wallpaper instead"
+    add_if_packaged hyprshot   || note "hyprshot is not packaged -- grim + slurp take the screenshots"
     # hyprland-guiutils is hyprland-qtutils renamed; both are asked for so
     # whichever name a repository carries is the one that answers. It brings
     # hyprland-dialog, which is all the login-time warning is looking for --
     # and the .conf silences that warning either way, so this is a nicety.
-    try_add hyprland-guiutils || try_add hyprland-qtutils \
+    add_if_packaged hyprland-guiutils || add_if_packaged hyprland-qtutils \
         || note "hyprland-guiutils is not packaged -- its dialogs are unused here"
-    if ! try_add quickshell; then
-        warn "quickshell is not packaged in this Alpine release -- not even edge has it."
+    if command -v qs >/dev/null 2>&1; then
+        note "quickshell: $(command -v qs) -- the theme's taskbar and widgets"
+    elif ! add_if_packaged quickshell; then
+        note "quickshell is not packaged in this Alpine release (it builds from source:"
+        note "Qt 6.11 here is new enough; docs/THEME.md, section V-D)."
         note "The theme's radial taskbar, widgets and launcher are quickshell; without"
         note "it you get Antiquity's windows, terminal, notifications and wallpaper,"
         note "with wofi as the launcher. The quickshell configs are installed anyway:"
@@ -1364,7 +1385,7 @@ GUIDE
             # DIFFERENT modifier set; from the same one it was always a pair.
             chord = twin "," key
             if (chord in from && from[chord] != mods) {
-                printf "# SKIPPED (%s+%s already bound): %s\n", twin, key, mods
+                printf "# SKIPPED: %s+%s gets no twin; %s+%s is already the twin of %s+%s\n", mods, key, twin, key, from[chord], key
                 next
             }
             from[chord] = mods

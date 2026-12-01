@@ -855,6 +855,17 @@ sync-profile: | $(BUILDDIR)
 	@printf '  ok      orrery --profile-sshd -> $(PREP)\n'
 	@$(MAKE) --no-print-directory lint
 
+## sync-virgl: copy tools/copal-virgl into 'copal virgl' (install_frontdoor's heredoc).
+.PHONY: sync-virgl
+sync-virgl:
+	@python3 -c 'import sys;\
+	p=sys.argv[1];s=open(p).read();prog=open(sys.argv[2]).read();\
+	m="    cat > /usr/local/bin/copal-virgl.new <<\x27COPALVIRGL\x27\n";\
+	i=s.index(m)+len(m);j=s.index("\nCOPALVIRGL\n",i);\
+	open(p,"w").write(s[:i]+prog.rstrip("\n")+s[j:])' $(PREP) tools/copal-virgl
+	@printf '  ok      tools/copal-virgl -> $(PREP)\n'
+	@$(MAKE) --no-print-directory lint
+
 ## sync-firmware: copy orrery's tools/fleet-firmware.sh into 'copal firmware'.
 .PHONY: sync-firmware
 sync-firmware:
@@ -1226,6 +1237,15 @@ lint: | $(BUILDDIR)
 	           diff -u $(ORRERY_SRC)/tools/fleet-firmware.sh $(BUILDDIR)/.firmware.lint.sh | head -20; rm -f $(BUILDDIR)/.firmware.lint.sh; exit 1; }; \
 	 else printf '  skip    copal-firmware against orrery (no checkout at $(ORRERY_SRC))\n'; fi
 	@rm -f $(BUILDDIR)/.firmware.lint.sh
+	@sed -n "/^    cat > \/usr\/local\/bin\/copal-virgl.new <<'COPALVIRGL'$$/,/^COPALVIRGL$$/p" $(PREP) \
+	    | sed '1d;$$d' > $(BUILDDIR)/.virgl.lint.sh
+	@test -s $(BUILDDIR)/.virgl.lint.sh && sh -n $(BUILDDIR)/.virgl.lint.sh \
+	    || { printf '\033[31merror:\033[0m could not extract copal-virgl from $(PREP)\n'; exit 1; }
+	@cmp -s $(BUILDDIR)/.virgl.lint.sh tools/copal-virgl \
+	    && printf '  ok      copal-virgl matches tools/copal-virgl\n' \
+	    || { printf '\033[31merror:\033[0m copal-virgl has drifted from tools/copal-virgl -- run: make sync-virgl\n'; \
+	         diff -u tools/copal-virgl $(BUILDDIR)/.virgl.lint.sh | head -20; rm -f $(BUILDDIR)/.virgl.lint.sh; exit 1; }
+	@rm -f $(BUILDDIR)/.virgl.lint.sh
 	@if [ -f $(ORRERY_SRC)/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
 	    ( cd $(ORRERY_SRC) && cargo run --quiet -- --profile-sshd ) \
 	        > $(BUILDDIR)/.profile.orrery.conf 2>/dev/null; \

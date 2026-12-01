@@ -1067,6 +1067,7 @@ fi
 set -E
 # Only at the top level: with set -E the trap reaches $(...) too, where a
 # failing command does not end the build, and a STOPPED line there would lie.
+# shellcheck disable=SC2154  # _e is assigned inside the trap's own string
 trap '_e=$?; [ "$BASH_SUBSHELL" = 0 ] && printf "\ncopal-prep.sh: STOPPED at line %s (exit %s): %s\n" "$LINENO" "$_e" "$BASH_COMMAND" >&2' ERR
 # WORKDIR is honoured because it is what this variable used to be called and
 # scripted callers may still set it.
@@ -2160,6 +2161,13 @@ PROXYOPTS="none"
 APKREPOSOPTS="${CFG_APKREPOS:--1}"
 SSHDOPTS="-c openssh"
 NTPOPTS="-c chrony"
+# udev, not setup-alpine's default mdev. Both desktops find the keyboard and
+# mouse through libinput, and libinput finds them only in udev's database: under
+# mdev, Hyprland and X come up with a dead keyboard. setup-alpine switches to
+# mdev on EVERY run ('setup-devd -C mdev # just to bootstrap') and switches on
+# to DEVDOPTS once the mirrors work, so leaving this out turned a re-run of
+# stage 1 on the UTM guest (30 November 2026) into a desktop with no input.
+DEVDOPTS="udev"
 
 # The group list is what decides whether ${CFG_USER} can run X at all, so it is
 # not the throwaway line it looks like.
@@ -2283,6 +2291,7 @@ ANSWERS
 
 # The pool stage 1 draws a hostname from when answers.txt says 'random': one
 # name a line, the same 300 random_hostname picks from.
+# shellcheck disable=SC2020  # tr is given sets: a space or a newline becomes a newline
 hostname_pool | tr -s ' \n' '\n\n' | grep -v '^$' > "$MNT/waters.txt"
 
 # GRUB's BIOS boot code, again, as files: stage 3 writes it to a PC's own disk
@@ -2392,6 +2401,7 @@ UBUNTUCFG
     done
     if [ -s "$_ucfg.new" ]; then
         { printf '# Written by copal-prep.sh: Ubuntu, installed over the network.\n'
+          # shellcheck disable=SC2016  # the backquotes are text in a comment line, not a command
           printf '# Read by the menus with `source`; see copal-prep.sh, UBUNTU_NETBOOT.\n'
           cat "$_ucfg.new"; } > "$_ucfg"
         UBUNTU_OK=1
@@ -4099,6 +4109,15 @@ pkg_group_total() {  # <count> <seconds>
         "$(printf '%*s' "$_rule" '' | tr ' ' '-')" "$_sum"
 }
 
+# try_add for a package that may not exist in this release: asked of the
+# index first, quietly, so one Alpine has never carried costs a line of the
+# caller's choosing instead of a "failed" row and a warning on every run.
+# The day a repository carries it, this installs it like any other.
+add_if_packaged() {  # <package>
+    apk search -x "$1" 2>/dev/null | grep -q . || return 1
+    try_add "$1"
+}
+
 try_add() {
     _ok=0
     # x of m, where m is this call's package list. Counted before the loop so
@@ -5018,8 +5037,22 @@ WRITTEN_RECORD=/var/lib/copal/written
 # step to run, and every later run said "replaced a copy you had changed" of
 # a file nobody had touched. Found by redeploying the bench: two of them,
 # and both .bak files were byte for byte the files they were the backups of.
+#
+# foot.ini is the same story told by copal-terminal-theme, which replaces its
+# [colors-light], [colors-dark] and [cursor] sections whole, puts an
+# initial-color-theme line at the top and sets pad= -- right after stage 17
+# writes the file, and again on every theme switch. So those are left out of
+# its sum, and so are blank lines, which the theme's trimming moves. Found the
+# same way, on 1 December 2026: foot.ini and its .bak identical, "changed".
+# (footini is the name stage 17's source copy has in COPAL_TMP.)
 written_sum() {  # <file>
-    sed '/copal\/current\/colors\.css/d' "$1" 2>/dev/null | sha256sum | cut -d' ' -f1
+    case "$1" in
+        */foot.ini|*/footini)
+            awk '/^\[/ { insec = ($0 ~ /^\[(colors(-light|-dark)?|cursor)\]/) }
+                 /^(initial-color-theme|pad)=/ { next }
+                 !insec && NF' "$1" ;;
+        *)  sed '/copal\/current\/colors\.css/d' "$1" ;;
+    esac 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
 install_home_file() {  # <relative path> <source file>
@@ -6533,22 +6566,32 @@ draw_water() {
     fi
 }
 
-# SETUP_ANSWERS: the answer file setup-alpine is given. The card's own when it
-# names the host; otherwise a copy in /tmp with the name filled in, so the card
-# keeps saying 'random' for the next machine. A machine that has been set up
-# before keeps the name it has.
+# SETUP_ANSWERS: the answer file setup-alpine is given. A machine that has been
+# set up before keeps the name it has, WHATEVER the card says: the card's name
+# is for the first install, and a name given since -- by the Hostname screen,
+# by setup-hostname, by hand because another machine on the LAN had it -- is
+# the owner's later word. Until 1 December 2026 only a card saying 'random' was
+# overridden, so the UTM guest, whose card of 10 September still named
+# 'saskatchewan', was renamed back over the owner's choice by every stage 1
+# re-run, onto the name of the i7 already on the LAN. Otherwise: the card's own
+# file when it names the host, or a copy in /tmp with a drawn river, so the
+# card keeps saying 'random' for the next machine.
 setup_answers() {
     SETUP_ANSWERS=$ANSWERS
-    grep -q COPAL_RANDOM_WATER "$ANSWERS" || return 0
-    if apkovl_exists && [ -n "$(hostname 2>/dev/null)" ] && [ "$(hostname)" != localhost ]; then
-        _water=$(hostname)
-        note "Hostname: $_water, kept from this machine's saved configuration."
-    else
+    _cur=$(hostname 2>/dev/null)
+    case "$_cur" in ''|localhost|localhost.*|alpine|COPAL_RANDOM_WATER) _cur= ;; esac
+    if [ -n "$_cur" ] && { apkovl_exists || sys_installed || [ -f /etc/copal/version ]; }; then
+        _water=$_cur
+        note "Hostname: $_water, kept from this machine (answers.txt is for a first install)."
+    elif grep -q COPAL_RANDOM_WATER "$ANSWERS"; then
         _water=$(draw_water)
         note "Hostname: $_water, drawn at random for this machine (answers.txt says random)."
+    else
+        return 0
     fi
     SETUP_ANSWERS=/tmp/copal-setup-answers.txt
-    sed "s/COPAL_RANDOM_WATER/$_water/g" "$ANSWERS" > "$SETUP_ANSWERS"
+    sed -e "s/COPAL_RANDOM_WATER/$_water/g" \
+        -e "s/^HOSTNAMEOPTS=.*/HOSTNAMEOPTS=\"-n $_water\"/" "$ANSWERS" > "$SETUP_ANSWERS"
 }
 
 answers_pw_hash() {
@@ -6867,27 +6910,56 @@ configure_9p_share() {
 SHAREMSG
 }
 
-# ---------------------------------------- Qt Quick on a software GPU ---
+# ------------------------------------------ a virtual machine's GPU ---
 #
-# Alpine's Mesa carries no virgl driver on any architecture (the graphics lab
-# report), so every virtio-gpu guest renders with llvmpipe. Most programs do
-# not mind. Qt Quick does: MuseScore 4 dies with SIGSEGV inside the QML
-# renderer at startup, and with QT_QUICK_BACKEND=software it starts and runs.
-# The setting is harmless for Qt programs that do not use Quick, and it is
-# only written on a machine whose DRM card is virtio_gpu -- a Pi's V3D and a
-# PC's GPU keep the OpenGL scene graph they can actually drive.
+# Alpine's Mesa carries no virgl driver on any architecture, so every
+# virtio-gpu guest renders with llvmpipe, on the CPU, even when the host
+# offers it a GPU. On the bench guest that was 22 ms a frame and two
+# framebuffers shown out of order while typing (docs/display-refresh-lab-
+# report.md). 'copal virgl build', which stage 17 runs, builds a Mesa with the
+# driver into /opt/copal/mesa-virgl; with it, 2.8 ms and none out of order
+# (docs/virgl-hyprland-lab-report.md).
+#
+# The login script decides at EVERY login, not here, because both halves can
+# change after install: the prefix is built later (stage 17, or by hand), and
+# the VIRGL bit is the host's choice of display card, which can be changed in
+# UTM between boots. Either one missing and the login stays on the system
+# Mesa, exactly as before.
+#
+# Qt Quick: on llvmpipe MuseScore 4 dies with SIGSEGV inside the QML renderer
+# at startup, and with QT_QUICK_BACKEND=software it starts and runs. It stays
+# set under virgl too until MuseScore has been tried there (the lab report's
+# open tests). It is harmless for Qt programs that do not use Quick.
+#
+# Only written on a machine whose GPU is virtio_gpu -- a Pi's V3D and a PC's
+# GPU keep the system Mesa and the OpenGL scene graph they can actually drive.
 configure_vm_graphics_env() {
     # card0/device/driver is the PCI bus driver (virtio-pci); the GPU driver
     # is bound on the virtio bus, so ask that: a device under virtio_gpu.
     [ -n "$(ls /sys/bus/virtio/drivers/virtio_gpu 2>/dev/null | grep '^virtio')" ] || return 0
     cat > /etc/profile.d/copal-vm-gfx.sh <<'GFX'
-# Written by copal: this guest's GPU is virtio-gpu without virgl, i.e. llvmpipe.
-# Qt Quick's OpenGL scene graph crashes on it (MuseScore); its software
-# rasteriser does not.
+# Written by copal: this guest's GPU is virtio-gpu.
+#
+# With the host offering VIRGL (feature bit 0) and the prefix 'copal virgl
+# build' makes, everything that draws -- Hyprland, Xwayland, every program --
+# loads that Mesa and draws on the host's GPU. Otherwise the system Mesa's
+# llvmpipe, on the CPU. 'copal virgl' says which this login got.
+_cv=/opt/copal/mesa-virgl/lib
+for _cd in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+    if [ -r "$_cv/dri/virtio_gpu_dri.so" ] && [ "$(cut -c1 "$_cd/features" 2>/dev/null)" = 1 ]; then
+        export LD_LIBRARY_PATH="$_cv${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LIBGL_DRIVERS_PATH="$_cv/dri" GBM_BACKENDS_PATH="$_cv/gbm"
+    fi
+    break
+done
+unset _cv _cd
+
+# Qt Quick's OpenGL scene graph crashes on llvmpipe (MuseScore); its software
+# rasteriser does not. Kept under virgl until MuseScore is tried there.
 export QT_QUICK_BACKEND=software
 GFX
     chmod 0644 /etc/profile.d/copal-vm-gfx.sh
-    note "/etc/profile.d/copal-vm-gfx.sh -- QT_QUICK_BACKEND=software (virtio-gpu, no virgl)"
+    note "/etc/profile.d/copal-vm-gfx.sh -- the virgl Mesa when built and offered, else llvmpipe"
 }
 
 # ------------------------------------------------ the power button ---
@@ -7690,8 +7762,25 @@ STARTX
 # writes 'x11', stage 17 writes 'wayland', and whichever ran LAST owns the
 # console at the next boot -- which is the only rule anyone can predict.
 # Editing the one-word file flips it back without reinstalling anything.
+# udev, because both desktops need it: libinput reads the keyboard and mouse
+# out of udev's database, and under busybox mdev that database is empty -- the
+# desktop starts and no key reaches it. A machine whose stage 1 ran before
+# answers.txt said DEVDOPTS=udev, or whose owner chose mdev by hand, is put
+# back here, by stage 4 or stage 17, whichever sets the desktop up.
+ensure_udev() {
+    [ -e /etc/runlevels/sysinit/udev ] && return 0
+    command -v setup-devd >/dev/null 2>&1 || { warn "no setup-devd -- the desktop may get no keyboard (mdev, not udev)"; return 0; }
+    say "udev, for the desktop's keyboard and mouse"
+    if setup-devd udev; then
+        note "device manager is udev (was mdev) -- libinput can see the keyboard"
+    else
+        warn "setup-devd udev failed -- the desktop may get no keyboard; 'doas setup-devd udev' retries"
+    fi
+}
+
 configure_desktop_autostart() {  # [session command shown in the question, e.g. startx]
     _sess_word="${1:-startx}"
+    ensure_udev
 
     # The chooser is written unconditionally -- even when autostart is
     # declined, `copal-session` from a console login must start the right
@@ -8010,6 +8099,18 @@ AUTOLOGIN
             sed -i 's|^tty1::respawn:.*|tty1::respawn:/sbin/getty -n -l /usr/local/bin/copal-autologin 38400 tty1|' /etc/inittab
         else
             printf 'tty1::respawn:/sbin/getty -n -l /usr/local/bin/copal-autologin 38400 tty1\n' >> /etc/inittab
+        fi
+        # tty0 is not a terminal of its own: it is whichever VT is in front,
+        # and at boot that is tty1. Alpine's setup-disk adds a getty for each
+        # console= on the kernel line, so an install made with console=tty0
+        # gets 'tty0::respawn:/sbin/getty -L 0 tty0 vt100' -- a second getty
+        # on tty1 after all. It printed a login: prompt over the autologin, the
+        # desktop waited until that login's 60 s timeout hung the terminal up,
+        # and the UTM guest of 1 December 2026 came up 95 s late. The serial
+        # gettys (ttyAMA0, ttyS0) are real terminals and stay.
+        if grep -q '^tty0::' /etc/inittab; then
+            sed -i 's|^tty0::|#copal: tty0 is tty1 at boot# tty0::|' /etc/inittab
+            note "/etc/inittab -- the getty on tty0 (the front VT, i.e. tty1) commented out"
         fi
         note "/etc/inittab -- tty1 logs '$PI_USER' in automatically (.bak kept)"
     else
@@ -30362,6 +30463,24 @@ stage_hyprland() {
         esac
     done
 
+    # A virtual machine's GPU. Alpine's Mesa has no virgl driver, so a guest
+    # whose host offers one draws everything above on the CPU anyway: on the
+    # bench (M1, UTM) 22 ms a frame and typing shown out of order, against
+    # 2.8 ms and none with it (docs/virgl-hyprland-lab-report.md). copal-virgl
+    # builds a Mesa with the driver into /opt/copal/mesa-virgl -- only where
+    # the host offers VIRGL, and quietly nothing elsewhere -- and the login
+    # script configure_vm_graphics_env writes picks it up. Rewritten here too,
+    # so a guest whose stage 1 ran before the prefix existed gets the new one.
+    # Not fatal: a failed build leaves the machine on llvmpipe, as before.
+    for _g in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -e "$_g" ] && [ -x /usr/local/bin/copal-virgl ] || break
+        say "The host's GPU (virgl)"
+        configure_vm_graphics_env
+        sh /usr/local/bin/copal-virgl build --if-offered \
+            || warn "the virgl build failed -- the desktop stays on llvmpipe; 'doas copal virgl build' retries"
+        break
+    done
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark
@@ -30383,16 +30502,19 @@ stage_hyprland() {
     # The upstream tools, asked for by name so the day Alpine packages them
     # this stage starts using them without being edited -- the wrappers below
     # already prefer them. Today all three are expected to be missing.
-    try_add hyprpaper  || note "hyprpaper is not packaged -- swaybg paints the wallpaper instead"
-    try_add hyprshot   || note "hyprshot is not packaged -- grim + slurp take the screenshots"
+    add_if_packaged hyprpaper  || note "hyprpaper is not packaged -- swaybg paints the wallpaper instead"
+    add_if_packaged hyprshot   || note "hyprshot is not packaged -- grim + slurp take the screenshots"
     # hyprland-guiutils is hyprland-qtutils renamed; both are asked for so
     # whichever name a repository carries is the one that answers. It brings
     # hyprland-dialog, which is all the login-time warning is looking for --
     # and the .conf silences that warning either way, so this is a nicety.
-    try_add hyprland-guiutils || try_add hyprland-qtutils \
+    add_if_packaged hyprland-guiutils || add_if_packaged hyprland-qtutils \
         || note "hyprland-guiutils is not packaged -- its dialogs are unused here"
-    if ! try_add quickshell; then
-        warn "quickshell is not packaged in this Alpine release -- not even edge has it."
+    if command -v qs >/dev/null 2>&1; then
+        note "quickshell: $(command -v qs) -- the theme's taskbar and widgets"
+    elif ! add_if_packaged quickshell; then
+        note "quickshell is not packaged in this Alpine release (it builds from source:"
+        note "Qt 6.11 here is new enough; docs/THEME.md, section V-D)."
         note "The theme's radial taskbar, widgets and launcher are quickshell; without"
         note "it you get Antiquity's windows, terminal, notifications and wallpaper,"
         note "with wofi as the launcher. The quickshell configs are installed anyway:"
@@ -31598,7 +31720,7 @@ GUIDE
             # DIFFERENT modifier set; from the same one it was always a pair.
             chord = twin "," key
             if (chord in from && from[chord] != mods) {
-                printf "# SKIPPED (%s+%s already bound): %s\n", twin, key, mods
+                printf "# SKIPPED: %s+%s gets no twin; %s+%s is already the twin of %s+%s\n", mods, key, twin, key, from[chord], key
                 next
             }
             from[chord] = mods
@@ -36739,8 +36861,6 @@ auto_reboot() {
 
 # ------------------------------------------------------------------- menu ---
 [ -f "$ANSWERS" ] || die "missing $ANSWERS -- was this card written by copal-prep.sh?"
-grep -q "Raspberry Pi" /proc/device-tree/model 2>/dev/null \
-    || warn "this does not look like a Raspberry Pi -- setup-disk will behave differently"
 
 # --- how the automatic install starts, resumes, and is stopped -------------
 #
@@ -36941,6 +37061,11 @@ copal -- Copal Alpine Linux, on the machine itself.
                         the GPU, fwupd's devices; as root, each disk's SMART
                         health too. 'doas copal firmware --save' keeps the
                         report in /var/lib/fleet-firmware for orrery's probe
+  copal virgl           on a virtual machine: whether the host offers its GPU
+                        and whether the desktop is drawing on it. 'doas copal
+                        virgl build' builds the Mesa that lets it (stage 17
+                        does this by itself); 'doas copal virgl remove'
+                        undoes it
   copal fleet VERB ...  the fleet console, run from the checkout in ~/code/copal
                         (COPAL_CHECKOUT for another); 'copal fleet' alone lists
                         its verbs
@@ -37133,6 +37258,9 @@ cmd_update() {  # <ref-or-path> <check-only 0|1> <from-a-checkout 0|1>
     _mnt=$(dirname "$_cur")
     _remounted=0
     if ! touch "$_cur" 2>/dev/null; then
+        # Not root is the usual reason, and the one the user can act on: say
+        # that, not "read-only", which sends them looking at the disk.
+        [ "$(id -u)" = 0 ] || { [ "$_from" = 1 ] && _how="-U --from $_ref" || _how="-U $_ref"; die "installing into $_mnt needs root -- run: doas copal $_how"; }
         mount -o remount,rw "$_mnt" 2>/dev/null || die "$_mnt is read-only and would not remount"
         _remounted=1
     fi
@@ -37212,6 +37340,7 @@ fleet_console() {
 case "${1:-}" in
     fleet)        shift; fleet_console "$@" ;;
     firmware)     shift; exec sh /usr/local/bin/copal-firmware "$@" ;;
+    virgl)        shift; exec sh /usr/local/bin/copal-virgl "$@" ;;
     -U|--update)  shift; update_args 0 "$@" ;;
     --check)      shift; update_args 1 "$@" ;;
     --version|-V) cmd_version ;;
@@ -37526,6 +37655,241 @@ fi
 COPALFIRMWARE
     chmod 0755 /usr/local/bin/copal-firmware.new
     mv -f /usr/local/bin/copal-firmware.new /usr/local/bin/copal-firmware
+
+    # 'copal virgl': a Mesa with the virgl driver for a virtual machine's
+    # desktop, in /opt/copal/mesa-virgl (docs/virgl-hyprland-lab-report.md).
+    # Kept in tools/copal-virgl; `make sync-virgl` copies it here.
+    cat > /usr/local/bin/copal-virgl.new <<'COPALVIRGL'
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-virgl -- give a virtual machine's desktop the host's GPU.
+#
+# Alpine builds Mesa without the virgl driver, on every architecture, so a
+# guest under UTM, QEMU, libvirt or GNOME Boxes draws its whole desktop on the
+# CPU with llvmpipe even when the host offers it a GPU. On the bench guest
+# (Apple M1, UTM) that was 22 ms a frame, Hyprland at 61-92% of a core, and
+# two framebuffers shown out of order while typing. With this prefix it was
+# 2.8 ms, 2%, and none (docs/virgl-hyprland-lab-report.md).
+#
+# What it does: builds the same Mesa release from Mesa's own tarball, checked
+# against the sha512 Alpine's APKBUILD carries, with the virgl and softpipe
+# drivers only, into /opt/copal/mesa-virgl. Nothing under /usr is touched;
+# /etc/profile.d/copal-vm-gfx.sh points a login at the prefix only when the
+# host offers VIRGL and the prefix is there, so removing either puts the
+# machine back on llvmpipe at the next login.
+#
+#   copal virgl              what this machine has and what this session uses
+#   doas copal virgl build   build and install the prefix (about 10 minutes)
+#   doas copal virgl build --if-offered
+#                            the same, but quietly nothing on a machine whose
+#                            GPU does not offer VIRGL (what stage 17 runs)
+#   doas copal virgl remove  delete the prefix
+#
+# Kept in tools/copal-virgl; `make sync-virgl` copies it into copal-prep.sh,
+# which writes it to /usr/local/bin/copal-virgl.
+
+set -u
+
+PREFIX=/opt/copal/mesa-virgl
+WORK=/var/tmp/copal-virgl
+LOG=/var/log/copal-virgl-build.log
+
+# The release and its checksum, as Alpine 3.24's main/mesa/APKBUILD has them.
+# A prefix of the same release as the system Mesa is the tested state; a newer
+# one is fine, an older one is not worth the risk. Bump both lines together.
+MESA_VERSION=26.1.6
+MESA_SHA512=6746b73f5b87e8ff3723eee586b4b5f033dbe6d13cd0309d743b7fa484c350268859ec8ff21aadcbca7a04070cdaa7828146dd28dde4b1935bb879891d687f0b
+MESA_URL=https://mesa.freedesktop.org/archive/mesa-$MESA_VERSION.tar.xz
+
+# Everything meson found on the bench build, by Alpine package name. Added as
+# one virtual package and deleted as one afterwards, so a package that was
+# already installed (stage 7's compilers) stays installed.
+BUILD_DEPS="build-base meson samurai pkgconf bison flex xz
+python3 py3-mako py3-yaml py3-packaging
+libdrm-dev eudev-dev zlib-dev zstd-dev expat-dev
+wayland-dev wayland-protocols xorgproto
+libx11-dev libxext-dev libxfixes-dev libxrandr-dev libxshmfence-dev
+libxxf86vm-dev libxcb-dev xcb-util-keysyms-dev"
+
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mcopal virgl:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# The virtio-gpu device, if this is a guest with one. The GPU driver binds on
+# the virtio bus, not PCI, so ask the driver for its devices.
+gpu_dev() {
+    for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -r "$_d/features" ] && { printf '%s\n' "$_d"; return 0; }
+    done
+    return 1
+}
+
+# VIRTIO_GPU_F_VIRGL is feature bit 0, and sysfs prints the negotiated
+# feature bits as a string of 0s and 1s, bit 0 first.
+offered() {
+    _d=$(gpu_dev) || return 1
+    [ "$(cut -c1 "$_d/features" 2>/dev/null)" = 1 ]
+}
+
+# A Mesa with the driver compiled in carries its functions by name; a Mesa
+# without it carries only the test hook's string. The day Alpine adds virgl,
+# this is how the prefix knows to step aside.
+has_virgl() {  # <libgallium path>
+    grep -aq virgl_bind_blend_state "$1" 2>/dev/null
+}
+system_has_virgl() {
+    for _g in /usr/lib/libgallium-*.so; do
+        [ -f "$_g" ] && has_virgl "$_g" && return 0
+    done
+    return 1
+}
+prefix_ok() {
+    [ -r "$PREFIX/lib/dri/virtio_gpu_dri.so" ] || return 1
+    for _g in "$PREFIX"/lib/libgallium-*.so; do
+        [ -f "$_g" ] && has_virgl "$_g" && return 0
+    done
+    return 1
+}
+
+cmd_status() {
+    if _d=$(gpu_dev); then
+        if offered; then
+            printf 'host GPU     virtio-gpu offers VIRGL (%s)\n' "${_d##*/}"
+        else
+            printf 'host GPU     virtio-gpu without VIRGL -- the host gives no 3D\n'
+            note "in UTM: Display > Emulated Display Card, a '-gl' device"
+        fi
+    else
+        printf 'host GPU     not a virtio-gpu guest -- virgl does not apply here\n'
+    fi
+    if system_has_virgl; then
+        printf 'system Mesa  has virgl -- this prefix is not needed\n'
+    else
+        printf 'system Mesa  no virgl (Alpine builds none)\n'
+    fi
+    if prefix_ok; then
+        printf 'prefix       %s, %s\n' "$PREFIX" "$(cat "$PREFIX/VERSION" 2>/dev/null || echo 'version unknown')"
+    elif [ -d "$PREFIX" ]; then
+        printf 'prefix       %s is incomplete -- doas copal virgl build\n' "$PREFIX"
+    else
+        printf 'prefix       not built -- doas copal virgl build\n'
+    fi
+    case "${LIBGL_DRIVERS_PATH:-}" in
+        "$PREFIX"/*) printf 'this login   on the prefix (virgl)\n' ;;
+        "")          printf 'this login   on the system Mesa\n' ;;
+        *)           printf 'this login   LIBGL_DRIVERS_PATH=%s (set by hand?)\n' "$LIBGL_DRIVERS_PATH" ;;
+    esac
+    if command -v eglinfo >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        _r=$(eglinfo -p wayland 2>/dev/null | sed -n 's/^OpenGL ES profile renderer: //p' | head -1)
+        [ -n "$_r" ] && printf 'renderer     %s\n' "$_r"
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || die "run it as root: doas copal virgl $1"
+}
+
+cmd_build() {
+    _quiet=0
+    [ "${1:-}" = --if-offered ] && _quiet=1
+    need_root build
+
+    if ! offered; then
+        [ "$_quiet" = 1 ] && return 0
+        warn "this machine's GPU does not offer VIRGL; the prefix would never be used."
+        note "Building anyway, for a guest that will be moved to a GL display."
+    fi
+    if system_has_virgl; then
+        say "Alpine's Mesa already has virgl; nothing to build"
+        [ -d "$PREFIX" ] && note "the old prefix in $PREFIX can go: doas copal virgl remove"
+        return 0
+    fi
+    if prefix_ok && grep -q "^Mesa $MESA_VERSION " "$PREFIX/VERSION" 2>/dev/null; then
+        say "Mesa $MESA_VERSION with virgl is already in $PREFIX"
+        return 0
+    fi
+
+    say "Building Mesa $MESA_VERSION with virgl into $PREFIX"
+    note "about 10 minutes on four cores; the log is $LOG"
+
+    mkdir -p "$WORK" || die "cannot create $WORK"
+    _free=$(df -Pm "$WORK" | awk 'NR==2 {print $4}')
+    [ "${_free:-0}" -ge 1200 ] || die "$WORK has ${_free:-0} MB free; the build needs 1200"
+
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet --virtual .copal-virgl-build $BUILD_DEPS \
+        || die "could not install the build tools (is the network up?)"
+
+    # From here on, the build tools come off again whatever happens.
+    trap 'apk del --quiet .copal-virgl-build >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+
+    _tar="$WORK/mesa-$MESA_VERSION.tar.xz"
+    wget -q -O "$_tar" "$MESA_URL" || die "could not download $MESA_URL"
+    printf '%s  %s\n' "$MESA_SHA512" "$_tar" | sha512sum -c - >/dev/null 2>&1 \
+        || die "mesa-$MESA_VERSION.tar.xz does not match Alpine's checksum -- not building it"
+    xz -dc "$_tar" | tar -x -C "$WORK" || die "could not unpack the tarball"
+
+    _src="$WORK/mesa-$MESA_VERSION"
+    _jobs=$(nproc 2>/dev/null || echo 2)
+    [ "$_jobs" -gt 1 ] && _jobs=$((_jobs - 1))
+
+    # Only what the bench build proved: virgl for the host's GPU, softpipe as
+    # the fallback a missing VIRGL would land on (LLVM is a 400 MB dependency
+    # for a path the login script never takes). No Vulkan, no video.
+    {
+        meson setup "$_src/build" "$_src" --prefix="$PREFIX" --buildtype=release \
+            -Dgallium-drivers=virgl,softpipe -Dvulkan-drivers= \
+            -Dplatforms=wayland,x11 -Dgbm=enabled -Degl=enabled \
+            -Dgles1=disabled -Dgles2=enabled -Dglx=dri -Dllvm=disabled \
+            -Dvideo-codecs= -Dgallium-va=disabled -Dgallium-rusticl=false \
+            -Dlibunwind=disabled -Dvalgrind=disabled \
+        && nice -n 10 ninja -C "$_src/build" -j "$_jobs" \
+        && DESTDIR="$WORK/dest" ninja -C "$_src/build" install
+    } > "$LOG" 2>&1 || {
+        tail -n 25 "$LOG" >&2
+        die "the build failed; the whole log is $LOG"
+    }
+
+    _new="$WORK/dest$PREFIX"
+    [ -r "$_new/lib/dri/virtio_gpu_dri.so" ] || die "the build installed no virtio_gpu_dri.so"
+    rm -rf "$_new/include" "$_new/share"
+    printf 'Mesa %s with virgl, softpipe; built %s\n' "$MESA_VERSION" "$(date '+%Y-%m-%d')" > "$_new/VERSION"
+
+    # Swap the whole directory in at once: a login part-way through sees the
+    # old prefix or the new one, never half of each.
+    mkdir -p "${PREFIX%/*}"
+    rm -rf "$PREFIX.old"
+    [ -d "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
+    mv "$_new" "$PREFIX" || { [ -d "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"; die "could not install $PREFIX"; }
+    rm -rf "$PREFIX.old"
+
+    say "Installed $PREFIX ($(du -sh "$PREFIX" | cut -f1))"
+    if offered; then
+        note "Log out and back in: the desktop will draw on the host's GPU."
+        note "'copal virgl' afterwards should say: this login on the prefix (virgl)."
+    fi
+}
+
+cmd_remove() {
+    need_root remove
+    [ -d "$PREFIX" ] || { say "No prefix in $PREFIX"; return 0; }
+    rm -rf "$PREFIX" "$PREFIX.old"
+    say "Removed $PREFIX; the next login draws with llvmpipe again"
+}
+
+case "${1:-}" in
+    ""|status)    cmd_status ;;
+    build)        shift; cmd_build "$@" ;;
+    remove)       cmd_remove ;;
+    -h|--help)    sed -n '5,30s/^# \{0,1\}//p' "$0" ;;
+    *)            printf 'copal virgl: unknown verb "%s" (status, build, remove)\n' "$1" >&2; exit 2 ;;
+esac
+COPALVIRGL
+    chmod 0755 /usr/local/bin/copal-virgl.new
+    mv -f /usr/local/bin/copal-virgl.new /usr/local/bin/copal-virgl
 
     # The keys an update is checked against, if the card brought them. From
     # the card and from nowhere else: it is where this script came from, and
@@ -38921,6 +39285,7 @@ if [ "$PLATFORM" = pc ] && { [ "$ARCH" = x86_64 ] || [ "$ARCH" = x86 ]; } \
             printf '    ok      legacy BIOS: written on the second try\n'
         else
             BIOSBOOT_MISSING=1
+            # shellcheck disable=SC2154  # disk_to assigns _why by name (printf -v)
             printf '    MISSING legacy BIOS: %s\n' "$_why"
         fi
     fi
@@ -38937,7 +39302,7 @@ if [ "$BIOSBOOT_MISSING" -eq 1 ]; then
     warn "written. Put the card back in and, from this folder, run:"
     warn "    sh tools/copal-disk.sh biosboot $DISK vendor/grub-i386-pc"
     warn "    sh tools/copal-disk.sh biosboot-check $DISK vendor/grub-i386-pc"
-    warn "(the disk name may differ: diskutil list external physical)"
+    warn "(the disk name may differ: sh tools/copal-disk.sh list)"
     warn "================================================================"
 fi
 
