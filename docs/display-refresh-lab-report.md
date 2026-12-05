@@ -15,6 +15,12 @@ refresh" open and attributed it to the UTM host.*
 
 ---
 
+> **Update (5 Dec):** the ping-pong of §IV.F has a cause in Hyprland itself:
+> before 0.57 it decides "software renderer" from the KMS driver's name
+> (`virtio_gpu` here), so on llvmpipe it commits a frame before the frame is
+> drawn. It appears on bare metal too, on a server's Matrox. See
+> `docs/bosporus-display-lab-report.md` §IV.F–G and `copal glfinish`.
+>
 > **Outcome (30 Nov, 10:04):** fixed on the bench by moving Hyprland to the
 > host GPU through a virgl build of Mesa. Render time fell from 22.4 to 2.8 ms
 > and recorded backward steps from 71 to 0 in 1,368 frames. See

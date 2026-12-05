@@ -146,6 +146,19 @@ stage_hyprland() {
         break
     done
 
+    # A desktop drawn on the CPU: a server's BMC display (Matrox, ASPEED), or a
+    # guest without virgl. Hyprland before 0.57 hands the card a frame llvmpipe
+    # is still drawing, and the screen shows old and new frames in turn --
+    # typing that runs backwards: on bosporus's Matrox, until Hyprland waited
+    # (docs/bosporus-display-lab-report.md).
+    # copal-glfinish builds the small library copal-session gives Hyprland so
+    # that it waits; quietly nothing on a machine with a 3D GPU, or once
+    # Hyprland is 0.57. Not fatal: without it the desktop is as it was.
+    if [ -x /usr/local/bin/copal-glfinish ]; then
+        sh /usr/local/bin/copal-glfinish build --if-needed \
+            || warn "the glfinish library did not build -- typing may show old frames; 'doas copal glfinish build' retries"
+    fi
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark

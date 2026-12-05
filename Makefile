@@ -866,6 +866,17 @@ sync-virgl:
 	@printf '  ok      tools/copal-virgl -> $(PREP)\n'
 	@$(MAKE) --no-print-directory lint
 
+## sync-glfinish: copy tools/copal-glfinish into 'copal glfinish' (install_frontdoor's heredoc).
+.PHONY: sync-glfinish
+sync-glfinish:
+	@python3 -c 'import sys;\
+	p=sys.argv[1];s=open(p).read();prog=open(sys.argv[2]).read();\
+	m="    cat > /usr/local/bin/copal-glfinish.new <<\x27COPALGLFINISH\x27\n";\
+	i=s.index(m)+len(m);j=s.index("\nCOPALGLFINISH\n",i);\
+	open(p,"w").write(s[:i]+prog.rstrip("\n")+s[j:])' $(PREP) tools/copal-glfinish
+	@printf '  ok      tools/copal-glfinish -> $(PREP)\n'
+	@$(MAKE) --no-print-directory lint
+
 ## sync-firmware: copy orrery's tools/fleet-firmware.sh into 'copal firmware'.
 .PHONY: sync-firmware
 sync-firmware:
@@ -1246,6 +1257,15 @@ lint: | $(BUILDDIR)
 	    || { printf '\033[31merror:\033[0m copal-virgl has drifted from tools/copal-virgl -- run: make sync-virgl\n'; \
 	         diff -u tools/copal-virgl $(BUILDDIR)/.virgl.lint.sh | head -20; rm -f $(BUILDDIR)/.virgl.lint.sh; exit 1; }
 	@rm -f $(BUILDDIR)/.virgl.lint.sh
+	@sed -n "/^    cat > \/usr\/local\/bin\/copal-glfinish.new <<'COPALGLFINISH'$$/,/^COPALGLFINISH$$/p" $(PREP) \
+	    | sed '1d;$$d' > $(BUILDDIR)/.glfinish.lint.sh
+	@test -s $(BUILDDIR)/.glfinish.lint.sh && sh -n $(BUILDDIR)/.glfinish.lint.sh \
+	    || { printf '\033[31merror:\033[0m could not extract copal-glfinish from $(PREP)\n'; exit 1; }
+	@cmp -s $(BUILDDIR)/.glfinish.lint.sh tools/copal-glfinish \
+	    && printf '  ok      copal-glfinish matches tools/copal-glfinish\n' \
+	    || { printf '\033[31merror:\033[0m copal-glfinish has drifted from tools/copal-glfinish -- run: make sync-glfinish\n'; \
+	         diff -u tools/copal-glfinish $(BUILDDIR)/.glfinish.lint.sh | head -20; rm -f $(BUILDDIR)/.glfinish.lint.sh; exit 1; }
+	@rm -f $(BUILDDIR)/.glfinish.lint.sh
 	@if [ -f $(ORRERY_SRC)/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
 	    ( cd $(ORRERY_SRC) && cargo run --quiet -- --profile-sshd ) \
 	        > $(BUILDDIR)/.profile.orrery.conf 2>/dev/null; \

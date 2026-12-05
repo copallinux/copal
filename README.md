@@ -2145,6 +2145,7 @@ bindings, the account model, the SD-card wear analysis — is in
 | `docs/console-wrong-screen-lab-report.md` | A two-GPU laptop whose console went to a VGA port with nothing on it, and finishing the install over SSH. IEEE format |
 | `docs/legacy-bios-lab-report.md` | Legacy BIOS boot written from a Mac (GRUB's boot code by `dd`), the hostname drawn at each install, and the first login's message. IEEE format |
 | `docs/system-hardening-lab-report.md` | Update and lock-down review of the bench: PHP, Node and Python against upstream advisories, sshd, every enabled and dormant service, an eighteen-step checklist and suggested removals. IEEE format |
+| `docs/bosporus-display-lab-report.md` | Typing that ran backwards on a server's Matrox console: Hyprland before 0.57 hands the card a frame llvmpipe is still drawing, found from a terminal and fixed with `copal glfinish`; the card's VRAM as a screen recording; the twelveQuad drives. IEEE format |
 | `docs/FEATURE_GUIDE.md` | **A tour in pictures**: the process from the front door to the first login, each feature, why it exists and how it fits. Pictures in `docs/features/`, made by `tools/feature-guide.py` |
 | `docs/backlog.md` | **What is known and not yet done**, in order: twenty entries from the review, each with the check that closes it |
 

@@ -7845,13 +7845,36 @@ if [ "$(cat /etc/copal/session 2>/dev/null)" = wayland ] \
     # warning asks for.
     _hypr=Hyprland
     command -v start-hyprland >/dev/null 2>&1 && _hypr=start-hyprland
+    set -- "$_hypr"
+    # A FRAME DRAWN ON THE CPU, finished before the card shows it. Hyprland
+    # before 0.57 commits llvmpipe's frames while its threads are still
+    # drawing them, so a machine with no 3D GPU -- a server's BMC display, a
+    # guest without virgl -- shows old and new frames in turn: typing that
+    # runs backwards (docs/bosporus-display-lab-report.md). The library
+    # 'copal glfinish build' makes has Hyprland wait, on a software renderer
+    # only. It goes to the compositor alone: env sits after dbus-run-session,
+    # so the session bus never gets it, and inside Hyprland it takes itself
+    # out of LD_PRELOAD, so nothing the desktop starts inherits it. From 0.57
+    # Hyprland waits by itself and it is left out. COPAL_NO_GLFINISH=1 starts
+    # the desktop without it.
+    _gf=/usr/local/lib/copal-glfinish.so
+    if [ -r "$_gf" ] && [ -z "${COPAL_NO_GLFINISH:-}" ]; then
+        # 54 for 0.54.3, from apk's database; the binary if it is not a package.
+        _gm=$(awk '/^P:hyprland$/ { p = 1; next } p && /^V:/ { print substr($0, 3); exit } /^$/ { p = 0 }' \
+                  /lib/apk/db/installed 2>/dev/null)
+        [ -n "$_gm" ] || _gm=$(Hyprland --version 2>/dev/null | sed -n '1s/^Hyprland //p')
+        _gm=$(printf '%s\n' "$_gm" | sed -n 's/^0\.\([0-9][0-9]*\)\..*/\1/p')
+        if [ -n "$_gm" ] && [ "$_gm" -lt 57 ]; then
+            set -- env LD_PRELOAD="$_gf${LD_PRELOAD:+ $LD_PRELOAD}" "$_hypr"
+        fi
+    fi
     # mako, the portal and hyprpolkitagent all find each other over the
     # session bus; dbus-run-session gives the compositor and everything it
     # spawns one bus and tears it down with the session.
     if command -v dbus-run-session >/dev/null 2>&1; then
-        exec dbus-run-session "$_hypr"
+        exec dbus-run-session "$@"
     fi
-    exec "$_hypr"
+    exec "$@"
 fi
 
 # The X path. If the session says x11 but X's privileged helper has been left
@@ -30580,6 +30603,19 @@ stage_hyprland() {
         break
     done
 
+    # A desktop drawn on the CPU: a server's BMC display (Matrox, ASPEED), or a
+    # guest without virgl. Hyprland before 0.57 hands the card a frame llvmpipe
+    # is still drawing, and the screen shows old and new frames in turn --
+    # typing that runs backwards: on bosporus's Matrox, until Hyprland waited
+    # (docs/bosporus-display-lab-report.md).
+    # copal-glfinish builds the small library copal-session gives Hyprland so
+    # that it waits; quietly nothing on a machine with a 3D GPU, or once
+    # Hyprland is 0.57. Not fatal: without it the desktop is as it was.
+    if [ -x /usr/local/bin/copal-glfinish ]; then
+        sh /usr/local/bin/copal-glfinish build --if-needed \
+            || warn "the glfinish library did not build -- typing may show old frames; 'doas copal glfinish build' retries"
+    fi
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark
@@ -37165,6 +37201,11 @@ copal -- Copal Alpine Linux, on the machine itself.
                         virgl build' builds the Mesa that lets it (stage 17
                         does this by itself); 'doas copal virgl remove'
                         undoes it
+  copal glfinish        whether the desktop waits for a frame drawn on the
+                        CPU before the card shows it (Hyprland before 0.57
+                        does not: the screen ping-pongs). 'doas copal
+                        glfinish build' makes the library copal-session
+                        loads (stage 17 does this where it matters)
   copal fleet VERB ...  the fleet console, run from the checkout in ~/code/copal
                         (COPAL_CHECKOUT for another); 'copal fleet' alone lists
                         its verbs
@@ -37440,6 +37481,7 @@ case "${1:-}" in
     fleet)        shift; fleet_console "$@" ;;
     firmware)     shift; exec sh /usr/local/bin/copal-firmware "$@" ;;
     virgl)        shift; exec sh /usr/local/bin/copal-virgl "$@" ;;
+    glfinish)     shift; exec sh /usr/local/bin/copal-glfinish "$@" ;;
     -U|--update)  shift; update_args 0 "$@" ;;
     --check)      shift; update_args 1 "$@" ;;
     --version|-V) cmd_version ;;
@@ -37989,6 +38031,261 @@ esac
 COPALVIRGL
     chmod 0755 /usr/local/bin/copal-virgl.new
     mv -f /usr/local/bin/copal-virgl.new /usr/local/bin/copal-virgl
+
+    # 'copal glfinish': Hyprland before 0.57 hands a software-drawn frame to
+    # the card before llvmpipe has drawn it, and the screen ping-pongs between
+    # an old frame and a new one (docs/bosporus-display-lab-report.md).
+    # Kept in tools/copal-glfinish; `make sync-glfinish` copies it here.
+    cat > /usr/local/bin/copal-glfinish.new <<'COPALGLFINISH'
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-glfinish -- make Hyprland wait for a software-drawn frame to be drawn.
+#
+# Hyprland before 0.57 decides it renders in software by looking for
+# "llvmpipe" in the KMS driver's name, which is the display card's: mgag200,
+# ast, simpledrm, virtio_gpu. It never matches, so on a machine with no 3D GPU
+# Hyprland ends each frame with glFlush() where it means glFinish(), and
+# commits a buffer llvmpipe's threads are still drawing. The card then shows a
+# frame from two or three frames back, in alternation with the new one: the
+# ping-pong, typing that runs backwards. On bosporus (Super Micro X8DT3, Matrox
+# G200eW) it ran backwards on the glass stock and in order with this, at the
+# same 35 frames a second under the same load
+# (docs/bosporus-display-lab-report.md). Upstream fixed the test in 0.57.0
+# (hyprwm/Hyprland#16343).
+#
+# What it does: builds a small library whose glFlush() asks the current
+# context's GL_RENDERER, upstream's own test, and on llvmpipe or softpipe
+# calls glFinish() instead; on a real GPU it calls the real glFlush(). It
+# removes itself from LD_PRELOAD inside Hyprland, so nothing the desktop
+# starts inherits it. copal-session preloads it into Hyprland when the
+# library is here and Hyprland is older than 0.57; at 0.57 it steps aside.
+#
+#   copal glfinish                what this machine has and what the desktop uses
+#   doas copal glfinish build     build /usr/local/lib/copal-glfinish.so
+#   doas copal glfinish build --if-needed
+#                                 the same, quietly nothing where it cannot
+#                                 matter: Hyprland 0.57 or later, or only GPUs
+#                                 that draw in 3D (what stage 17 runs)
+#   doas copal glfinish remove    delete it; the next desktop start is stock
+#
+# Kept in tools/copal-glfinish; `make sync-glfinish` copies it into
+# copal-prep.sh, which writes it to /usr/local/bin/copal-glfinish.
+
+set -u
+
+LIB=/usr/local/lib/copal-glfinish.so
+FIXED_MINOR=57          # Hyprland 0.57.0 carries #16343
+
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mcopal glfinish:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# Hyprland's minor version, 54 for 0.54.3: from apk's database, which needs
+# nothing running; else from the binary, which aborts without XDG_RUNTIME_DIR.
+hypr_minor() {
+    command -v Hyprland >/dev/null 2>&1 || return 1
+    _v=$(awk '/^P:hyprland$/ { p = 1; next } p && /^V:/ { print substr($0, 3); exit } /^$/ { p = 0 }' \
+             /lib/apk/db/installed 2>/dev/null)
+    [ -n "$_v" ] || _v=$(XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/tmp} Hyprland --version 2>/dev/null | sed -n '1s/^Hyprland //p')
+    printf '%s\n' "$_v" | sed -n 's/^0\.\([0-9][0-9]*\)\..*/\1/p' | grep .
+}
+
+# Every display card's kernel driver, one a line. A virtio GPU binds on the
+# virtio bus, so ask that driver too.
+card_drivers() {
+    for _c in /sys/class/drm/card[0-9]*; do
+        case ${_c##*/} in *-*) continue ;; esac
+        _l=$(readlink "$_c/device/driver" 2>/dev/null) && printf '%s\n' "${_l##*/}"
+    done
+    ls /sys/bus/virtio/drivers/virtio_gpu 2>/dev/null | grep -q '^virtio' && echo virtio_gpu
+    return 0
+}
+
+# Does this machine draw its desktop in software? Yes when no card has a
+# driver Alpine's Mesa renders with in 3D. A virtio GPU counts as software:
+# with no virgl prefix, or a host that stops offering VIRGL, it is llvmpipe,
+# and with virgl the library passes every call through untouched.
+software_likely() {
+    _hw=0
+    for _d in $(card_drivers); do
+        case $_d in
+            virtio_gpu|virtio-pci|vmwgfx|qxl|bochs*|cirrus*|vboxvideo|hyperv*|simple*|mgag200|ast|udl|gm12u320) ;;
+            *) _hw=1 ;;
+        esac
+    done
+    [ "$_hw" = 0 ]
+}
+
+cmd_status() {
+    if _m=$(hypr_minor); then
+        if [ "$_m" -lt "$FIXED_MINOR" ]; then
+            printf 'Hyprland     0.%s -- before 0.%s, so it needs this on a software renderer\n' "$_m" "$FIXED_MINOR"
+        else
+            printf 'Hyprland     0.%s -- waits for llvmpipe itself; this is not needed\n' "$_m"
+        fi
+    else
+        printf 'Hyprland     not installed\n'
+    fi
+    printf 'cards        %s\n' "$(card_drivers | sort -u | tr '\n' ' ')"
+    if ls /dev/dri/renderD* >/dev/null 2>&1; then
+        printf 'render node  %s\n' "$(ls /dev/dri/renderD* | tr '\n' ' ')"
+    else
+        printf 'render node  none -- display only: every frame is drawn on the CPU\n'
+    fi
+    if [ -r "$LIB" ]; then
+        printf 'library      %s\n' "$LIB"
+    else
+        printf 'library      not built -- doas copal glfinish build\n'
+    fi
+    _p=$(pgrep -x Hyprland | head -1)
+    if [ -n "$_p" ]; then
+        if grep -q copal-glfinish "/proc/$_p/maps" 2>/dev/null; then
+            printf 'desktop      Hyprland %s has it loaded\n' "$_p"
+        else
+            printf 'desktop      Hyprland %s runs without it\n' "$_p"
+        fi
+        _n=$(cat /proc/"$_p"/task/*/comm 2>/dev/null | grep -c '^llvmpipe-')
+        [ "$_n" -gt 0 ] && printf 'renderer     llvmpipe (%s threads in Hyprland)\n' "$_n"
+    else
+        printf 'desktop      not running\n'
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || die "run it as root: doas copal glfinish $1"
+}
+
+cmd_build() {
+    _quiet=0
+    [ "${1:-}" = --if-needed ] && _quiet=1
+    need_root build
+    if [ "$_quiet" = 1 ]; then
+        _m=$(hypr_minor) || return 0
+        [ "$_m" -lt "$FIXED_MINOR" ] || return 0
+        software_likely || return 0
+    fi
+
+    _work=$(mktemp -d) || die "cannot make a work directory"
+    _cc=cc
+    if ! command -v cc >/dev/null 2>&1; then
+        apk add --quiet --virtual .copal-glfinish-build gcc musl-dev \
+            || { rm -rf "$_work"; die "could not install a C compiler (is the network up?)"; }
+        trap 'apk del --quiet .copal-glfinish-build >/dev/null 2>&1; rm -rf "$_work"' EXIT
+    else
+        trap 'rm -rf "$_work"' EXIT
+    fi
+
+    cat > "$_work/glfinish.c" <<'GLFINISHC'
+/* copal-glfinish.so -- see /usr/local/bin/copal-glfinish. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define GL_RENDERER 0x1F01
+
+static void (*real_flush)(void);
+static void (*real_finish)(void);
+static const char *(*real_string)(unsigned int);
+static void *(*current_context)(void);
+
+/* The verdict for the context last seen on this thread. */
+static __thread void *seen_ctx;
+static __thread int seen, soft;
+
+void glFlush(void)
+{
+    if (!real_flush) {
+        real_flush = (void (*)(void))dlsym(RTLD_NEXT, "glFlush");
+        real_finish = (void (*)(void))dlsym(RTLD_NEXT, "glFinish");
+        real_string = (const char *(*)(unsigned int))dlsym(RTLD_NEXT, "glGetString");
+        current_context = (void *(*)(void))dlsym(RTLD_DEFAULT, "eglGetCurrentContext");
+    }
+    void *ctx = current_context ? current_context() : NULL;
+    if (!seen || ctx != seen_ctx) {
+        const char *r = real_string ? real_string(GL_RENDERER) : NULL;
+        soft = r && (strcasestr(r, "llvmpipe") || strcasestr(r, "softpipe") ||
+                     strcasestr(r, "Software Rasterizer"));
+        seen_ctx = ctx;
+        seen = 1;
+    }
+    if (soft && real_finish)
+        real_finish();
+    else if (real_flush)
+        real_flush();
+}
+
+/* Inside Hyprland, take this library out of LD_PRELOAD, so the programs the
+ * desktop starts do not inherit it. The launchers between copal-session and
+ * Hyprland keep it, or Hyprland would never get it. */
+__attribute__((constructor)) static void leave_children_alone(void)
+{
+    if (strcmp(program_invocation_short_name, "Hyprland") != 0)
+        return;
+    const char *lp = getenv("LD_PRELOAD");
+    Dl_info me;
+    if (!lp || !dladdr((void *)leave_children_alone, &me) || !me.dli_fname)
+        return;
+    size_t mine = strlen(me.dli_fname), o = 0;
+    char *out = malloc(strlen(lp) + 1);
+    if (!out)
+        return;
+    for (const char *p = lp; *p;) {
+        while (*p == ' ' || *p == ':')
+            p++;
+        const char *s = p;
+        while (*p && *p != ' ' && *p != ':')
+            p++;
+        size_t n = (size_t)(p - s);
+        if (!n || (n == mine && !memcmp(s, me.dli_fname, n)))
+            continue;
+        if (o)
+            out[o++] = ' ';
+        memcpy(out + o, s, n);
+        o += n;
+    }
+    out[o] = 0;
+    if (o)
+        setenv("LD_PRELOAD", out, 1);
+    else
+        unsetenv("LD_PRELOAD");
+    free(out);
+}
+GLFINISHC
+
+    "$_cc" -shared -fPIC -O2 -Wall -o "$_work/copal-glfinish.so" "$_work/glfinish.c" \
+        || die "the library did not compile"
+    ! command -v nm >/dev/null 2>&1 || nm -D "$_work/copal-glfinish.so" | grep -q ' T glFlush$' \
+        || die "the built library exports no glFlush"
+    mkdir -p "${LIB%/*}"
+    install -m 0755 "$_work/copal-glfinish.so" "$LIB.new" && mv -f "$LIB.new" "$LIB" \
+        || die "could not install $LIB"
+    say "Installed $LIB"
+    note "The next desktop start loads it into Hyprland (copal-session)."
+    note "'copal glfinish' afterwards should say: Hyprland ... has it loaded."
+}
+
+cmd_remove() {
+    need_root remove
+    [ -e "$LIB" ] || { say "No $LIB"; return 0; }
+    rm -f "$LIB"
+    say "Removed $LIB; the next desktop start is stock Hyprland"
+}
+
+case "${1:-}" in
+    ""|status)    cmd_status ;;
+    build)        shift; cmd_build "$@" ;;
+    remove)       cmd_remove ;;
+    -h|--help)    sed -n '5,33s/^# \{0,1\}//p' "$0" ;;
+    *)            printf 'copal glfinish: unknown verb "%s" (status, build, remove)\n' "$1" >&2; exit 2 ;;
+esac
+COPALGLFINISH
+    chmod 0755 /usr/local/bin/copal-glfinish.new
+    mv -f /usr/local/bin/copal-glfinish.new /usr/local/bin/copal-glfinish
 
     # The keys an update is checked against, if the card brought them. From
     # the card and from nowhere else: it is where this script came from, and

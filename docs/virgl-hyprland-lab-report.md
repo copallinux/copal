@@ -181,6 +181,12 @@ with host GPU resources. One possibility is how virtio-gpu flushes, or how UTM
 presents, alternating dumb buffers. This is inferred from the before/after;
 the mechanism was not isolated.
 
+*Update (5 Dec):* isolated on bosporus, a bare-metal server with a Matrox G200eW.
+Hyprland 0.54 decides "software renderer" from the KMS driver's name, so on
+llvmpipe it calls `glFlush()`, not `glFinish()`, and commits a buffer that
+llvmpipe's threads are still drawing. virgl cured it here by taking llvmpipe out
+of the path. See `docs/bosporus-display-lab-report.md` §IV.F–G.
+
 ## V. Discussion
 
 ### A. Why this is the fix and the settings were not
