@@ -467,34 +467,91 @@ the author has run it.
 ## IX. The Disks (in progress)
 
 The author asked whether "twelveQuad" is a working ZFS pool and whether it can
-be mounted at boot. What could be read without root:
+be mounted at boot. It is not ZFS: it is **btrfs**, made of twelve 8 TB drives.
 
-- Nine 8 TB drives: two on the ICH10, running in IDE mode (`ata_piix`), and
-  seven on an LSI SAS2008 (`mpt2sas`), ports 2:0–2:4, 2:6 and 2:7. Port 2:5
-  is empty. That is `sdj`, the second WD80EMAZ that orrery saw appear on the
-  morning of 5 December and that is gone again.
-- None of the nine shows a partition table to the kernel (`/proc/partitions`).
-- ZFS is not installed: no `zpool`, no `/dev/zfs`. Alpine offers `zfs`
-  2.4.4 and a `zfs-lts` that matches the running kernel.
+### A. What was read, and how
 
-`04-disks.sh` reads the rest as root. It reads, and does not write:
+Before root, from `/proc/partitions` and `/sys`: nine 8 TB drives, none with a
+partition table, and no ZFS installed. Then `04-disks.sh` (15:06), as root,
+read only:
 
-- each drive's signatures (`blkid -p`, and `wipefs` without `-a`);
-- the ZFS label at 16 KiB, which carries the pool's name, the host that last
-  imported it, the vdev tree and its members;
-- SMART: reallocated and pending sectors, and the UDMA CRC count that blames
-  a cable.
+```sh
+blkid -p -o export /dev/sdX     # -p: probe the device itself, not blkid's cache
+wipefs /dev/sdX                 # without -a: list each signature and its offset
+dd if=/dev/sdX bs=1024 skip=16 count=112 | strings -n 3   # a ZFS label is an nvlist at 16 KiB
+smartctl -H -i -A /dev/sdX
+```
 
-Whether the pool is complete, which disks it needs, and how to import it (read
-only first) and mount it at boot (`zfs-import`, `zfs-mount`) follow from that
-log.
+*Read:* every one of the nine says `TYPE=btrfs LABEL=twelveQuad` with the
+same `UUID` (`e6b78392-…`) and its own `UUID_SUB`. That is one filesystem, and
+each drive is one of its devices. `wipefs` finds the btrfs magic at `0x10040`:
+the superblock is at 64 KiB on the bare disk, so btrfs was made on the whole
+drive with no partition. No drive has a ZFS label. `FSSIZE` is
+96,018,758,664,192 bytes. Divided by one drive's 8,001,563,222,016 bytes,
+that is exactly **12**: btrfs records the sum of its devices' sizes, so the
+filesystem was built from twelve drives, and nine are in this machine.
+
+| Where | Drives | Hours | CRC errors |
+|---|---|---|---|
+| ICH10, IDE mode (`ata_piix`) | 2 × WD80EFAX | 7,948–8,005 | 0 |
+| SAS2008 ports 2:0–2:4 | 5 × WD80EDAZ | 1,961 | 150 on one, 0 on four |
+| SAS2008 port 2:6 | 1 × ST8000DM004 | 1,990 | 71 (link at 3.0 Gbit) |
+| SAS2008 port 2:7 | 1 × WD80EMAZ | 4,836 | 0 |
+
+SMART passes on all nine, with no reallocated, pending or uncorrectable
+sectors. The UDMA CRC count increments when a transfer arrives corrupted on
+the wire, so the two drives with counts point at a cable or backplane
+connector, not at their platters. Serial numbers are in the log and not here.
+
+### B. The tenth drive
+
+The SAS2008's eight PHYs all report a negotiated link, but only seven SCSI
+ports exist. The kernel log says what happened to the eighth:
+
+```sh
+dmesg | grep -iE 'mpt[23]sas|sd [0-9]|ata[0-9]+' | grep -iE 'error|fail|reset|timeout|offline|removed'
+```
+
+*Read:* from 7,464 s after boot, target `2:0:5` stopped finishing commands.
+The driver aborted each one after 30–63 s, and the drive reset
+("Power-on or device reset occurred") over and over. At 7,854 s the driver
+removed the port (`mpt3sas_transport_port_remove`). That is roughly two hours
+after the boot of 4 December, at about 22:20. This is the drive orrery's
+inventory listed and lost. With it, ten of the twelve devices are accounted
+for. Where the last two are is a question for the author.
+
+### C. Can it mount? (`07-btrfs.sh`)
+
+Whether btrfs can open with drives absent depends on how each block group
+("chunk") is laid out:
+
+- **single or RAID0:** a chunk is lost if its one drive is absent;
+- **RAID1, RAID1C3, RAID1C4:** lost only if every copy is absent;
+- **RAID10:** lost if both halves of a mirrored pair are absent;
+- **RAID5 and RAID6:** survive one and two absent drives.
+
+If any metadata chunk is lost, the filesystem does not mount at all, not even
+with `-o degraded`.
+
+`07-btrfs.sh` reads the answer without mounting anything:
+
+1. It reads each superblock by hand (generation, number of devices, devid,
+   and whether a log tree is waiting to be replayed).
+2. It runs `btrfs filesystem show`.
+3. It reads the chunk tree (`btrfs inspect-internal dump-tree -t chunk`),
+   lists every device the filesystem has and which are absent, and counts
+   each chunk as whole, degraded or lost.
+
+The verdict, and how to mount at boot (read only first, then an `fstab` entry
+with `nofail` so a missing drive cannot stop the machine booting), follow from
+that log.
 
 ## X. Procedures
 
 On bosporus, one command at a time:
 
 ```sh
-~/copal-lab/04-disks.sh                  # the drives (doas)
+~/copal-lab/07-btrfs.sh                  # twelveQuad: which drives, can it mount (doas)
 ~/copal-lab/06-diag-boot.sh once         # the diagnostic entry, next boot only (doas)
 doas reboot                              # the fleet's jobs stop with it
 ~/copal-lab/05-glass.sh ab               # after the desktop is back; windows closed (doas)

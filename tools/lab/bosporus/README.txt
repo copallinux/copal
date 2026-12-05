@@ -33,6 +33,15 @@ Each one prints the command it runs before what that command answers, and a
                            ports, kernel messages, signatures, ZFS labels,
                            SMART.
 
+  06-diag-boot.sh once     the boot entry with iomem=relaxed (for 05-glass),
+                           for the next boot only. 'remove' takes it out.
+
+  07-btrfs.sh              twelveQuad is btrfs, not ZFS: how many drives it
+                           was made of, which are here, how its data is laid
+                           out, and whether it mounts without the others.
+                           Root (doas once); mounts nothing; installs
+                           btrfs-progs if it is missing.
+
 The order today:
   1.  ~/copal-lab/02-typing.sh          stock: how bad it looks, your rating
   2.  ~/copal-lab/05-glass.sh           stock: the glass, counted (doas)
