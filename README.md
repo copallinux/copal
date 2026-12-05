@@ -1530,7 +1530,7 @@ these stay.
 | `copal-ssh` · `copal-logflush` · `copal-splash` | SSH policy; RAM logs down to the card; the key bindings on the wallpaper |
 | `copal-fleet` | Written by stage 16, on a card that named a fleet: the beacon, this node's facts, and the half of enrolment that runs here |
 | `copal-code` | The checkouts in `~/code` — the list, and cloning or pulling from it. `~/code/copal` is always there, listed or not |
-| `copal-build` | Compile the checkouts in `~/code` and install what they make into `~/.local/bin`: cmake, cargo, npm and cc65 shapes, by shape rather than by name. Run by `copal-code` after every sync |
+| `copal-build` | Compile the checkouts in `~/code` and install what they make into `~/.local/bin`: cmake, cargo, npm and cc65 shapes, by shape rather than by name. Removes the build trees once installed and skips a checkout whose commit has not moved (`COPAL_BUILD_KEEP=1`, `COPAL_BUILD_FORCE=1`). Run by `copal-code` after every sync |
 | `copal-camera` | The camera application — birdshot, built from `~/code`, or `$CAMERA`. The Camera menu entry, Super+Shift+B and the `camera` desk role all ask it |
 | `copal-fonts` | The font sets — coding faces with and without ligatures, console/TTY, the IBM PC pack — and which font the text console uses |
 | `copal-store` · `copal-apps` | The store and its window: install, remove, the playbook behind each program, the events and the build summary |

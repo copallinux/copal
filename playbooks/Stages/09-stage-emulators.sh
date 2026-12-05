@@ -130,6 +130,9 @@ BAS
                         warn "needs a Macintosh II or Quadra ROM -- NOT the Plus ROM."
                         note "Networking: set Ethernet to 'slirp' in its preferences."
                         note "Judge it on speed before keeping it."
+                        # Installed: the clone has done its job. Only a
+                        # failure leaves it, for inspection.
+                        cd "$SRCDIR" && rm -rf "$SRCDIR/macemu"
                     else
                         warn "make finished but no BasiliskII binary appeared"
                         tail -20 "$BASLOG" 2>/dev/null | sed 's/^/      /'
@@ -225,6 +228,9 @@ BAS
                 if [ -x ./minivmac ]; then
                     install -m 0755 ./minivmac /usr/local/bin/minivmac
                     note "installed /usr/local/bin/minivmac"
+                    # The tree and the tarball are spent once the binary is
+                    # in place; only a failure leaves them, for inspection.
+                    cd "$SRCDIR" && rm -rf "${SRCDIR:?}/minivmac-build" "${SRCDIR:?}/$_tgz"
                     # A binary on its own is not a usable emulator: it needs a
                     # directory with disks in it, which is what this builds.
                     # The menu has always looked for ~/minivmac/run-*.sh; until
@@ -303,6 +309,9 @@ MSG
                            && make install >>"$BUILDLOG" 2>&1; then
                             _vice_ok=1
                             say "VICE built and installed."
+                            # make install copied everything out; the tree
+                            # and tarball are only kept after a failure.
+                            cd "$SRCDIR" && rm -rf "vice-$VICE_VER" "$_vtgz"
                         else
                             warn "VICE build failed. Last 20 lines of $BUILDLOG:"
                             tail -20 "$BUILDLOG" 2>/dev/null | sed 's/^/      /'

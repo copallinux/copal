@@ -10568,6 +10568,24 @@ COPALREADMEMAN
 # Copal itself is never built. It is a shell script, and 'make redeploy' in
 # ~/code/copal is how that one runs.
 #
+# A BUILD TREE IS SCRATCH, AND IT GOES WHEN THE INSTALL IS DONE. Cargo's
+# target/ and cmake's build/ cost gigabytes a checkout -- one game's target/
+# reached 14 GB on the VM, on a disk the Mac pays for -- and nothing runs from
+# them once the programs are in ~/.local/bin. So cargo's executables are
+# COPIED there, not linked (a link into target/ is a program that breaks the
+# day somebody reclaims the space), and the tree is removed after a build that
+# installed. A failed build keeps its tree, which is what there is to read.
+# A build/ holding a tracked file is never removed: the Plus/4 trees commit
+# theirs, and removing it would dirty the checkout (see above).
+#
+# What that costs is incremental rebuilds, so a checkout whose commit has not
+# moved since its last good build, with no modified tracked file, is not
+# rebuilt at all -- which is the common case after a copal-code sync.
+#
+#   COPAL_BUILD_KEEP=1    keep the build trees, for incremental rebuilds while
+#                         working on a checkout
+#   COPAL_BUILD_FORCE=1   build even when the commit has not moved
+#
 # Rewritten by copal-init.sh every time stage 7 runs.
 set -u
 
@@ -10578,6 +10596,11 @@ BIN="$PREFIX/bin"
 # in the catalogue's own vocabulary so copal-menu can treat it as one more
 # section. Written by this script and read by nothing else that edits it.
 PROJECTS="${XDG_DATA_HOME:-$HOME/.local/share}/copal/projects"
+# The commit each checkout was last built from, one file a checkout, so an
+# unchanged one is skipped rather than rebuilt from nothing.
+STAMPS="${XDG_STATE_HOME:-$HOME/.local/state}/copal-build"
+KEEP="${COPAL_BUILD_KEEP:-0}"
+FORCE="${COPAL_BUILD_FORCE:-0}"
 
 # SCRATCH SPACE ON THE DISK, NOT IN /tmp. Stage 3 mounts /tmp as a 64 MB
 # tmpfs, sized for the boards, and a compiler's working files do not fit in
@@ -10595,6 +10618,20 @@ note() { printf '    %s\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
 have() { command -v "$1" >/dev/null 2>&1; }
 run_in() { ( cd "$1" || exit 1; shift; "$@" ); }  # <dir> <command...>
+
+# Remove a build tree, unless git tracks anything inside it. <dir> <name>
+# ls-files prints nothing for an untracked path and for a directory that is
+# not a checkout at all, and both are scratch.
+remove_tree() {
+    [ -d "$1/$2" ] || return 0
+    if [ -n "$(git -C "$1" ls-files -- "$2" 2>/dev/null | head -n 1)" ]; then
+        note "kept $1/$2 -- it holds tracked files"
+        return 0
+    fi
+    rm -rf "${1:?}/$2" && note "removed $1/$2"
+}
+# The same, after a build: only when the build trees are not being kept.
+tidy() { [ "$KEEP" = 1 ] || remove_tree "$@"; }  # <dir> <name>
 
 # How many compilers at once. nproc is the ceiling and memory is the real
 # limit: a Pi 4 with 1 GB and four cores running four g++ at once is a machine
@@ -10643,9 +10680,11 @@ build_cmake() {  # <dir>
                        -DCMAKE_C_FLAGS=-U_FORTIFY_SOURCE -DCMAKE_CXX_FLAGS=-U_FORTIFY_SOURCE || return 1
     run_in "$_s" cmake --build build -j "$JOBS" || return 1
     run_in "$_s" cmake --install build || return 1
-    # What landed in bin/, from cmake's own record of the install.
+    # What landed in bin/, from cmake's own record of the install -- read
+    # before the tree it is in goes.
     grep "^$BIN/" "$_s/build/install_manifest.txt" 2>/dev/null \
         | while read -r _f; do basename "$_f"; done >> "$MADE"
+    tidy "$_s" build
 }
 
 build_cargo() {  # <dir>
@@ -10653,13 +10692,18 @@ build_cargo() {  # <dir>
     run_in "$1" cargo build --release || return 1
     # Every executable cargo leaves at the top of target/release is a [[bin]]:
     # dependencies go under deps/ and build scripts under build/, so depth 1
-    # is exactly the list. Linked, not copied -- a rebuild replaces the file
-    # in place and the link stays true.
+    # is exactly the list. COPIED, not linked: target/ is removed below, and
+    # a link into it would be a program that breaks when it goes. Through a
+    # temporary name and mv, which replaces an old link (rather than writing
+    # through it) and a running binary (rather than failing "text file busy").
     find "$1/target/release" -maxdepth 1 -type f -perm -100 \
          ! -name '*.d' ! -name '*.so' ! -name '*.rlib' 2>/dev/null \
     | while read -r _f; do
-        ln -sf "$_f" "$BIN/$(basename "$_f")" && basename "$_f"
+        _b=$(basename "$_f")
+        cp "$_f" "$BIN/.$_b.new" && chmod 0755 "$BIN/.$_b.new" \
+            && mv -f "$BIN/.$_b.new" "$BIN/$_b" && echo "$_b"
     done >> "$MADE"
+    tidy "$1" target
 }
 
 # Go installs straight into $BIN: GOBIN is exactly the knob for that. A cmd/
@@ -10676,7 +10720,11 @@ build_cargo() {  # <dir>
 build_go() {  # <dir>
     have go || { warn "go is not installed (doas apk add go) -- skipped"; return 1; }
     if [ -d "$1/cmd" ]; then _pk=./cmd/...; else _pk=.; fi
-    run_in "$1" env GOBIN="$BIN" GOTOOLCHAIN=auto go install "$_pk" || return 1
+    # Go's build cache goes in the scratch directory, which the exit trap
+    # empties, unless the trees are being kept: otherwise it is a second
+    # target/ under ~/.cache/go-build, growing on every build.
+    if [ "$KEEP" = 1 ]; then _gc="${GOCACHE:-$(go env GOCACHE)}"; else _gc="$TMPDIR/go-build"; fi
+    run_in "$1" env GOBIN="$BIN" GOTOOLCHAIN=auto GOCACHE="$_gc" go install "$_pk" || return 1
     if [ -d "$1/cmd" ]; then
         for _c in "$1"/cmd/*/; do
             [ -d "$_c" ] || continue
@@ -10817,6 +10865,24 @@ build_one() {  # <dir>
     esac
     _shape=$(shape_of "$_d")
     say "$_n -- $_shape"
+    # UNCHANGED SINCE THE LAST GOOD BUILD: same commit, no modified tracked
+    # file, and every program it made still on PATH. Only the shapes whose
+    # tree is removed after a build -- npm and cc65 are quick, and npm's
+    # node_modules is what the program runs from, so they always run.
+    _rev=$(git -C "$_d" rev-parse HEAD 2>/dev/null || true)
+    case "$_shape" in cargo|cmake|go)
+        if [ "$FORCE" != 1 ] && [ -n "$_rev" ] \
+           && [ "$(cat "$STAMPS/$_n" 2>/dev/null)" = "$_rev" ] \
+           && [ -z "$(git -C "$_d" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+            _gone=$(grep "^$_n|" "$PROJECTS" 2>/dev/null | cut -d'|' -f3 \
+                    | while read -r _c; do [ -x "$BIN/${_c%% *}" ] || echo x; done)
+            if [ -z "$_gone" ]; then
+                note "unchanged since its last build ($(printf '%.8s' "$_rev")) -- skipped;"
+                note "  COPAL_BUILD_FORCE=1 builds it anyway"
+                return 0
+            fi
+        fi ;;
+    esac
     : > "$MADE"
     _ok=0
     case "$_shape" in
@@ -10846,6 +10912,13 @@ build_one() {  # <dir>
     done < "$MADE"
     mv "$PROJECTS.new" "$PROJECTS"
     write_man "$_n" "$_d"
+    # Stamped only when the build was of exactly the commit: a modified
+    # tracked file means what was built is not $_rev, so the next run builds.
+    if [ -n "$_rev" ] && [ -z "$(git -C "$_d" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+        mkdir -p "$STAMPS" && printf '%s\n' "$_rev" > "$STAMPS/$_n"
+    else
+        rm -f "$STAMPS/$_n"
+    fi
     if [ -s "$MADE" ]; then
         note "in $BIN: $(tr '\n' ' ' < "$MADE")"
     else
@@ -10886,10 +10959,13 @@ list)
 clean)
     shift
     [ "$#" -gt 0 ] || { echo "usage: copal-build clean NAME..." >&2; exit 2; }
+    # Never a build/ git tracks -- the Plus/4 trees commit theirs. The stamp
+    # goes too, so the next copal-build builds the checkout again.
     for _d in $(checkouts "$@"); do
-        for _b in "$_d/build" "$_d/native/build" "$_d/target"; do
-            [ -d "$_b" ] && rm -rf "$_b" && note "removed $_b"
-        done
+        remove_tree "$_d" build
+        remove_tree "$_d/native" build
+        remove_tree "$_d" target
+        rm -f "$STAMPS/$(basename "$_d")"
     done ;;
 -h|--help|help)
     sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
@@ -11705,6 +11781,12 @@ GUIDE
       copal-build NAME        one of them, by directory name
       copal-build list        each checkout's shape, and what it has made
       copal-build clean NAME  delete the build directories, keep the source
+
+   The build directories (cargo's target/, cmake's build/) are removed once
+   a build has installed, since nothing runs from them -- they reach many
+   gigabytes. A checkout whose commit has not moved is skipped rather than
+   rebuilt. COPAL_BUILD_KEEP=1 keeps the trees while you work on one;
+   COPAL_BUILD_FORCE=1 rebuilds regardless.
 
    BY SHAPE, NOT BY NAME: a CMakeLists.txt gets cmake, a Cargo.toml gets
    cargo, a go.mod gets go, a package.json gets npm, and a Makefile that
@@ -16222,7 +16304,7 @@ build_streamripper() {
         warn "the build failed -- the last lines of /var/log/streamripper-build.log:"
         tail -n 15 /var/log/streamripper-build.log | sed 's/^/    /'; return 1
     fi
-    rm -rf "$SRCDIR/streamripper-build"
+    rm -rf "$SRCDIR/streamripper-build" "$_sr_tar"
     note "installed: /usr/local/bin/streamripper   (streamripper URL -d ~/Music/rips)"
 }
 
@@ -17821,6 +17903,10 @@ iio_build() {
     fi
     make -C "$_dir" install >> "$_log" 2>&1 \
         || { warn "$_n: make install failed -- see $_log"; return 1; }
+    # Installed, so the tree and the tarball are spent. The tarball was kept
+    # for a failed build's re-run; a successful one has nothing to re-run.
+    # Every failure above returns before this, leaving both for inspection.
+    rm -rf "$SRCDIR/$_n" "$_tgz"
     note "$_n built and installed"
     return 0
 }
@@ -18268,7 +18354,7 @@ build_wxmaxima() {
     fi
     ninja -C "$SRCDIR/wxmaxima-build/b" install >> /var/log/wxmaxima-build.log 2>&1 \
         || { warn "install failed -- see /var/log/wxmaxima-build.log"; return 1; }
-    rm -rf "$SRCDIR/wxmaxima-build"
+    rm -rf "$SRCDIR/wxmaxima-build" "$_wm_tar" "$_wm_tar.sha256"
     note "installed: $(/usr/local/bin/wxmaxima --version 2>/dev/null || echo wxmaxima) -> /usr/local/bin/wxmaxima"
     command -v maxima >/dev/null 2>&1 || note "it needs maxima to do anything: apk add maxima@testing"
 }
@@ -18770,6 +18856,10 @@ MSG
         note "run it as the desktop user, not root: pianobooster"
         note "It renders through software OpenGL here -- if the score crawls,"
         note "that is the missing GPU driver and not the board being busy."
+        # Only the binary is installed, so the tree is spent; out of it
+        # first, since the configure step cd'd into its build/. A failure
+        # returns above or below and keeps it for inspection.
+        cd "$SRCDIR" && rm -rf "$SRCDIR/pianobooster-build" "$_pb_tgz"
     else
         warn "the build reported success but produced no pianobooster binary"
         note "Look in $_pb_src/build and at /var/log/pianobooster-build.log."
@@ -28989,6 +29079,9 @@ BAS
                         warn "needs a Macintosh II or Quadra ROM -- NOT the Plus ROM."
                         note "Networking: set Ethernet to 'slirp' in its preferences."
                         note "Judge it on speed before keeping it."
+                        # Installed: the clone has done its job. Only a
+                        # failure leaves it, for inspection.
+                        cd "$SRCDIR" && rm -rf "$SRCDIR/macemu"
                     else
                         warn "make finished but no BasiliskII binary appeared"
                         tail -20 "$BASLOG" 2>/dev/null | sed 's/^/      /'
@@ -29084,6 +29177,9 @@ BAS
                 if [ -x ./minivmac ]; then
                     install -m 0755 ./minivmac /usr/local/bin/minivmac
                     note "installed /usr/local/bin/minivmac"
+                    # The tree and the tarball are spent once the binary is
+                    # in place; only a failure leaves them, for inspection.
+                    cd "$SRCDIR" && rm -rf "${SRCDIR:?}/minivmac-build" "${SRCDIR:?}/$_tgz"
                     # A binary on its own is not a usable emulator: it needs a
                     # directory with disks in it, which is what this builds.
                     # The menu has always looked for ~/minivmac/run-*.sh; until
@@ -29162,6 +29258,9 @@ MSG
                            && make install >>"$BUILDLOG" 2>&1; then
                             _vice_ok=1
                             say "VICE built and installed."
+                            # make install copied everything out; the tree
+                            # and tarball are only kept after a failure.
+                            cd "$SRCDIR" && rm -rf "vice-$VICE_VER" "$_vtgz"
                         else
                             warn "VICE build failed. Last 20 lines of $BUILDLOG:"
                             tail -20 "$BUILDLOG" 2>/dev/null | sed 's/^/      /'
