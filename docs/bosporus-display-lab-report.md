@@ -405,7 +405,7 @@ commit rate tracks the typing (18–19 frames a second for 20 characters) in
 every configuration: the compositor keeps up. `02-typing.sh` now records the
 load and the job count with every run.
 
-## VII. A Recording From Inside the Machine (in progress)
+## VII. A Recording From Inside the Machine
 
 The G200's VRAM is PCI BAR0, `/sys/bus/pci/devices/0000:01:03.0/resource0`
 (16 MiB), and the monitor is scanned out of it. Reading it as root would give
@@ -443,8 +443,19 @@ separate boot entry, not a change to the normal one:
   on a copy of bosporus's file.
 
 `05-glass.sh ab` then records with the fix, takes it out, restarts the
-desktop, records stock, puts it back and restarts again. Results go here when
-the author has run it.
+desktop, records stock, puts it back and restarts again. It ran at 15:45 on
+the diagnostic boot. The first full snapshot matched `grim` with a mean
+difference of 0.00, so the method holds. Reading every third row gave about
+18 frames a second:
+
+| Run | Frames | Backward steps | Frames with a ghost cursor |
+|---|---|---|---|
+| fix | 361 | **0** | 0 |
+| stock | 379 | **44** (38 of exactly two characters) | 110, one ghost staying 3.25 s |
+
+The author, watching the stock half: "it jumps around about 1 word length
+constantly". The figures, the frames and the analysis are in
+`docs/ping-pong-postmortem-lab-report.md` §II.C.
 
 ## VIII. Other Findings
 
@@ -494,9 +505,9 @@ filesystem was built from twelve drives, and nine are in this machine.
 | Where | Drives | Hours | CRC errors |
 |---|---|---|---|
 | ICH10, IDE mode (`ata_piix`) | 2 × WD80EFAX | 7,948–8,005 | 0 |
-| SAS2008 ports 2:0–2:4 | 5 × WD80EDAZ | 1,961 | 150 on one, 0 on four |
-| SAS2008 port 2:6 | 1 × ST8000DM004 | 1,990 | 71 (link at 3.0 Gbit) |
-| SAS2008 port 2:7 | 1 × WD80EMAZ | 4,836 | 0 |
+| SAS2008 PHYs 1–5 | 5 × WD80EDAZ | 1,961 | 150 on one, 0 on four |
+| SAS2008 PHY 0 | 1 × ST8000DM004 | 1,990 | 71 |
+| SAS2008 PHY 7 | 1 × WD80EMAZ | 4,836 | 0 |
 
 SMART passes on all nine, with no reallocated, pending or uncorrectable
 sectors. The UDMA CRC count increments when a transfer arrives corrupted on
@@ -519,6 +530,26 @@ removed the port (`mpt3sas_transport_port_remove`). That is roughly two hours
 after the boot of 4 December, at about 22:20. This is the drive orrery's
 inventory listed and lost. With it, ten of the twelve devices are accounted
 for. Where the last two are is a question for the author.
+
+A port number is only the order in which the driver found the drives; the PHY
+is the connector. After the reboot into the diagnostic entry (15:16), each
+port's PHY was read from sysfs:
+
+```sh
+for p in /sys/class/sas_port/port-2:*; do
+  echo "${p##*/}: $(ls $p/device | grep -o 'phy-2:[0-9]*') $(ls -d $p/device/end_device-*/target*/*/block/* | sed 's#.*/##')"
+done
+cat /sys/class/sas_phy/phy-2:6/negotiated_linkrate     # 3.0 Gbit; every other PHY 6.0
+```
+
+*Read:* all eight ports exist again, but port 2:5, on **PHY 6**, has an end
+device and no disk under it. Its SAS address is `0x4433221106000000`, the
+address the driver removed the boot before. The SAS2008 synthesises one
+address per PHY for a SATA drive, and the `06` is the PHY. So the drive on
+PHY 6 is linked, but only at 3.0 Gbit where the others reach 6.0, and it never
+gets as far as a disk. The 3.0 Gbit link in `04-disks.sh`'s list was this
+drive's, not the Seagate's. Moving it to another PHY, cable or bay would tell
+apart a bad connector from a bad drive.
 
 ### C. Can it mount? (`07-btrfs.sh`)
 

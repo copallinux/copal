@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-labelledby="t d">
+<title id="t">The cursor on the glass, frame by frame: stock Hyprland 0.54.3 and with copal glfinish</title>
+<desc id="d">Characters typed against time, read from the Matrox VRAM while a terminal types 20 characters a second. Ringed points are frames where the cursor stood behind the frame before.</desc>
+<style>
+  .surface { fill: #ffffff; }  .grid { stroke: #e6e6e6; stroke-width: 1; }
+  .axis { stroke: #8c8c8c; stroke-width: 1; }  .ink { fill: #191919; }  .ink2 { fill: #666666; }
+  .stock { stroke: #f47230; fill: #f47230; }  .fix { stroke: #257de0; fill: #257de0; }
+  .back { stroke: #191919; fill: none; stroke-width: 1.5; }
+  .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  text { font: 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .title { font-weight: 600; font-size: 13px; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; }  .grid { stroke: #333333; }  .axis { stroke: #777777; }
+    .ink { fill: #efefef; }  .ink2 { fill: #9c9c9c; }
+    .stock { stroke: #e76624; fill: #e76624; }  .fix { stroke: #338ced; fill: #338ced; }
+    .back { stroke: #efefef; }
+  }
+</style>
+<rect class="surface" width="760" height="420"/>
+<text class="ink title" x="58" y="18">Stock Hyprland 0.54.3 (glFlush)</text>
+<text class="ink2" x="744" y="18" text-anchor="end">55 frames, 11 backward</text>
+<line class="grid" x1="58" x2="744" y1="162.0" y2="162.0"/>
+<text class="ink2" x="50" y="166.0" text-anchor="end">0</text>
+<line class="grid" x1="58" x2="744" y1="141.4" y2="141.4"/>
+<text class="ink2" x="50" y="145.4" text-anchor="end">10</text>
+<line class="grid" x1="58" x2="744" y1="120.7" y2="120.7"/>
+<text class="ink2" x="50" y="124.7" text-anchor="end">20</text>
+<line class="grid" x1="58" x2="744" y1="100.1" y2="100.1"/>
+<text class="ink2" x="50" y="104.1" text-anchor="end">30</text>
+<line class="grid" x1="58" x2="744" y1="79.4" y2="79.4"/>
+<text class="ink2" x="50" y="83.4" text-anchor="end">40</text>
+<line class="grid" x1="58" x2="744" y1="58.8" y2="58.8"/>
+<text class="ink2" x="50" y="62.8" text-anchor="end">50</text>
+<line class="grid" x1="58" x2="744" y1="38.1" y2="38.1"/>
+<text class="ink2" x="50" y="42.1" text-anchor="end">60</text>
+<line class="axis" x1="58" x2="744" y1="162" y2="162"/>
+<line class="axis" x1="58.0" x2="58.0" y1="162" y2="166"/>
+<text class="ink2" x="58.0" y="180" text-anchor="middle">0.0 s</text>
+<line class="axis" x1="172.3" x2="172.3" y1="162" y2="166"/>
+<text class="ink2" x="172.3" y="180" text-anchor="middle">0.5 s</text>
+<line class="axis" x1="286.7" x2="286.7" y1="162" y2="166"/>
+<text class="ink2" x="286.7" y="180" text-anchor="middle">1.0 s</text>
+<line class="axis" x1="401.0" x2="401.0" y1="162" y2="166"/>
+<text class="ink2" x="401.0" y="180" text-anchor="middle">1.5 s</text>
+<line class="axis" x1="515.3" x2="515.3" y1="162" y2="166"/>
+<text class="ink2" x="515.3" y="180" text-anchor="middle">2.0 s</text>
+<line class="axis" x1="629.7" x2="629.7" y1="162" y2="166"/>
+<text class="ink2" x="629.7" y="180" text-anchor="middle">2.5 s</text>
+<line class="axis" x1="744.0" x2="744.0" y1="162" y2="166"/>
+<text class="ink2" x="744.0" y="180" text-anchor="middle">3.0 s</text>
+<path class="stock line" d="M61.0,162.0 L75.2,157.9 L89.6,155.8 L102.5,147.5 L115.2,151.7 L126.7,143.4 L137.3,141.4 L147.9,145.5 L158.6,137.2 L168.1,135.2 L177.2,135.2 L188.5,133.1 L201.7,131.0 L214.6,129.0 L227.0,126.9 L239.8,129.0 L251.4,129.0 L262.7,126.9 L275.6,120.7 L288.5,122.8 L301.7,120.7 L314.4,114.5 L326.1,112.5 L339.1,110.4 L351.6,108.3 L364.5,106.3 L378.8,98.0 L391.3,95.9 L403.0,100.1 L416.1,98.0 L428.8,89.7 L441.8,93.9 L455.5,91.8 L467.7,83.5 L481.0,81.5 L495.2,83.5 L509.3,81.5 L524.3,79.4 L536.8,77.4 L546.6,69.1 L557.1,73.2 L567.0,73.2 L577.4,65.0 L590.5,62.9 L605.1,58.8 L619.6,56.7 L631.6,60.8 L644.4,52.6 L658.7,50.5 L672.6,54.6 L687.1,46.4 L699.2,44.3 L709.1,42.3 L720.7,46.4 L733.2,38.1"/>
+<circle class="stock" cx="61.0" cy="162.0" r="3"><title>0.013 s: line 1, column 48</title></circle>
+<circle class="stock" cx="75.2" cy="157.9" r="3"><title>0.075 s: line 1, column 50</title></circle>
+<circle class="stock" cx="89.6" cy="155.8" r="3"><title>0.138 s: line 1, column 51</title></circle>
+<circle class="stock" cx="102.5" cy="147.5" r="3"><title>0.195 s: line 1, column 55</title></circle>
+<circle class="stock" cx="115.2" cy="151.7" r="3"><title>0.250 s: line 1, column 53</title></circle>
+<circle class="stock" cx="126.7" cy="143.4" r="3"><title>0.301 s: line 1, column 57</title></circle>
+<circle class="stock" cx="137.3" cy="141.4" r="3"><title>0.347 s: line 1, column 58</title></circle>
+<circle class="stock" cx="147.9" cy="145.5" r="3"><title>0.393 s: line 1, column 56</title></circle>
+<circle class="stock" cx="158.6" cy="137.2" r="3"><title>0.440 s: line 1, column 60</title></circle>
+<circle class="stock" cx="168.1" cy="135.2" r="3"><title>0.481 s: line 1, column 61</title></circle>
+<circle class="stock" cx="177.2" cy="135.2" r="3"><title>0.521 s: line 1, column 61</title></circle>
+<circle class="stock" cx="188.5" cy="133.1" r="3"><title>0.571 s: line 1, column 62</title></circle>
+<circle class="stock" cx="201.7" cy="131.0" r="3"><title>0.629 s: line 1, column 63</title></circle>
+<circle class="stock" cx="214.6" cy="129.0" r="3"><title>0.685 s: line 1, column 64</title></circle>
+<circle class="stock" cx="227.0" cy="126.9" r="3"><title>0.739 s: line 1, column 65</title></circle>
+<circle class="stock" cx="239.8" cy="129.0" r="3"><title>0.795 s: line 1, column 64</title></circle>
+<circle class="stock" cx="251.4" cy="129.0" r="3"><title>0.846 s: line 1, column 64</title></circle>
+<circle class="stock" cx="262.7" cy="126.9" r="3"><title>0.895 s: line 1, column 65</title></circle>
+<circle class="stock" cx="275.6" cy="120.7" r="3"><title>0.952 s: line 1, column 68</title></circle>
+<circle class="stock" cx="288.5" cy="122.8" r="3"><title>1.008 s: line 1, column 67</title></circle>
+<circle class="stock" cx="301.7" cy="120.7" r="3"><title>1.066 s: line 1, column 68</title></circle>
+<circle class="stock" cx="314.4" cy="114.5" r="3"><title>1.121 s: line 2, column 2</title></circle>
+<circle class="stock" cx="326.1" cy="112.5" r="3"><title>1.173 s: line 2, column 3</title></circle>
+<circle class="stock" cx="339.1" cy="110.4" r="3"><title>1.229 s: line 2, column 4</title></circle>
+<circle class="stock" cx="351.6" cy="108.3" r="3"><title>1.284 s: line 2, column 5</title></circle>
+<circle class="stock" cx="364.5" cy="106.3" r="3"><title>1.340 s: line 2, column 6</title></circle>
+<circle class="stock" cx="378.8" cy="98.0" r="3"><title>1.403 s: line 2, column 10</title></circle>
+<circle class="stock" cx="391.3" cy="95.9" r="3"><title>1.458 s: line 2, column 11</title></circle>
+<circle class="stock" cx="403.0" cy="100.1" r="3"><title>1.509 s: line 2, column 9</title></circle>
+<circle class="stock" cx="416.1" cy="98.0" r="3"><title>1.566 s: line 2, column 10</title></circle>
+<circle class="stock" cx="428.8" cy="89.7" r="3"><title>1.621 s: line 2, column 14</title></circle>
+<circle class="stock" cx="441.8" cy="93.9" r="3"><title>1.678 s: line 2, column 12</title></circle>
+<circle class="stock" cx="455.5" cy="91.8" r="3"><title>1.739 s: line 2, column 13</title></circle>
+<circle class="stock" cx="467.7" cy="83.5" r="3"><title>1.792 s: line 2, column 17</title></circle>
+<circle class="stock" cx="481.0" cy="81.5" r="3"><title>1.850 s: line 2, column 18</title></circle>
+<circle class="stock" cx="495.2" cy="83.5" r="3"><title>1.912 s: line 2, column 17</title></circle>
+<circle class="stock" cx="509.3" cy="81.5" r="3"><title>1.974 s: line 2, column 18</title></circle>
+<circle class="stock" cx="524.3" cy="79.4" r="3"><title>2.039 s: line 2, column 19</title></circle>
+<circle class="stock" cx="536.8" cy="77.4" r="3"><title>2.094 s: line 2, column 20</title></circle>
+<circle class="stock" cx="546.6" cy="69.1" r="3"><title>2.137 s: line 2, column 24</title></circle>
+<circle class="stock" cx="557.1" cy="73.2" r="3"><title>2.183 s: line 2, column 22</title></circle>
+<circle class="stock" cx="567.0" cy="73.2" r="3"><title>2.226 s: line 2, column 22</title></circle>
+<circle class="stock" cx="577.4" cy="65.0" r="3"><title>2.271 s: line 2, column 26</title></circle>
+<circle class="stock" cx="590.5" cy="62.9" r="3"><title>2.329 s: line 2, column 27</title></circle>
+<circle class="stock" cx="605.1" cy="58.8" r="3"><title>2.392 s: line 2, column 29</title></circle>
+<circle class="stock" cx="619.6" cy="56.7" r="3"><title>2.456 s: line 2, column 30</title></circle>
+<circle class="stock" cx="631.6" cy="60.8" r="3"><title>2.509 s: line 2, column 28</title></circle>
+<circle class="stock" cx="644.4" cy="52.6" r="3"><title>2.564 s: line 2, column 32</title></circle>
+<circle class="stock" cx="658.7" cy="50.5" r="3"><title>2.627 s: line 2, column 33</title></circle>
+<circle class="stock" cx="672.6" cy="54.6" r="3"><title>2.688 s: line 2, column 31</title></circle>
+<circle class="stock" cx="687.1" cy="46.4" r="3"><title>2.751 s: line 2, column 35</title></circle>
+<circle class="stock" cx="699.2" cy="44.3" r="3"><title>2.804 s: line 2, column 36</title></circle>
+<circle class="stock" cx="709.1" cy="42.3" r="3"><title>2.847 s: line 2, column 37</title></circle>
+<circle class="stock" cx="720.7" cy="46.4" r="3"><title>2.898 s: line 2, column 35</title></circle>
+<circle class="stock" cx="733.2" cy="38.1" r="3"><title>2.953 s: line 2, column 39</title></circle>
+<circle class="back" cx="115.2" cy="151.7" r="6.5"><title>0.250 s: back 2 characters</title></circle>
+<circle class="back" cx="147.9" cy="145.5" r="6.5"><title>0.393 s: back 2 characters</title></circle>
+<circle class="back" cx="239.8" cy="129.0" r="6.5"><title>0.795 s: back 1 characters</title></circle>
+<circle class="back" cx="288.5" cy="122.8" r="6.5"><title>1.008 s: back 1 characters</title></circle>
+<circle class="back" cx="403.0" cy="100.1" r="6.5"><title>1.509 s: back 2 characters</title></circle>
+<circle class="back" cx="441.8" cy="93.9" r="6.5"><title>1.678 s: back 2 characters</title></circle>
+<circle class="back" cx="495.2" cy="83.5" r="6.5"><title>1.912 s: back 1 characters</title></circle>
+<circle class="back" cx="557.1" cy="73.2" r="6.5"><title>2.183 s: back 2 characters</title></circle>
+<circle class="back" cx="631.6" cy="60.8" r="6.5"><title>2.509 s: back 2 characters</title></circle>
+<circle class="back" cx="672.6" cy="54.6" r="6.5"><title>2.688 s: back 2 characters</title></circle>
+<circle class="back" cx="720.7" cy="46.4" r="6.5"><title>2.898 s: back 2 characters</title></circle>
+<text class="ink title" x="58" y="208">With copal glfinish (glFinish)</text>
+<text class="ink2" x="744" y="208" text-anchor="end">51 frames, 0 backward</text>
+<line class="grid" x1="58" x2="744" y1="352.0" y2="352.0"/>
+<text class="ink2" x="50" y="356.0" text-anchor="end">0</text>
+<line class="grid" x1="58" x2="744" y1="331.4" y2="331.4"/>
+<text class="ink2" x="50" y="335.4" text-anchor="end">10</text>
+<line class="grid" x1="58" x2="744" y1="310.7" y2="310.7"/>
+<text class="ink2" x="50" y="314.7" text-anchor="end">20</text>
+<line class="grid" x1="58" x2="744" y1="290.1" y2="290.1"/>
+<text class="ink2" x="50" y="294.1" text-anchor="end">30</text>
+<line class="grid" x1="58" x2="744" y1="269.4" y2="269.4"/>
+<text class="ink2" x="50" y="273.4" text-anchor="end">40</text>
+<line class="grid" x1="58" x2="744" y1="248.8" y2="248.8"/>
+<text class="ink2" x="50" y="252.8" text-anchor="end">50</text>
+<line class="grid" x1="58" x2="744" y1="228.1" y2="228.1"/>
+<text class="ink2" x="50" y="232.1" text-anchor="end">60</text>
+<line class="axis" x1="58" x2="744" y1="352" y2="352"/>
+<line class="axis" x1="58.0" x2="58.0" y1="352" y2="356"/>
+<text class="ink2" x="58.0" y="370" text-anchor="middle">0.0 s</text>
+<line class="axis" x1="172.3" x2="172.3" y1="352" y2="356"/>
+<text class="ink2" x="172.3" y="370" text-anchor="middle">0.5 s</text>
+<line class="axis" x1="286.7" x2="286.7" y1="352" y2="356"/>
+<text class="ink2" x="286.7" y="370" text-anchor="middle">1.0 s</text>
+<line class="axis" x1="401.0" x2="401.0" y1="352" y2="356"/>
+<text class="ink2" x="401.0" y="370" text-anchor="middle">1.5 s</text>
+<line class="axis" x1="515.3" x2="515.3" y1="352" y2="356"/>
+<text class="ink2" x="515.3" y="370" text-anchor="middle">2.0 s</text>
+<line class="axis" x1="629.7" x2="629.7" y1="352" y2="356"/>
+<text class="ink2" x="629.7" y="370" text-anchor="middle">2.5 s</text>
+<line class="axis" x1="744.0" x2="744.0" y1="352" y2="356"/>
+<text class="ink2" x="744.0" y="370" text-anchor="middle">3.0 s</text>
+<path class="fix line" d="M63.7,352.0 L72.8,349.9 L82.2,349.9 L91.9,347.9 L101.9,345.8 L111.8,343.7 L124.4,341.7 L141.9,339.6 L158.4,337.5 L174.8,333.4 L190.0,331.4 L204.2,329.3 L220.8,327.2 L236.6,323.1 L251.7,321.0 L266.3,319.0 L281.8,319.0 L299.0,310.7 L314.2,308.6 L327.9,306.6 L342.3,302.5 L357.7,300.4 L372.7,298.3 L387.0,296.3 L403.1,292.1 L419.1,290.1 L434.3,288.0 L447.8,285.9 L460.6,283.9 L473.3,281.8 L485.4,279.7 L497.7,277.7 L510.5,273.5 L522.6,271.5 L546.9,267.4 L559.9,265.3 L573.0,263.2 L587.4,261.2 L601.1,259.1 L613.1,257.0 L625.6,255.0 L637.8,252.9 L649.4,250.8 L661.1,248.8 L673.0,246.7 L685.2,246.7 L696.5,244.6 L707.3,242.6 L719.2,240.5 L730.7,238.5 L742.8,236.4"/>
+<circle class="fix" cx="63.7" cy="352.0" r="3"><title>0.025 s: line 1, column 52</title></circle>
+<circle class="fix" cx="72.8" cy="349.9" r="3"><title>0.065 s: line 1, column 53</title></circle>
+<circle class="fix" cx="82.2" cy="349.9" r="3"><title>0.106 s: line 1, column 53</title></circle>
+<circle class="fix" cx="91.9" cy="347.9" r="3"><title>0.148 s: line 1, column 54</title></circle>
+<circle class="fix" cx="101.9" cy="345.8" r="3"><title>0.192 s: line 1, column 55</title></circle>
+<circle class="fix" cx="111.8" cy="343.7" r="3"><title>0.235 s: line 1, column 56</title></circle>
+<circle class="fix" cx="124.4" cy="341.7" r="3"><title>0.290 s: line 1, column 57</title></circle>
+<circle class="fix" cx="141.9" cy="339.6" r="3"><title>0.367 s: line 1, column 58</title></circle>
+<circle class="fix" cx="158.4" cy="337.5" r="3"><title>0.439 s: line 1, column 59</title></circle>
+<circle class="fix" cx="174.8" cy="333.4" r="3"><title>0.511 s: line 1, column 61</title></circle>
+<circle class="fix" cx="190.0" cy="331.4" r="3"><title>0.577 s: line 1, column 62</title></circle>
+<circle class="fix" cx="204.2" cy="329.3" r="3"><title>0.640 s: line 1, column 63</title></circle>
+<circle class="fix" cx="220.8" cy="327.2" r="3"><title>0.712 s: line 1, column 64</title></circle>
+<circle class="fix" cx="236.6" cy="323.1" r="3"><title>0.781 s: line 1, column 66</title></circle>
+<circle class="fix" cx="251.7" cy="321.0" r="3"><title>0.847 s: line 1, column 67</title></circle>
+<circle class="fix" cx="266.3" cy="319.0" r="3"><title>0.911 s: line 1, column 68</title></circle>
+<circle class="fix" cx="281.8" cy="319.0" r="3"><title>0.979 s: line 1, column 68</title></circle>
+<circle class="fix" cx="299.0" cy="310.7" r="3"><title>1.054 s: line 2, column 3</title></circle>
+<circle class="fix" cx="314.2" cy="308.6" r="3"><title>1.120 s: line 2, column 4</title></circle>
+<circle class="fix" cx="327.9" cy="306.6" r="3"><title>1.180 s: line 2, column 5</title></circle>
+<circle class="fix" cx="342.3" cy="302.5" r="3"><title>1.243 s: line 2, column 7</title></circle>
+<circle class="fix" cx="357.7" cy="300.4" r="3"><title>1.311 s: line 2, column 8</title></circle>
+<circle class="fix" cx="372.7" cy="298.3" r="3"><title>1.376 s: line 2, column 9</title></circle>
+<circle class="fix" cx="387.0" cy="296.3" r="3"><title>1.439 s: line 2, column 10</title></circle>
+<circle class="fix" cx="403.1" cy="292.1" r="3"><title>1.509 s: line 2, column 12</title></circle>
+<circle class="fix" cx="419.1" cy="290.1" r="3"><title>1.579 s: line 2, column 13</title></circle>
+<circle class="fix" cx="434.3" cy="288.0" r="3"><title>1.646 s: line 2, column 14</title></circle>
+<circle class="fix" cx="447.8" cy="285.9" r="3"><title>1.705 s: line 2, column 15</title></circle>
+<circle class="fix" cx="460.6" cy="283.9" r="3"><title>1.761 s: line 2, column 16</title></circle>
+<circle class="fix" cx="473.3" cy="281.8" r="3"><title>1.816 s: line 2, column 17</title></circle>
+<circle class="fix" cx="485.4" cy="279.7" r="3"><title>1.869 s: line 2, column 18</title></circle>
+<circle class="fix" cx="497.7" cy="277.7" r="3"><title>1.923 s: line 2, column 19</title></circle>
+<circle class="fix" cx="510.5" cy="273.5" r="3"><title>1.979 s: line 2, column 21</title></circle>
+<circle class="fix" cx="522.6" cy="271.5" r="3"><title>2.032 s: line 2, column 22</title></circle>
+<circle class="fix" cx="546.9" cy="267.4" r="3"><title>2.138 s: line 2, column 24</title></circle>
+<circle class="fix" cx="559.9" cy="265.3" r="3"><title>2.195 s: line 2, column 25</title></circle>
+<circle class="fix" cx="573.0" cy="263.2" r="3"><title>2.252 s: line 2, column 26</title></circle>
+<circle class="fix" cx="587.4" cy="261.2" r="3"><title>2.315 s: line 2, column 27</title></circle>
+<circle class="fix" cx="601.1" cy="259.1" r="3"><title>2.375 s: line 2, column 28</title></circle>
+<circle class="fix" cx="613.1" cy="257.0" r="3"><title>2.428 s: line 2, column 29</title></circle>
+<circle class="fix" cx="625.6" cy="255.0" r="3"><title>2.482 s: line 2, column 30</title></circle>
+<circle class="fix" cx="637.8" cy="252.9" r="3"><title>2.535 s: line 2, column 31</title></circle>
+<circle class="fix" cx="649.4" cy="250.8" r="3"><title>2.586 s: line 2, column 32</title></circle>
+<circle class="fix" cx="661.1" cy="248.8" r="3"><title>2.638 s: line 2, column 33</title></circle>
+<circle class="fix" cx="673.0" cy="246.7" r="3"><title>2.690 s: line 2, column 34</title></circle>
+<circle class="fix" cx="685.2" cy="246.7" r="3"><title>2.743 s: line 2, column 34</title></circle>
+<circle class="fix" cx="696.5" cy="244.6" r="3"><title>2.792 s: line 2, column 35</title></circle>
+<circle class="fix" cx="707.3" cy="242.6" r="3"><title>2.840 s: line 2, column 36</title></circle>
+<circle class="fix" cx="719.2" cy="240.5" r="3"><title>2.892 s: line 2, column 37</title></circle>
+<circle class="fix" cx="730.7" cy="238.5" r="3"><title>2.942 s: line 2, column 38</title></circle>
+<circle class="fix" cx="742.8" cy="236.4" r="3"><title>2.995 s: line 2, column 39</title></circle>
+<text class="ink2" x="12" y="210" transform="rotate(-90 12 210)" text-anchor="middle">characters typed</text>
+<text class="ink2" x="58" y="412">Ringed: the glass showed the cursor behind where the frame before had it.</text>
+</svg>

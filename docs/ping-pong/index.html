@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ping-Pong, Fixed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a post-mortem a colleague reads, finding first
+   IDEA the lab bench: a monitor fed straight from the card's memory, readings beside it
+   PICTURE the real recording, stock above and fixed below, playing large
+   COLOUR steel panel, black ink, white, alarm red for stock; night #16191c
+   TYPE Inter Tight 600 + Inter, JetBrains Mono for code
+   LAYOUT laptop: title across, recording left 60%, readings right; phone: title, recording, readings */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#202428);--ink:light-dark(#0e1012,#eef1f3);--soft:light-dark(#4c565f,#a7b0b8);--rule:light-dark(#b9c1c8,#3a4046);--red:light-dark(#d81f14,#ff5a4f);--code:light-dark(#f1f3f5,#121417)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:14px}
+.lede{font-size:17px;max-width:68ch;margin:14px 0 0;color:var(--soft)}
+.first{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;margin-top:28px;align-items:start}
+.glass{background:#0e1012;padding:10px;border-radius:6px}
+.glass img{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:2px}
+.cap{font-size:14px;color:var(--soft);margin:10px 0 0}
+.reads{display:grid;gap:12px}
+.read{background:var(--panel);padding:14px 16px;border-radius:6px}
+.read b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(28px,3vw,38px);line-height:1.05;white-space:nowrap}
+.read b s{color:var(--red);text-decoration:none}
+.read span{font-size:14px;color:var(--soft)}
+.quote{font-size:15px;border-left:3px solid var(--red);padding:2px 0 2px 12px;margin:0;color:var(--ink)}
+.white{background:var(--panel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+p{max-width:68ch}
+.pc{position:relative}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:0;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,Menlo,monospace}
+pre .c{color:var(--soft)}
+pre .x{color:var(--red);font-weight:600}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:4px;padding:6px 10px;min-height:32px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.lane{margin:14px 0}
+.lane .lab{font-size:14px;font-weight:600;margin-bottom:6px}
+.bar{display:flex;height:44px;border-radius:4px;overflow:hidden;border:1px solid var(--rule);background:var(--panel)}
+.seg{display:flex;align-items:center;padding:0 10px;font-size:13px;white-space:nowrap;overflow:hidden}
+.done{background:color-mix(in srgb,var(--ink) 14%,var(--panel))}
+.late{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--red) 22%,var(--panel)) 0 8px,var(--panel) 8px 14px);color:var(--ink)}
+.mark{position:relative;width:0;border-left:3px solid var(--red)}
+.mark.ok{border-left-color:var(--ink)}
+.tick{font-size:13px;color:var(--soft);margin-top:6px;display:flex;justify-content:space-between;gap:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--panel)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figimg{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+.nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:18px}
+.nav a{color:var(--ink)}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:860px){.first,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.seg{font-size:12px;padding:0 6px}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Typing ran backwards on bosporus's screen. One missing wait in Hyprland 0.54.3 caused it.</h1>
+<p class="lede">The desktop handed the Matrox card a frame that the CPU was still drawing, so the screen kept slipping back to a picture three frames old. Below is what the monitor was actually sent, read straight out of the card's memory, before and after <code>copal glfinish</code>.</p>
+<nav class="nav" aria-label="Sections"><a href="#seen">What you saw</a><a href="#happens">What happens</a><a href="#change">What we change</a><a href="#measure">How it was measured</a><a href="#after">After the fix</a></nav>
+<div class="first">
+<figure style="margin:0">
+<div class="glass"><img src="ab-realtime.gif" width="640" height="396" alt="Two terminal windows typing the same sentence, recorded from the Matrox VRAM. The stock one above keeps jumping back two characters and leaves an old cursor at the end of a line; the fixed one below advances smoothly."></div>
+<figcaption class="cap">Real time, 20 s. Above: stock Hyprland 0.54.3 (<code>glFlush</code>). Below: with <code>copal glfinish</code> (<code>glFinish</code>). Both recorded at 15:45–15:46 on 5 December, 48 s apart, at the same load. BACK marks a frame whose cursor stood behind the frame before it; GHOST marks an old cursor still on the screen.</figcaption>
+</figure>
+<div class="reads">
+<div class="read"><b><s>44</s> → 0</b><span>frames where the cursor went backwards, in 375 and 354 frames</span></div>
+<div class="read"><b><s>3.25 s</s> → 0</b><span>the longest an old cursor stayed on the screen</span></div>
+<div class="read"><b>35 → 35 fps</b><span>no cost: 28.3 ms a frame stock, 28.5–28.9 ms fixed, at the same load</span></div>
+<p class="quote">"it jumps around about 1 word length constantly", watching the stock half at 15:46</p>
+</div>
+</div>
+</div>
+</header>
+
+<section class="band white" id="seen">
+<div class="wrap two">
+<div>
+<h2>What you saw: two characters back, then four forward</h2>
+<p>At a quarter speed, the jump is visible frame by frame. The stock screen reaches "quick br", falls back to "quick ", then catches up. Of the 44 backward steps, 38 are exactly two characters and 6 are one. That matches the bench recording of 30 November under UTM (61 of 71 were two characters), on a different card and a different architecture.</p>
+<p>Two characters at 20 a second is 100 ms: about three frames at Hyprland's 30–35 frames a second. That is the age of a reused buffer in a swapchain of three. To the eye, two back and four forward reads as a word jumping.</p>
+<p>The ghost is the stale patch. After a line wrapped, the old cursor stayed at the end of the line above for up to 3.25 s, because nothing drew over that cell again. That is the patch the mouse used to "repair".</p>
+</div>
+<figure style="margin:0">
+<div class="glass"><img src="ab-slow.gif" width="640" height="396" alt="The same recording at quarter speed over three seconds, with BACK tags on the stock panel each time it slips back two characters."></div>
+<figcaption class="cap">Quarter speed, 3 s of the same two recordings.</figcaption>
+</figure>
+</div>
+<figure class="wrap" style="margin:28px auto 0">
+<img class="figimg" src="frames.png" width="1388" height="458" alt="Eight consecutive stock frames from the card's memory, two to a row: fox, fox space, fox j, fox jumps, then fox jum marked BACK, then jump, jumps ov, jumps over.">
+<figcaption class="cap">Eight consecutive stock frames read from the card's memory, 50–70 ms apart, left to right and down: "fox jumps" at 0.172 s, then "fox jum" at 0.225 s, two characters behind, then "jump" and "jumps ov". Every third pixel row was read; the rows are repeated to restore the height.</figcaption>
+</figure>
+</section>
+
+<section class="band" id="happens">
+<div class="wrap two">
+<div>
+<h2>What happens: the card copies a frame that is still being drawn</h2>
+<p>Hyprland means to wait for a software renderer before it hands a frame to the card. It decides whether it is drawing in software from the <b>kernel display driver's name</b>, which on bosporus is <code>mgag200</code>, not "llvmpipe". The test never matches, so it only flushes.</p>
+<p>Mesa's llvmpipe draws each frame with 24 threads on the CPU. <code>glFlush()</code> hands them the work and returns at once. The commit follows straight away, and <code>mgag200</code> copies the changed rectangles into video memory while the threads are still writing. Rows they have not reached yet still hold the frame drawn into that buffer three frames earlier.</p>
+<div class="lane"><div class="lab">Stock: flush, then commit</div>
+<div class="bar" role="img" aria-label="Stock: the copy to video memory happens 30 percent of the way through drawing; the rest arrives late"><div class="seg done" style="width:30%">drawn</div><div class="mark"></div><div class="seg late" style="width:70%">still drawing: these rows go out as frame n−3</div></div>
+<div class="tick"><span>draw frame n</span><span>copy to VRAM: red line</span></div></div>
+<div class="lane"><div class="lab">Fixed: finish, then commit</div>
+<div class="bar" role="img" aria-label="Fixed: glFinish waits for the whole drawing, then the copy"><div class="seg done" style="width:100%">drawing; glFinish waits for every row</div><div class="mark ok"></div></div>
+<div class="tick"><span>draw frame n</span><span>copy to VRAM, after the last row</span></div></div>
+</div>
+<div class="pc">
+<button class="copy" type="button" data-copy="p1">Copy</button>
+<pre id="p1"><span class="c"># Hyprland 0.54.3, Renderer.cpp, in outline</span>
+at start:
+    <span class="c"># "mgag200" here, "virtio_gpu" on the bench</span>
+    software = drm_driver_name() contains
+        "llvmpipe" | "softpipe" | "Software Rasterizer"
+    <span class="c"># so: always false</span>
+
+every frame:
+    draw(frame n) into buffer B
+        <span class="c"># llvmpipe queues it on 24 threads</span>
+    if not explicit_sync:   <span class="c"># no native fence in EGL</span>
+        if software:
+            glFinish()      <span class="c"># wait: never taken</span>
+        else:
+            <span class="x">glFlush()</span>       <span class="c"># send, return at once</span>
+    commit(B, damage)
+        <span class="c"># mgag200 copies the damage to VRAM now.</span>
+        <span class="c"># Undrawn rows still hold frame n-3: the ping-pong.</span>
+        <span class="c"># A cell copied stale stays stale: the ghost.</span></pre>
+</div>
+</div>
+</section>
+
+<section class="band white" id="change">
+<div class="wrap two">
+<div>
+<h2>What we change: <code>glFlush</code> becomes <code>glFinish</code> on a CPU renderer</h2>
+<p>Hyprland 0.57.0 fixed the test upstream (#16343, merged 27 September 2026): it asks the GL renderer, not the kernel driver. Alpine 3.24 ships 0.54.3, so Copal applies the same test from outside, in a small library loaded into Hyprland and nothing else.</p>
+<p><code>copal-session</code> preloads it only when apk says Hyprland is older than 0.57. Stage 17 builds it only where every card is display-only or virtual (Matrox, ASPEED, simpledrm, virtio). On a real GPU it passes every call straight through. <code>copal glfinish</code> says whether the running desktop has it. Installer commit 8891d5d.</p>
+<table>
+<thead><tr><th>Version</th><th>Software test</th><th>On bosporus</th></tr></thead>
+<tbody>
+<tr><td>Hyprland 0.54.3</td><td>kernel driver name</td><td>flush: ping-pong</td></tr>
+<tr><td>0.54.3 + copal glfinish</td><td>GL renderer, per context</td><td>finish: in order</td></tr>
+<tr><td>Hyprland 0.57.0</td><td>GL renderer</td><td>finish; the library steps aside</td></tr>
+</tbody></table>
+</div>
+<div class="pc">
+<button class="copy" type="button" data-copy="p2">Copy</button>
+<pre id="p2"><span class="c"># copal-glfinish.so, in Hyprland only</span>
+glFlush():
+    if this thread's GL context is new:
+        soft = glGetString(GL_RENDERER) contains
+            "llvmpipe" | "softpipe" | "Software Rasterizer"
+    if soft:
+        <span class="x">real glFinish()</span>   <span class="c"># all of B is frame n</span>
+    else:
+        real glFlush()    <span class="c"># a real GPU: unchanged</span>
+
+on load, in a process named Hyprland:
+    remove itself from LD_PRELOAD
+    <span class="c"># apps the desktop starts run without it</span>
+
+<span class="c"># copal-session</span>
+if built and hyprland &lt; 0.57 and not COPAL_NO_GLFINISH:
+    exec dbus-run-session \
+        env LD_PRELOAD=copal-glfinish.so Hyprland
+
+<span class="c"># Hyprland 0.57.0 (#16343): the same test, inside</span>
+software = GL_RENDERER contains "llvmpipe" | ...</pre>
+</div>
+</div>
+</section>
+
+<section class="band" id="measure">
+<div class="wrap two">
+<div>
+<h2>How it was measured: the card's memory is the screen</h2>
+<p>The Matrox scans the monitor out of its 16 MiB of video memory, PCI BAR0. Reading that file as root records what the monitor was sent: no camera, and no help from the compositor. A screenshot (<code>grim</code>) asks Hyprland, which always has the right picture, so it can never show this fault.</p>
+<p>Alpine's kernel keeps a driver's memory from user space (<code>CONFIG_IO_STRICT_DEVMEM</code>), so bosporus booted once from a separate GRUB entry with <code>iomem=relaxed</code>. A full frame read from VRAM matched <code>grim</code>'s screenshot with a mean difference of 0.00. Reading every third row gave 18–19 frames a second.</p>
+<p>A terminal types 20 characters a second, the same load as the bench. In each frame, foot's block cursor is the only dark area solid enough to hold a 6×12 box. Its position, frame by frame, is the trace on the right.</p>
+</div>
+<div>
+<div class="pc">
+<button class="copy" type="button" data-copy="p3">Copy</button>
+<pre id="p3">BAR=/sys/bus/pci/devices/0000:01:03.0/resource0
+glass.py snap vram.png      <span class="c"># one frame out of VRAM</span>
+grim grim.png               <span class="c"># what Hyprland drew</span>
+glass.py compare vram.png grim.png
+    <span class="c"># mean difference 0.00 of 255: VRAM is the screen</span>
+glass.py record 20 192 260 640 240 out.npz
+glass.py score out.npz
+05-glass.sh ab              <span class="c"># fixed, stock, fixed again</span></pre>
+</div>
+<img class="figimg" src="cursor-trace.svg" alt="Characters typed against time over three seconds. Stock: a rising line with 11 ringed dips where the screen went back. Fixed: a steady rise with none." style="margin-top:14px">
+</div>
+</div>
+</section>
+
+<section class="band white" id="after">
+<div class="wrap">
+<h2>After the fix: every recording in order</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>Recording, 5 December</th><th class="n">Frames</th><th class="n">Rate</th><th class="n">Backward</th><th class="n">Ghost frames</th></tr></thead>
+<tbody id="runs"></tbody>
+</table>
+</div>
+<p class="cap">The 15:19 run read every row at 7.2 frames a second. Its one ghost was the read itself: the region takes 140 ms to read top to bottom, and one line wrap fell between two of its lines.</p>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>bosporus: Super Micro X8DT3, Matrox G200eW on the BMC (<code>mgag200</code>, no render node), Alpine 3.24.4, linux-lts 6.18.66, Hyprland 0.54.3, aquamarine 0.12.0, Mesa 26.1.6 llvmpipe (LLVM 22.1.3, 24 threads). Full write-ups in the Copal repository: <code>docs/ping-pong-postmortem-lab-report.md</code> and <code>docs/bosporus-display-lab-report.md</code>. Recordings by Paul Richeson at the machine, with Claude over ssh.</p>
+</div>
+</footer>
+
+<script>
+{
+const runs = [
+  ["15:19, fixed (every row)", 143, "7.2/s", 0, "1 (the read)"],
+  ["15:45, fixed", 361, "18.1/s", 0, "0"],
+  ["15:46, stock", 379, "18.9/s", 44, "110, longest 3.25 s"]
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("runs").innerHTML = runs.map(r =>
+  `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="n">${esc(r[3])}</td><td class="n">${esc(r[4])}</td></tr>`).join("");
+for (const b of document.querySelectorAll(".copy")) {
+  b.addEventListener("click", async () => {
+    const t = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; }
+    catch (e) { b.textContent = "Select and copy"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1800);
+  });
+}
+}
+</script>
+</body>
+</html>
