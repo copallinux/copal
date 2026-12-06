@@ -53,7 +53,7 @@ code{font:14px "IBM Plex Mono",monospace;overflow-wrap:anywhere;color:var(--sky)
 </head>
 <body>
 <main class="band">
-  <h1 id="recTitle">Sixteen screens, three teams: Europe</h1>
+  <h1 id="recTitle">Sixteen screens, three teams: four readers</h1>
   <p class="lede" id="recLede">Six networked treadcore windows on one team, recorded for six minutes from a legacy server's display card, read over PCI. Watch it at any speed.</p>
   <div class="tabs" id="recs" role="group" aria-label="Recording"></div>
   <div class="tabs" id="tabs" role="group" aria-label="Film"></div>
@@ -99,18 +99,6 @@ code{font:14px "IBM Plex Mono",monospace;overflow-wrap:anywhere;color:var(--sky)
 const FF_NOTE = s => `The whole match, 360 s, in ${s} s: 8× between the moments, easing to real time over each. The badge in the film's corner shows the speed it was cut at; the buttons below play the film itself faster or slower.`;
 const MO_NOTE = "Each moment from 1 s before its peak to 0.5 s after, at the speed it was recorded; the busiest window outlined; the hottest replayed at half speed, closer.";
 const RECS = [
-  {id: "sixteen", label: "Sixteen · 1 reader", title: "Sixteen screens, three teams: Europe",
-   lede: "Every seat in the match a window: sixteen networked treadcore windows, eight against four and four, the monitor at a quarter scale, recorded for six minutes from the display card's memory.",
-   rate: "600 frames in 360 s: 1.67 a second, 1 thread, 5.2 MB/s (the machine was full)",
-   game: "sixteen windows on one machine, a LAN lobby over loopback: one host, fifteen peers; teams of 8, 4 and 4, no bots",
-   screen: "1024×768 at scale 0.25: a 4×4 grid of 1024×761 logical pixels each (256×190 on the glass); camera zoom 0.6",
-   cores: "23.6 of 24 busy: the sixteen games 18.3, Hyprland 2.6, the recorder 1.0, unrelated jobs 1.0, the rest 0.7",
-   cmd: "CLIENTS=16 SCALE=0.25 TREADCORE_ZOOM=0.6 vramcap/vramcap.sh team 360",
-   films: [
-    {id: "ff", label: "Fast-forward · 76 s", src: "media/sixteen-screens-fast-forward.mp4", note: FF_NOTE(76),
-     moments: [[1,8.74,28.6,11,616],[2,13.23,41.3,11,491],[3,16.81,46.8,11,499],[4,20.94,56.7,11,627],[5,34.49,141.9,11,685],[6,45.12,203.8,14,523],[7,50.36,222.5,14,523],[8,62.59,297.1,11,489]]},
-    {id: "moments", label: "Moments · 23 s", src: "media/sixteen-screens-moments.mp4", note: MO_NOTE,
-     moments: [[1,3.5,28.6,11,616],[2,5.0,41.3,11,491],[3,6.5,46.8,11,499],[4,8.0,56.7,11,627],[5,9.5,141.9,11,685],[6,11.0,145.9,10,582],[7,12.5,203.8,14,523],[8,14.0,222.5,14,523]]}]},
   {id: "sixteen4", label: "Sixteen · 4 readers", title: "Sixteen screens, three teams: four readers",
    lede: "The sixteen windows again, the recorder reading with four threads instead of one: more frames, for three cores the games gave up.",
    rate: "734 frames in 360 s: 2.04 a second, 4 threads, 6.4 MB/s (22 % more than one thread)",
@@ -123,6 +111,18 @@ const RECS = [
      moments: [[1,5.78,4.9,8,376],[2,10.67,20.8,2,507],[3,14.36,27.2,11,517],[4,22.12,66.1,11,653],[5,34.71,143.7,11,471],[6,49.89,241.9,11,819],[7,53.54,247.9,14,388],[8,58.7,266.0,1,517]]},
     {id: "moments", label: "Moments · 23 s", src: "media/sixteen-screens-4-readers-moments.mp4", note: MO_NOTE,
      moments: [[1,3.5,20.8,2,507],[2,5.0,27.2,11,517],[3,6.5,66.1,11,653],[4,8.0,139.8,11,387],[5,9.5,143.7,11,471],[6,11.0,241.9,11,819],[7,12.5,247.9,14,388],[8,14.0,266.0,1,517]]}]},
+  {id: "sixteen", label: "Sixteen · 1 reader", title: "Sixteen screens, three teams: Europe",
+   lede: "Every seat in the match a window: sixteen networked treadcore windows, eight against four and four, the monitor at a quarter scale, recorded for six minutes from the display card's memory.",
+   rate: "600 frames in 360 s: 1.67 a second, 1 thread, 5.2 MB/s (the machine was full)",
+   game: "sixteen windows on one machine, a LAN lobby over loopback: one host, fifteen peers; teams of 8, 4 and 4, no bots",
+   screen: "1024×768 at scale 0.25: a 4×4 grid of 1024×761 logical pixels each (256×190 on the glass); camera zoom 0.6",
+   cores: "23.6 of 24 busy: the sixteen games 18.3, Hyprland 2.6, the recorder 1.0, unrelated jobs 1.0, the rest 0.7",
+   cmd: "CLIENTS=16 SCALE=0.25 TREADCORE_ZOOM=0.6 vramcap/vramcap.sh team 360",
+   films: [
+    {id: "ff", label: "Fast-forward · 76 s", src: "media/sixteen-screens-fast-forward.mp4", note: FF_NOTE(76),
+     moments: [[1,8.74,28.6,11,616],[2,13.23,41.3,11,491],[3,16.81,46.8,11,499],[4,20.94,56.7,11,627],[5,34.49,141.9,11,685],[6,45.12,203.8,14,523],[7,50.36,222.5,14,523],[8,62.59,297.1,11,489]]},
+    {id: "moments", label: "Moments · 23 s", src: "media/sixteen-screens-moments.mp4", note: MO_NOTE,
+     moments: [[1,3.5,28.6,11,616],[2,5.0,41.3,11,491],[3,6.5,46.8,11,499],[4,8.0,56.7,11,627],[5,9.5,141.9,11,685],[6,11.0,145.9,10,582],[7,12.5,203.8,14,523],[8,14.0,222.5,14,523]]}]},
   {id: "half", label: "Six · half scale", title: "Six screens, one team, pixel-halved: Europe",
    lede: "The same six windows with the monitor's scale at 0.5: each window's panels drawn at half size, its map given the room.",
    rate: "1,038 frames in 360 s: 2.88 a second, 8 threads, 9.1 MB/s",
@@ -240,7 +240,8 @@ document.addEventListener("keydown", e => {
   else if (/^[1-8]$/.test(e.key)) { const m = film.moments[+e.key - 1]; if (m) v.currentTime = m[1]; }
 });
 new ResizeObserver(cues).observe(strip);
-pick(RECS[0].id);
+pick((RECS.find(r => "#" + r.id === location.hash) || RECS[0]).id);
+addEventListener("hashchange", () => { const r = RECS.find(r => "#" + r.id === location.hash); if (r) pick(r.id); });
 }
 </script>
 </body>
