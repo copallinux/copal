@@ -1,0 +1,2008 @@
+{
+ "name": "copal-integration",
+ "category": "copal",
+ "series_title": "What a Full Copal Guest Was Missing",
+ "one_line": "How launching every program on a fully installed Copal guest, instead of reading package lists, found what the packages left out, and how each fix went into the installer.",
+ "prereqs": [
+  "copal-lab",
+  "copal-visual-debugging",
+  "copal-kicad"
+ ],
+ "keywords": [
+  "integration testing",
+  "Alpine Linux",
+  "launch probe",
+  "autofs and 9p",
+  "wxMaxima from source",
+  "virtio sound",
+  "Wine and bubblewrap",
+  "first-run wizards"
+ ],
+ "tldr": "On a Copal guest with all 304 catalog entries installed, the package manager called every program complete, but launching them found five gaps, each now closed in the installer; the launch probe's first sweep marked 90 programs ok, 5 stopped at a wizard and 10 opened no window.",
+ "question": "The package is installed, but is the program usable: what was a fully installed Copal guest missing, and how was each gap closed?",
+ "summary": "A Copal guest on an aarch64 VM under UTM, with all 304 catalog entries installed, was used as an integration bench: each program was launched and watched through the compositor, not read from a package list. Five gaps were found and closed in the installer: KiCad's templates, demos and plugins; the shared folder, which an fstab line written by the Alpine image had kept copal from mounting, now an autofs map at /mnt/share; wxMaxima, packaged on no Alpine port, built from source in 4 min 27 s on four cores; a sound card the virt kernel cannot drive, fixed on the host by asking UTM for virtio-sound-pci; and ytq, a queue in front of yt-dlp. The launch probe's first sweep, over the 109 graphical entries outside Games and four programs from other stages, marked 90 ok, 5 WIZARD and 10 NO WINDOW, with 5 not probed; 13 of 16 games opened. Seeds for mail, Firefox, qBittorrent, Zim and Kate, and QT_QUICK_BACKEND=software, took away wizards and two crashes. Wine 11 ran an ARM64 Notepad++ in a bubblewrap box, Endless Sky and streamripper were built from source, and an evening sweep took the 208-row gallery list through the probe in fifty minutes. The lesson: the package manager's answer and the program's answer differ, and only the second counts.",
+ "passes": [
+  {
+   "text": "Think of a big toy box whose list says every toy is inside. We did not trust the list: we took out each toy, one at a time, and played with it to see if it really worked. Most did. Some were missing a piece: a drawing kit without its pages, a shared drawer nobody had opened, a game that could not find its speaker, and a math toy nobody had made for this kind of computer, so we made it ourselves. Some toys asked a lot of questions before you could play, so we answered them ahead of time. Every fix was written into the instructions that pack the box, so the next box comes out right. The list says a toy is there; only playing with it says it works.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Is the program usable?",
+     "caption": "The big picture: everything installed, each program started and watched, and every missing piece fixed in the installer.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Everything installed"
+      },
+      {
+       "icon": "computer",
+       "label": "Start each program"
+      },
+      {
+       "icon": "eye",
+       "label": "Watch what it does"
+      },
+      {
+       "icon": "wrench",
+       "label": "Fix what is missing"
+      },
+      {
+       "icon": "document",
+       "label": "Write it in the installer"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The list's answer and the program's",
+     "caption": "A second picture: the package list says all is fine, starting the program says otherwise, and the fix makes the next install work.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "The list: all fine"
+      },
+      {
+       "icon": "cross",
+       "label": "Started: a piece missing"
+      },
+      {
+       "icon": "check",
+       "label": "Fixed in the installer"
+      },
+      {
+       "icon": "star",
+       "label": "Next install: it works"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The bench was a Copal guest, an Alpine Linux virtual machine under UTM on an Apple Silicon Mac, with the whole catalog installed: 304 entries. An agent with an ordinary user's shell and no root launched each program on the live desktop and watched it through the compositor: hyprctl said which windows were the program's, grim took a picture, and the program's errors were kept. Anything missing was traced to its source, a package, a release tarball or a host setting, before anything was installed, and the fix was written into copal-prep.sh, the installer; a fix that needed root was applied by the owner and checked again. Five gaps came out: KiCad's data, the shared folder, wxMaxima, the sound card and a queue for yt-dlp. A probe script then swept the catalog one program at a time, marking each launch ok, WIZARD or NO WINDOW. A package list would have called every one of them fine.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the bench, and for what",
+     "caption": "UML use cases, the outside: the agent, the owner, the installer and the UTM host, and what each uses the bench for.",
+     "system": "the integration bench, a Copal guest",
+     "actors": [
+      {
+       "id": "agent",
+       "label": "the agent, no root",
+       "side": "left"
+      },
+      {
+       "id": "owner",
+       "label": "the owner, with root",
+       "side": "left"
+      },
+      {
+       "id": "inst",
+       "label": "the installer",
+       "side": "right"
+      },
+      {
+       "id": "host",
+       "label": "the UTM host",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "launch",
+       "label": "Launch each program"
+      },
+      {
+       "id": "trace",
+       "label": "Trace what is missing"
+      },
+      {
+       "id": "apply",
+       "label": "Apply root fixes"
+      },
+      {
+       "id": "carry",
+       "label": "Carry each fix"
+      },
+      {
+       "id": "clean",
+       "label": "Reproduce on a clean install"
+      },
+      {
+       "id": "sound",
+       "label": "Offer a sound card"
+      }
+     ],
+     "links": [
+      [
+       "agent",
+       "launch"
+      ],
+      [
+       "agent",
+       "trace"
+      ],
+      [
+       "owner",
+       "apply"
+      ],
+      [
+       "inst",
+       "carry"
+      ],
+      [
+       "inst",
+       "clean"
+      ],
+      [
+       "host",
+       "sound"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a launch to a fix in the installer",
+     "caption": "UML activity, one level in: launch, watch, and when the program is not usable, trace the cause and write the fix into the installer.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Launch a program",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "Watch the compositor",
+       "kind": "action",
+       "sub": "hyprctl, grim, stderr"
+      },
+      {
+       "id": "d",
+       "label": "Usable?",
+       "kind": "decision"
+      },
+      {
+       "id": "t",
+       "label": "Trace to its source",
+       "kind": "action",
+       "sub": "package, tarball, host"
+      },
+      {
+       "id": "f",
+       "label": "Write the fix",
+       "kind": "action",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "r",
+       "label": "Owner applies, re-checks",
+       "kind": "action",
+       "sub": "root"
+      },
+      {
+       "id": "e",
+       "label": "Next program",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "t",
+       "label": "no"
+      },
+      {
+       "from": "t",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The probe, tools/copal-app-probe.sh, gives a program the windows of the process tree it started or, failing that, those new while its launcher lives, N = W₁ − W₀, where W₀ is the compositor's window list before the launch and W₁ after it; Wine's windows belong to the wineserver. The verdict is NO WINDOW if N is empty after the wait, WIZARD if a title holds a word wizards use, else ok; two probes at once would share N, so never run two. The first sweep sums to n = 90 + 5 + 10 + 5 = 110. The wxMaxima build kept p = C ÷ T = 11 min ÷ 4 min 27 s ≈ 2.5 cores busy of four, where C is CPU time and T wall-clock time. A device needs a driver whose alias matches it: the virt kernel's virtio_snd matches virtio device id 25 only, not PCI vendor 8086 device 2668, so the host must offer virtio-sound-pci.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The probe's parts, and what each hands the next",
+     "caption": "UML components, two levels in: the probe, the program, the compositor, the log, the plan and the installer, and what each hands the next.",
+     "parts": [
+      {
+       "id": "probe",
+       "label": "the probe",
+       "sub": "copal-app-probe.sh"
+      },
+      {
+       "id": "prog",
+       "label": "the program",
+       "sub": "stderr kept"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "hyprctl clients"
+      },
+      {
+       "id": "log",
+       "label": "log.txt",
+       "sub": "~/copal-apps"
+      },
+      {
+       "id": "plan",
+       "label": "the plan",
+       "sub": "copal-app-plan.py"
+      },
+      {
+       "id": "prep",
+       "label": "the installer",
+       "sub": "copal-prep.sh"
+      }
+     ],
+     "links": [
+      {
+       "from": "probe",
+       "to": "prog",
+       "label": "launch"
+      },
+      {
+       "from": "prog",
+       "to": "hypr",
+       "label": "window"
+      },
+      {
+       "from": "probe",
+       "to": "hypr",
+       "label": "W₁ − W₀"
+      },
+      {
+       "from": "probe",
+       "to": "log",
+       "label": "one line"
+      },
+      {
+       "from": "log",
+       "to": "plan",
+       "label": "verdicts"
+      },
+      {
+       "from": "plan",
+       "to": "prep",
+       "label": "fixes"
+      }
+     ],
+     "system": "the bench, one launch",
+     "formulas": [
+      [
+       "N = W₁ − W₀",
+       "new windows, given to the program under test"
+      ],
+      [
+       "n = 90 + 5 + 10 + 5 = 110",
+       "the first sweep: ok, WIZARD, NO WINDOW, not probed"
+      ],
+      [
+       "p = C ÷ T = 11 min ÷ 4 min 27 s ≈ 2.5",
+       "wxMaxima: CPU time over wall clock, in cores"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One launch, message by message",
+     "caption": "UML sequence, the innermost level: one launch in order, from the window list before it to the one summary line after.",
+     "lifelines": [
+      {
+       "id": "probe",
+       "label": "the probe"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "prog",
+       "label": "the program"
+      },
+      {
+       "id": "grim",
+       "label": "grim"
+      },
+      {
+       "id": "log",
+       "label": "log.txt"
+      }
+     ],
+     "messages": [
+      {
+       "from": "probe",
+       "to": "hypr",
+       "label": "list windows: W₀"
+      },
+      {
+       "from": "probe",
+       "to": "prog",
+       "label": "launch"
+      },
+      {
+       "from": "prog",
+       "to": "hypr",
+       "label": "map a window"
+      },
+      {
+       "from": "probe",
+       "to": "hypr",
+       "label": "list windows: W₁"
+      },
+      {
+       "from": "hypr",
+       "to": "probe",
+       "label": "N and its titles",
+       "reply": true
+      },
+      {
+       "from": "probe",
+       "to": "grim",
+       "label": "screenshot"
+      },
+      {
+       "from": "prog",
+       "to": "probe",
+       "label": "stderr lines",
+       "reply": true
+      },
+      {
+       "from": "probe",
+       "to": "prog",
+       "label": "close"
+      },
+      {
+       "from": "probe",
+       "to": "log",
+       "label": "one summary line"
+      }
+     ],
+     "formulas": [
+      [
+       "m = T ÷ R = 50 min ÷ 208 ≈ 14.4 s",
+       "evening sweep: mean time a row, R rows"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Each launch was measured by the probe, tools/copal-app-probe.sh, one program at a time on the live desktop: the windows hyprctl reported for the program, a grim screenshot, the error-like lines on its stderr, and one verdict line appended to ~/copal-apps/log.txt. The first sweep covered the 109 graphical catalog entries outside the Games section and the programs other stages install (KiCad, KMail, Brave, VICE); a second pass on workspace 2 covered 16 games; and after the VM restart that gave the guest a virtio sound card, an evening sweep took the 208-row gallery list end to end. The builds were timed by the wall clock on the bench's four cores, and ytq on a 1 MB public clip.",
+  "table": {
+   "head": [
+    "Measurement",
+    "Result",
+    "Section"
+   ],
+   "rows": [
+    [
+     "The catalog on the bench",
+     "304 entries; 240 desktop files; one Flatpak (Brave)",
+     "II"
+    ],
+    [
+     "First launch sweep",
+     "90 ok, 5 WIZARD, 10 NO WINDOW, 5 not probed",
+     "IV.E"
+    ],
+    [
+     "Games, second pass",
+     "16 graphical entries: 13 opened",
+     "IV.E"
+    ],
+    [
+     "Evening sweep, gallery list",
+     "208 rows in fifty minutes; 72 with a first action",
+     "IV, the evening sweep"
+    ],
+    [
+     "Gallery pictures",
+     "192, one per program that opened a window",
+     "VIII"
+    ],
+    [
+     "wxMaxima 26.08.0, from source",
+     "4 min 27 s of wall clock, 11 min CPU, four cores; a 9.4 MB binary, 16 MB installed",
+     "IV.B"
+    ],
+    [
+     "Endless Sky 0.11.2, from source",
+     "two minutes on four cores without LTO; a 6.3 MB binary",
+     "IV.G"
+    ],
+    [
+     "ytq, a 1 MB public clip",
+     "checked in 1.5 s; downloaded and merged in 1.7 s",
+     "IV.D"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "The first launch sweep, by verdict",
+    "caption": "Test data: the first launch sweep's verdicts, 90 ok, 5 at a wizard, 10 with no window and 5 not probed.",
+    "unit": "programs",
+    "bars": [
+     {
+      "label": "ok",
+      "value": 90,
+      "note": "a window of its own"
+     },
+     {
+      "label": "WIZARD",
+      "value": 5,
+      "note": "a first-run dialog"
+     },
+     {
+      "label": "NO WINDOW",
+      "value": 10,
+      "note": "none attributed"
+     },
+     {
+      "label": "not probed",
+      "value": 5,
+      "note": "no window by design"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Build times on four cores",
+    "caption": "Test data: wxMaxima built in 4 minutes 27 seconds of wall clock and 11 minutes of CPU; Endless Sky in two minutes.",
+    "unit": "min",
+    "bars": [
+     {
+      "label": "wxMaxima, wall clock",
+      "value": 4.45,
+      "note": "4 min 27 s"
+     },
+     {
+      "label": "wxMaxima, CPU",
+      "value": 11,
+      "note": "11 min CPU"
+     },
+     {
+      "label": "Endless Sky, wall clock",
+      "value": 2,
+      "note": "without LTO"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the first sweep's tally in Section IV.E and in the table above, and Fig. T2 a replay of the build times in Sections IV.B and IV.G, with 4 min 27 s drawn as 4.45 minutes. The one figure worked from the report's own numbers is the build's parallelism, p = C ÷ T = 11 min ÷ 4 min 27 s ≈ 2.5 cores busy of four, where C is CPU time and T wall-clock time."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three aims for a fully installed guest",
+     "caption": "The big picture of Section I: a fully installed guest as a bench, each program asked to start into itself, and every fix in the installer.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "A full guest as a bench"
+      },
+      {
+       "icon": "check",
+       "label": "Does it start into itself?"
+      },
+      {
+       "icon": "wrench",
+       "label": "Fix it in the installer"
+      },
+      {
+       "icon": "loop",
+       "label": "A repeatable way"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "What a launch can turn out to be",
+     "caption": "UML states of Section I: an installed program is launched and starts into itself, into a wizard or into an error, and a fix brings it home.",
+     "states": [
+      {
+       "id": "inst",
+       "label": "Installed",
+       "initial": true
+      },
+      {
+       "id": "start",
+       "label": "Started"
+      },
+      {
+       "id": "self",
+       "label": "Into itself",
+       "final": true
+      },
+      {
+       "id": "wiz",
+       "label": "Into a wizard"
+      },
+      {
+       "id": "err",
+       "label": "Into an error"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "inst",
+       "to": "start",
+       "label": "launch"
+      },
+      {
+       "from": "start",
+       "to": "self",
+       "label": "its own window"
+      },
+      {
+       "from": "start",
+       "to": "wiz",
+       "label": "first run"
+      },
+      {
+       "from": "start",
+       "to": "err",
+       "label": "crash"
+      },
+      {
+       "from": "wiz",
+       "to": "self",
+       "label": "seeded"
+      },
+      {
+       "from": "err",
+       "to": "self",
+       "label": "fixed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The bench",
+     "caption": "UML components of Section II: UTM on the Mac running the Copal guest and its desktop, and the agent with its instruments and no root.",
+     "parts": [
+      {
+       "id": "utm",
+       "label": "UTM",
+       "sub": "the host"
+      },
+      {
+       "id": "guest",
+       "label": "Copal guest",
+       "sub": "Alpine 3.24.1"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "the live display"
+      },
+      {
+       "id": "agent",
+       "label": "the agent",
+       "sub": "a shell, no root"
+      },
+      {
+       "id": "tools",
+       "label": "instruments",
+       "sub": "hyprctl, grim"
+      },
+      {
+       "id": "idx",
+       "label": "package indexes",
+       "sub": "apk, Flathub"
+      },
+      {
+       "id": "probe",
+       "label": "the probe",
+       "sub": "written here"
+      }
+     ],
+     "links": [
+      {
+       "from": "utm",
+       "to": "guest",
+       "label": "runs"
+      },
+      {
+       "from": "guest",
+       "to": "hypr",
+       "label": "desktop"
+      },
+      {
+       "from": "agent",
+       "to": "tools",
+       "label": "uses"
+      },
+      {
+       "from": "tools",
+       "to": "hypr",
+       "label": "watch"
+      },
+      {
+       "from": "agent",
+       "to": "idx",
+       "label": "looks up"
+      },
+      {
+       "from": "agent",
+       "to": "probe",
+       "label": "wrote"
+      }
+     ],
+     "system": "an Apple Silicon Mac"
+    },
+    {
+     "kind": "bars",
+     "title": "What the guest held",
+     "caption": "Section II's numbers: 304 catalog entries present on the guest, 240 desktop files and one Flatpak.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "catalog entries",
+       "value": 304
+      },
+      {
+       "label": "desktop files",
+       "value": 240
+      },
+      {
+       "label": "Flatpaks",
+       "value": 1,
+       "note": "Brave"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Watched through the compositor, not a person",
+     "caption": "UML use cases of the method: the agent launches and traces, the compositor and the screenshot tool watch, and the owner applies what needs root.",
+     "system": "the method",
+     "actors": [
+      {
+       "id": "agent",
+       "label": "the agent",
+       "side": "left"
+      },
+      {
+       "id": "owner",
+       "label": "the owner",
+       "side": "left"
+      },
+      {
+       "id": "hyprctl",
+       "label": "hyprctl",
+       "side": "right"
+      },
+      {
+       "id": "grim",
+       "label": "grim",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "launch",
+       "label": "Launch, keep its stderr"
+      },
+      {
+       "id": "trace",
+       "label": "Trace to the source"
+      },
+      {
+       "id": "root",
+       "label": "Apply root fixes, re-check"
+      },
+      {
+       "id": "whose",
+       "label": "Say whose windows"
+      },
+      {
+       "id": "screen",
+       "label": "Record the screen"
+      }
+     ],
+     "links": [
+      [
+       "agent",
+       "launch"
+      ],
+      [
+       "agent",
+       "trace"
+      ],
+      [
+       "owner",
+       "root"
+      ],
+      [
+       "hyprctl",
+       "whose"
+      ],
+      [
+       "grim",
+       "screen"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "after": "The probe in `tools/copal-app-probe.sh`",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The probe's three verdicts",
+     "caption": "UML states of the probe: a launched program waits for a window and ends as ok, WIZARD or NO WINDOW, with one line in the log.",
+     "states": [
+      {
+       "id": "l",
+       "label": "Launched",
+       "initial": true
+      },
+      {
+       "id": "w",
+       "label": "Waiting for a window"
+      },
+      {
+       "id": "ok",
+       "label": "ok",
+       "final": true
+      },
+      {
+       "id": "wiz",
+       "label": "WIZARD",
+       "final": true
+      },
+      {
+       "id": "none",
+       "label": "NO WINDOW",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "l",
+       "to": "w",
+       "label": "start"
+      },
+      {
+       "from": "w",
+       "to": "ok",
+       "label": "its own window"
+      },
+      {
+       "from": "w",
+       "to": "wiz",
+       "label": "a wizard's title"
+      },
+      {
+       "from": "w",
+       "to": "none",
+       "label": "none in the wait"
+      }
+     ],
+     "note": "Each run also counts error-like stderr lines and appends one line to log.txt."
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five gaps, found by launching",
+     "caption": "The big picture of Section IV: five gaps found by launching, KiCad's data, the shared folder, wxMaxima, the sound card and a download queue.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "KiCad's data"
+      },
+      {
+       "icon": "disk",
+       "label": "The shared folder"
+      },
+      {
+       "icon": "gear",
+       "label": "wxMaxima, built"
+      },
+      {
+       "icon": "speaker",
+       "label": "A sound card"
+      },
+      {
+       "icon": "queue",
+       "label": "A yt-dlp queue"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Where each gap was closed",
+     "caption": "UML components of Section IV: the installer's new steps and the host's template, and the clean install that carries every fix.",
+     "parts": [
+      {
+       "id": "share",
+       "label": "configure_9p_share",
+       "sub": "autofs"
+      },
+      {
+       "id": "wx",
+       "label": "build_wxmaxima",
+       "sub": "to /usr/local"
+      },
+      {
+       "id": "ytq",
+       "label": "install_ytq",
+       "sub": "ytq"
+      },
+      {
+       "id": "seed",
+       "label": "seed_app_configs",
+       "sub": "where absent"
+      },
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "the installer"
+      },
+      {
+       "id": "utm",
+       "label": "utm/utm-vm.sh",
+       "sub": "virtio-sound-pci"
+      },
+      {
+       "id": "guest",
+       "label": "a clean install",
+       "sub": "carries the fix"
+      }
+     ],
+     "links": [
+      {
+       "from": "share",
+       "to": "prep"
+      },
+      {
+       "from": "wx",
+       "to": "prep"
+      },
+      {
+       "from": "ytq",
+       "to": "prep"
+      },
+      {
+       "from": "seed",
+       "to": "prep"
+      },
+      {
+       "from": "prep",
+       "to": "guest",
+       "label": "installs"
+      },
+      {
+       "from": "utm",
+       "to": "guest",
+       "label": "sound card"
+      }
+     ],
+     "system": "the installer and the host"
+    }
+   ]
+  },
+  {
+   "heading": "A. The shared folder was never where copal said it was",
+   "after": "The step was rewritten around autofs",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The shared folder, rewritten around autofs",
+     "caption": "UML components of the shared folder: autofs mounts the host's folder at its mount point on first access, and the old names point to it.",
+     "parts": [
+      {
+       "id": "host",
+       "label": "the host folder",
+       "sub": "UTM share"
+      },
+      {
+       "id": "autofs",
+       "label": "autofs",
+       "sub": "a direct map"
+      },
+      {
+       "id": "mnt",
+       "label": "/mnt/share",
+       "sub": "9p2000.L"
+      },
+      {
+       "id": "share",
+       "label": "/share",
+       "sub": "a symlink to it"
+      },
+      {
+       "id": "home",
+       "label": "~/Shared",
+       "sub": "points here"
+      },
+      {
+       "id": "fstab",
+       "label": "fstab",
+       "sub": "foreign line off"
+      }
+     ],
+     "links": [
+      {
+       "from": "host",
+       "to": "autofs",
+       "label": "9p, first access"
+      },
+      {
+       "from": "autofs",
+       "to": "mnt",
+       "label": "mounts, 300 s idle"
+      },
+      {
+       "from": "mnt",
+       "to": "share",
+       "label": "old name"
+      },
+      {
+       "from": "mnt",
+       "to": "home",
+       "label": "linked"
+      },
+      {
+       "from": "fstab",
+       "to": "autofs",
+       "label": "out of the way"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. wxMaxima: not packaged, buildable",
+   "after": "Without root, the dev package",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Building wxMaxima without root",
+     "caption": "UML activity of the build: the development package fetched and unpacked without root, then CMake builds wxMaxima in 4 minutes 27 seconds.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "apk fetch",
+       "kind": "start",
+       "sub": "wxwidgets-dev"
+      },
+      {
+       "id": "u",
+       "label": "Unpack under home",
+       "kind": "action"
+      },
+      {
+       "id": "w",
+       "label": "Re-point wx-config",
+       "kind": "action"
+      },
+      {
+       "id": "l",
+       "label": "Aim symlinks at /usr/lib",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "CMake finds wxWidgets",
+       "kind": "action",
+       "sub": "webview, qa off"
+      },
+      {
+       "id": "b",
+       "label": "Build 26.08.0",
+       "kind": "action",
+       "sub": "4 min 27 s, 4 cores"
+      },
+      {
+       "id": "e",
+       "label": "9.4 MB binary",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "u"
+      },
+      {
+       "from": "u",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. VICE could not open a sound device — and no package would help",
+   "after": "So the fix is host-side",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The sound card, message by message",
+     "caption": "UML sequence of the sound card: the host offers a card the kernel cannot drive, stage 10 says so, and the owner changes the host's card.",
+     "lifelines": [
+      {
+       "id": "owner",
+       "label": "the owner"
+      },
+      {
+       "id": "vice",
+       "label": "VICE"
+      },
+      {
+       "id": "kern",
+       "label": "guest kernel"
+      },
+      {
+       "id": "st10",
+       "label": "stage 10"
+      },
+      {
+       "id": "utm",
+       "label": "UTM host"
+      }
+     ],
+     "messages": [
+      {
+       "from": "utm",
+       "to": "kern",
+       "label": "intel-hda, 8086:2668"
+      },
+      {
+       "from": "owner",
+       "to": "vice",
+       "label": "start x64sc"
+      },
+      {
+       "from": "vice",
+       "to": "kern",
+       "label": "open card '0'"
+      },
+      {
+       "from": "kern",
+       "to": "vice",
+       "label": "cannot find card '0'",
+       "reply": true
+      },
+      {
+       "from": "st10",
+       "to": "kern",
+       "label": "class 0403: a driver?"
+      },
+      {
+       "from": "kern",
+       "to": "st10",
+       "label": "none: virtio_snd only",
+       "reply": true
+      },
+      {
+       "from": "st10",
+       "to": "owner",
+       "label": "use virtio-sound-pci"
+      },
+      {
+       "from": "owner",
+       "to": "vice",
+       "label": "-sounddev dummy: starts"
+      },
+      {
+       "from": "owner",
+       "to": "utm",
+       "label": "restart, new card"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. A queue in front of yt-dlp",
+   "after": "`ytq` was written against",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "ytq: one URL at a time",
+     "caption": "UML activity of the queue: each copied link is checked, downloaded with its audio, and retried once with the browser's cookies when a site refuses.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "URL on the clipboard",
+       "kind": "start",
+       "sub": "window focused"
+      },
+      {
+       "id": "c",
+       "label": "Simulated run",
+       "kind": "action",
+       "sub": "MP4, best height"
+      },
+      {
+       "id": "d",
+       "label": "Download, merge audio",
+       "kind": "action",
+       "sub": "one at a time"
+      },
+      {
+       "id": "q",
+       "label": "Login, age or bot check?",
+       "kind": "decision"
+      },
+      {
+       "id": "b",
+       "label": "Open Brave on the URL",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Retry with its cookies",
+       "kind": "action",
+       "sub": "once"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "e",
+       "label": "no"
+      },
+      {
+       "from": "q",
+       "to": "b",
+       "label": "yes"
+      },
+      {
+       "from": "b",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. The launch sweep",
+   "after": "**Resolved in the installer:**",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Seeds, written only where absent",
+     "caption": "UML components of the fixes: the installer seeds mail accounts, browser policies and settings where none exist, and sets Qt Quick to software.",
+     "parts": [
+      {
+       "id": "ans",
+       "label": "make answers",
+       "sub": "four mail questions"
+      },
+      {
+       "id": "prep",
+       "label": "the installer",
+       "sub": "stages 1 and 12"
+      },
+      {
+       "id": "mail",
+       "label": "Thunderbird, Claws Mail",
+       "sub": "accounts"
+      },
+      {
+       "id": "ff",
+       "label": "Firefox",
+       "sub": "a policies file"
+      },
+      {
+       "id": "qb",
+       "label": "qBittorrent",
+       "sub": "notice, tray off"
+      },
+      {
+       "id": "zk",
+       "label": "Zim and Kate",
+       "sub": "notebook, no welcome"
+      },
+      {
+       "id": "qt",
+       "label": "MuseScore, welle.io",
+       "sub": "Qt Quick: software"
+      }
+     ],
+     "links": [
+      {
+       "from": "ans",
+       "to": "prep",
+       "label": "answers"
+      },
+      {
+       "from": "prep",
+       "to": "mail",
+       "label": "accounts"
+      },
+      {
+       "from": "prep",
+       "to": "ff",
+       "label": "policies"
+      },
+      {
+       "from": "prep",
+       "to": "qb",
+       "label": "settings"
+      },
+      {
+       "from": "prep",
+       "to": "zk",
+       "label": "settings"
+      },
+      {
+       "from": "prep",
+       "to": "qt",
+       "label": "QT_QUICK_BACKEND"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Windows programs, in boxes",
+   "after": "`winebox` is the launcher",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "A winebox around one program",
+     "caption": "UML components of a winebox: one Wine prefix a program, an environment file, and bubblewrap hiding the real home and the network.",
+     "parts": [
+      {
+       "id": "wb",
+       "label": "winebox",
+       "sub": "the launcher"
+      },
+      {
+       "id": "env",
+       "label": "env file",
+       "sub": "KEY='VALUE' lines"
+      },
+      {
+       "id": "bw",
+       "label": "bubblewrap",
+       "sub": "around every run"
+      },
+      {
+       "id": "pfx",
+       "label": "Wine prefix",
+       "sub": "one per program"
+      },
+      {
+       "id": "prog",
+       "label": "the program",
+       "sub": "the port's build"
+      },
+      {
+       "id": "home",
+       "label": "the real home",
+       "sub": "absent"
+      },
+      {
+       "id": "net",
+       "label": "the network",
+       "sub": "off by default"
+      }
+     ],
+     "links": [
+      {
+       "from": "wb",
+       "to": "env",
+       "label": "sources"
+      },
+      {
+       "from": "wb",
+       "to": "bw",
+       "label": "runs"
+      },
+      {
+       "from": "bw",
+       "to": "pfx",
+       "label": "the box's HOME"
+      },
+      {
+       "from": "pfx",
+       "to": "prog",
+       "label": "holds"
+      },
+      {
+       "from": "bw",
+       "to": "home",
+       "label": "hides"
+      },
+      {
+       "from": "env",
+       "to": "net",
+       "label": "may turn on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Two more programs built from source",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Endless Sky: three Alpine quirks",
+     "caption": "Endless Sky on Alpine: link-time optimization patched off, temporary files moved to the build, tests off, and the title screen.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "LTO patched off"
+      },
+      {
+       "icon": "disk",
+       "label": "TMPDIR in the build"
+      },
+      {
+       "icon": "bug",
+       "label": "Tests off: no Catch2"
+      },
+      {
+       "icon": "star",
+       "label": "Title screen, 6.3 MB"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The evening sweep: the whole catalog, with a sound card",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "The evening sweep in numbers",
+     "caption": "The evening sweep: 208 gallery rows through the probe in fifty minutes, 72 with a first action, and 192 pictures in the gallery.",
+     "unit": "rows",
+     "bars": [
+      {
+       "label": "gallery list",
+       "value": 208,
+       "note": "fifty minutes"
+      },
+      {
+       "label": "pictures",
+       "value": 192,
+       "note": "one per window"
+      },
+      {
+       "label": "with a first action",
+       "value": 72,
+       "note": "typed or drawn"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "\"Installed\" is the package manager's word",
+     "caption": "The big picture of Section V: every finding came from a program the package manager called complete.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "apk: complete"
+      },
+      {
+       "icon": "box",
+       "label": "Library a release behind"
+      },
+      {
+       "icon": "document",
+       "label": "Templates never packaged"
+      },
+      {
+       "icon": "disk",
+       "label": "Share under another name"
+      },
+      {
+       "icon": "speaker",
+       "label": "Card without a driver"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "after": "**Look at the source before installing the fix.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Look at the source before the fix",
+     "caption": "UML activity of the lesson: read the source of a gap first, then install, build or change the host, and write the fix with its reason.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A gap",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Read the index",
+       "kind": "action",
+       "sub": "every branch"
+      },
+      {
+       "id": "d",
+       "label": "Packaged?",
+       "kind": "decision"
+      },
+      {
+       "id": "i",
+       "label": "Install the package",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "Build it, or set the host",
+       "kind": "action",
+       "sub": "wxMaxima, sound"
+      },
+      {
+       "id": "w",
+       "label": "Fix, with its reason",
+       "kind": "action",
+       "sub": "in the installer"
+      },
+      {
+       "id": "e",
+       "label": "Clean-install test",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "i",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "b",
+       "label": "no"
+      },
+      {
+       "from": "i",
+       "to": "w"
+      },
+      {
+       "from": "b",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "The full method — workspaces",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Three procedures on the guest",
+     "caption": "UML use cases of the procedures: probe one program, check the extras from copal's menu, and ask the guest whether a sound card is drivable.",
+     "system": "the guest",
+     "actors": [
+      {
+       "id": "person",
+       "label": "a person",
+       "side": "left"
+      },
+      {
+       "id": "probe",
+       "label": "the probe",
+       "side": "right"
+      },
+      {
+       "id": "menu",
+       "label": "copal's menu",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "one",
+       "label": "Probe one program"
+      },
+      {
+       "id": "log",
+       "label": "Read the log's last lines"
+      },
+      {
+       "id": "sound",
+       "label": "Ask about a sound card"
+      },
+      {
+       "id": "keep",
+       "label": "Leave it open"
+      },
+      {
+       "id": "extras",
+       "label": "Check the extras"
+      }
+     ],
+     "links": [
+      [
+       "person",
+       "one"
+      ],
+      [
+       "person",
+       "log"
+      ],
+      [
+       "person",
+       "sound"
+      ],
+      [
+       "probe",
+       "keep"
+      ],
+      [
+       "menu",
+       "extras"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "ls /lib/modules/$(uname -r)/kernel/sound",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Is the sound card drivable?",
+     "caption": "UML activity of the sound check: read the cards, find the audio device and the kernel's sound modules, and decide whether the host must change.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Ask the guest",
+       "kind": "start"
+      },
+      {
+       "id": "c",
+       "label": "Read the cards",
+       "kind": "action",
+       "sub": "/proc/asound/cards"
+      },
+      {
+       "id": "g",
+       "label": "Find class 0x0403",
+       "kind": "action",
+       "sub": "/sys/bus/pci"
+      },
+      {
+       "id": "m",
+       "label": "List sound modules",
+       "kind": "action",
+       "sub": "kernel/sound"
+      },
+      {
+       "id": "d",
+       "label": "A driver for it?",
+       "kind": "decision"
+      },
+      {
+       "id": "y",
+       "label": "Drivable",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "Change the host's card",
+       "kind": "action",
+       "sub": "virtio-sound-pci"
+      },
+      {
+       "id": "e",
+       "label": "Answered",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "y",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "no"
+      },
+      {
+       "from": "y",
+       "to": "e"
+      },
+      {
+       "from": "n",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Pictures: before and after",
+   "after": "| Claws Mail |",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Before and after, five programs",
+     "caption": "Section VII's pictures: Claws Mail, Kate, Zim, MuseScore and a Windows editor under Wine, before the fix and after it.",
+     "panels": [
+      {
+       "icon": "mail",
+       "label": "Claws Mail: no wizard"
+      },
+      {
+       "icon": "document",
+       "label": "Kate: empty document"
+      },
+      {
+       "icon": "book",
+       "label": "Zim: Home - Notes"
+      },
+      {
+       "icon": "film",
+       "label": "MuseScore: starts"
+      },
+      {
+       "icon": "box",
+       "label": "Notepad++ in a winebox"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "What made each after",
+     "caption": "UML components of the pictures: a seed, the Qt setting, a throwaway home, the probe's rule or a portable build made each after picture.",
+     "parts": [
+      {
+       "id": "seed",
+       "label": "a seed",
+       "sub": "in the real home"
+      },
+      {
+       "id": "qt",
+       "label": "the Qt setting",
+       "sub": "in the environment"
+      },
+      {
+       "id": "tmp",
+       "label": "a throwaway home",
+       "sub": "a dummy address"
+      },
+      {
+       "id": "det",
+       "label": "detached-window rule",
+       "sub": "the probe"
+      },
+      {
+       "id": "arm",
+       "label": "a portable ARM64 build",
+       "sub": "checksum verified"
+      },
+      {
+       "id": "after",
+       "label": "the after picture",
+       "sub": "workspace 2"
+      }
+     ],
+     "links": [
+      {
+       "from": "seed",
+       "to": "after",
+       "label": "Kate, Zim"
+      },
+      {
+       "from": "qt",
+       "to": "after",
+       "label": "MuseScore"
+      },
+      {
+       "from": "tmp",
+       "to": "after",
+       "label": "Claws Mail"
+      },
+      {
+       "from": "det",
+       "to": "after",
+       "label": "Lapce"
+      },
+      {
+       "from": "arm",
+       "to": "after",
+       "label": "Notepad++"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Files touched",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Files touched, by place",
+     "caption": "UML components of the files touched: the installer, the host's template, the new tools, and the documents they make.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "the installer"
+      },
+      {
+       "id": "utm",
+       "label": "utm/utm-vm.sh",
+       "sub": "the sound card"
+      },
+      {
+       "id": "tools",
+       "label": "tools/",
+       "sub": "probe, sweep"
+      },
+      {
+       "id": "plan",
+       "label": "app-integration-plan.md",
+       "sub": "from the log"
+      },
+      {
+       "id": "gal",
+       "label": "app-gallery.md",
+       "sub": "192 pictures"
+      },
+      {
+       "id": "guide",
+       "label": "app-probe-guide.md",
+       "sub": "the method"
+      },
+      {
+       "id": "hb",
+       "label": "copal-handbook.md",
+       "sub": "new rows"
+      }
+     ],
+     "links": [
+      {
+       "from": "tools",
+       "to": "plan",
+       "label": "generates"
+      },
+      {
+       "from": "tools",
+       "to": "gal",
+       "label": "draws"
+      },
+      {
+       "from": "tools",
+       "to": "guide",
+       "label": "described in"
+      },
+      {
+       "from": "prep",
+       "to": "hb",
+       "label": "documented in"
+      }
+     ],
+     "system": "the copal repository"
+    },
+    {
+     "kind": "story",
+     "title": "From the probe's log to the documents",
+     "caption": "From the probe's log to the documents: the integration plan, the gallery of 192 pictures and the guide to the method.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "The probe's log"
+      },
+      {
+       "icon": "document",
+       "label": "The integration plan"
+      },
+      {
+       "icon": "camera",
+       "label": "192 gallery pictures"
+      },
+      {
+       "icon": "book",
+       "label": "The probe guide"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bridges": [
+  {
+   "after": "`configure_9p_share` checked for any",
+   "done": "the share step did nothing",
+   "next": "the step rewritten around autofs",
+   "icon": "disk"
+  },
+  {
+   "after": "Alpine carries Maxima (edge/testing)",
+   "done": "wxMaxima is packaged on no port",
+   "next": "built without root, in minutes",
+   "icon": "wrench"
+  },
+  {
+   "after": "VICE started with `ALSA lib",
+   "done": "a card offered, but no driver",
+   "next": "the fix is on the host",
+   "icon": "speaker"
+  },
+  {
+   "after": "The games, in a second pass",
+   "done": "the sweep's tally and the games",
+   "next": "what the installer now fixes",
+   "icon": "check"
+  },
+  {
+   "after": "`wine cmd /c echo` ran",
+   "done": "Wine 11 ran on the aarch64 bench",
+   "next": "winebox, one boxed prefix a program",
+   "icon": "box"
+  },
+  {
+   "after": "**Endless Sky** 0.11.2",
+   "done": "Endless Sky built, three quirks",
+   "next": "streamripper, 2008-era C",
+   "icon": "code"
+  },
+  {
+   "after": "**Look at the source before installing the fix.**",
+   "done": "installed is not usable; read the source",
+   "next": "the fix's reason, and the limits",
+   "icon": "document"
+  }
+ ],
+ "corrections": [
+  {
+   "find": "four re-launch detached or need a file argument",
+   "note": "The NO WINDOW row says four programs re-launch detached or need a file argument, but its parenthesis names six: Lapce, Mousepad, VLC, mpv, feh and nsxiv. Its four groups add up to its count, 4 + 3 + 2 + 1 = 10, while the programs it names come to 6 + 3 + 2 + 1 = 12; and feh is also the WIZARD row's false match."
+  },
+  {
+   "find": "| not probed | 5 |",
+   "note": "The tally's four rows add up to 90 + 5 + 10 + 5 = 110, but the sentence above the table gives 109 graphical entries plus four programs other stages install (KiCad, KMail, Brave, VICE): 113, or 109 if the four were among the entries. The report does not say which."
+  }
+ ],
+ "update": "Later reports changed parts of this story. On 14 September, *Grabbing Every YouTube Link from the Clipboard* took ytq further, as Section IV.D's note says. On 29 September, *Text Is Data* reviewed every download the installer makes: streamripper's pinned SHA-256 and Notepad++'s checksums file are checked, while wxMaxima's sum, fetched from beside the release when there is one, proves the transfer but not the file; it also found that tools/copal-app-sweep.sh built the line it evaluated with the checkout's path already in it, and fixed it. On 22 October, *Copal on a Real PC* saw the shared-folder step report \"mounted: /mnt/share\" on a physical PC with no host; the cause is unconfirmed there. On 30 November, *Giving Hyprland the Host's GPU on Alpine* moved the guest's desktop from llvmpipe, on the CPU, to the host's GPU through virgl, and noted that QT_QUICK_BACKEND=software, this report's fix for MuseScore and welle.io, has not been tested there; *Putting virgl Into the Installer*, the same day, keeps it until MuseScore has been tried under virgl."
+}

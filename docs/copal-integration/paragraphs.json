@@ -1,0 +1,486 @@
+[
+ {
+  "after": "`configure_9p_share` checked for any",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why the share never mounted",
+    "caption": "configure_9p_share saw a share line in fstab, written by the Alpine image, did nothing, and /mnt/share never existed.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "fstab: a share line"
+     },
+     {
+      "icon": "box",
+      "label": "Written by Alpine"
+     },
+     {
+      "icon": "cross",
+      "label": "copal: already there"
+     },
+     {
+      "icon": "disk",
+      "label": "No /mnt/share"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Alpine carries Maxima (edge/testing)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where wxMaxima could come from",
+    "caption": "Alpine carries Maxima and gnuplot but no wxMaxima on any branch or port; Flathub has it, and the release tarball is a plain CMake project.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Alpine: Maxima, gnuplot"
+     },
+     {
+      "icon": "cross",
+      "label": "No wxMaxima anywhere"
+     },
+     {
+      "icon": "cloud",
+      "label": "Flathub: GNOME runtime"
+     },
+     {
+      "icon": "code",
+      "label": "Tarball: plain CMake"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "VICE started with `ALSA lib",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A card offered, no driver",
+    "caption": "VICE found no card; the host offered an Intel HD Audio controller with no driver bound, and the virt kernel ships only virtio_snd.",
+    "panels": [
+     {
+      "icon": "speaker",
+      "label": "VICE: no card '0'"
+     },
+     {
+      "icon": "cross",
+      "label": "No /dev/snd"
+     },
+     {
+      "icon": "cpu",
+      "label": "Host: Intel HDA"
+     },
+     {
+      "icon": "gear",
+      "label": "Kernel: virtio_snd only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Later work on `ytq` (filenames",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "ytq, carried further later",
+    "caption": "Later work on ytq, its filenames, transcripts, status display and citable notes, is in the ytq clipboard report.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Filenames"
+     },
+     {
+      "icon": "list",
+      "label": "Transcripts"
+     },
+     {
+      "icon": "terminal",
+      "label": "The status display"
+     },
+     {
+      "icon": "book",
+      "label": "Notes to cite"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`tools/copal-app-probe.sh` was run over the 109",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The first launch sweep",
+    "caption": "The probe ran over the 109 graphical entries outside Games, plus KiCad, KMail, Brave and VICE, one at a time.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "109 graphical entries"
+     },
+     {
+      "icon": "box",
+      "label": "Plus four from stages"
+     },
+     {
+      "icon": "computer",
+      "label": "One at a time"
+     },
+     {
+      "icon": "document",
+      "label": "Verdicts in the plan"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The tally on this bench",
+    "caption": "The tally: 90 ok, 5 WIZARD, 10 NO WINDOW and 5 not probed.",
+    "unit": "programs",
+    "bars": [
+     {
+      "label": "ok",
+      "value": 90
+     },
+     {
+      "label": "WIZARD",
+      "value": 5
+     },
+     {
+      "label": "NO WINDOW",
+      "value": 10
+     },
+     {
+      "label": "not probed",
+      "value": 5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The games, in a second pass",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The games, on workspace 2",
+    "caption": "Of 16 graphical games, 13 opened; GZDoom's and OpenMW's rows were corrected, and LBreakout2 and Pingus crash on the EGL path.",
+    "panels": [
+     {
+      "icon": "dice",
+      "label": "16 games"
+     },
+     {
+      "icon": "check",
+      "label": "13 opened"
+     },
+     {
+      "icon": "wrench",
+      "label": "GZDoom, OpenMW rows fixed"
+     },
+     {
+      "icon": "cross",
+      "label": "LBreakout2, Pingus: EGL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Left alone, on purpose:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Left alone, on purpose",
+    "caption": "Left alone on purpose: Audacity's welcome, KMail, KOReader's quickstart, Cura's printer wizard, the SDR dialogs and every audio complaint.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "Audacity's welcome"
+     },
+     {
+      "icon": "mail",
+      "label": "KMail: no seed"
+     },
+     {
+      "icon": "book",
+      "label": "KOReader quickstart"
+     },
+     {
+      "icon": "gear",
+      "label": "Cura's printer wizard"
+     },
+     {
+      "icon": "speaker",
+      "label": "Audio waits on card"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Claude Code.** `claude doctor`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Claude Code, able to update",
+    "caption": "claude doctor warned that the copy installed as root could not update itself; installed into a per-user npm prefix, the doctor is clean.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "doctor: one warning"
+     },
+     {
+      "icon": "lock",
+      "label": "Root copy: no update"
+     },
+     {
+      "icon": "person",
+      "label": "Per-user npm prefix"
+     },
+     {
+      "icon": "check",
+      "label": "Doctor clean"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A caveat about the probe.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One probe at a time",
+    "caption": "Two probes must never run at once: the detached-window fallback takes any new window, and three verdicts were polluted that way.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Two probes at once"
+     },
+     {
+      "icon": "eye",
+      "label": "Any new window"
+     },
+     {
+      "icon": "cross",
+      "label": "Three verdicts polluted"
+     },
+     {
+      "icon": "check",
+      "label": "Rule: never together"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Alpine 3.24 packages Wine 11",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What each port runs",
+    "caption": "Alpine packages Wine 11 for three ports and no x86 emulator: x86_64 runs the classic catalog, aarch64 only ARM64 Windows programs.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "x86_64: 32 and 64-bit"
+     },
+     {
+      "icon": "cpu",
+      "label": "aarch64: ARM64 only"
+     },
+     {
+      "icon": "cross",
+      "label": "No x86 emulator"
+     },
+     {
+      "icon": "check",
+      "label": "Tested on aarch64"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`wine cmd /c echo` ran",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Wine 11 on the aarch64 bench",
+    "caption": "wine cmd and winecfg ran; Notepad++'s installer failed because NSIS stubs are x86, and its portable ARM64 zip ran.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "wine cmd ran"
+     },
+     {
+      "icon": "gear",
+      "label": "winecfg opened"
+     },
+     {
+      "icon": "cross",
+      "label": "NSIS stub: x86"
+     },
+     {
+      "icon": "check",
+      "label": "ARM64 zip ran"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**streamripper** 1.64.6",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "streamripper, 2008-era C",
+    "caption": "streamripper builds once its config.guess is replaced, the system libmad used and its K&R declarations compiled as gnu89; its tarball is pinned.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "config.guess replaced"
+     },
+     {
+      "icon": "box",
+      "label": "System libmad used"
+     },
+     {
+      "icon": "wrench",
+      "label": "Compiled as gnu89"
+     },
+     {
+      "icon": "lock",
+      "label": "SHA-256 pinned"
+     },
+     {
+      "icon": "check",
+      "label": "Prints its usage"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "After the VM restart that gave",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the evening sweep found",
+    "caption": "The evening sweep's findings went into the installer: PipeWire, snd-seq, words-en for Hangman, and cc65 for UR FINKEL.",
+    "panels": [
+     {
+      "icon": "speaker",
+      "label": "No sound server: PipeWire"
+     },
+     {
+      "icon": "gear",
+      "label": "No sequencer: snd-seq"
+     },
+     {
+      "icon": "book",
+      "label": "No dictionary: words-en"
+     },
+     {
+      "icon": "star",
+      "label": "UR FINKEL: cc65"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Fixes go in the installer, with the reason",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The reason beside the fix",
+    "caption": "Each function added carries a comment saying what was observed and why the fix takes its form, for a reader a year from now.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "A function added"
+     },
+     {
+      "icon": "document",
+      "label": "What was observed"
+     },
+     {
+      "icon": "search",
+      "label": "Why this form"
+     },
+     {
+      "icon": "clock",
+      "label": "Read a year later"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Limits.** Root was not available",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the clean install confirms",
+    "caption": "Without root, the system-side halves were tried in a sandbox or by the owner's hand; the clean-install test, with menu entry v, must confirm them.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Agent: no root"
+     },
+     {
+      "icon": "box",
+      "label": "A sandbox under home"
+     },
+     {
+      "icon": "person",
+      "label": "Or the owner's hand"
+     },
+     {
+      "icon": "check",
+      "label": "Clean install confirms"
+     },
+     {
+      "icon": "list",
+      "label": "Menu v: extras list"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Half-size screenshots from the bench",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How the pictures were taken",
+    "caption": "Half-size screenshots on workspace 2: before is the sweep's first launch, after is the same program with the installer's fix in place.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Probe takes the picture"
+     },
+     {
+      "icon": "computer",
+      "label": "Workspace 2: one program"
+     },
+     {
+      "icon": "cross",
+      "label": "Before: first launch"
+     },
+     {
+      "icon": "check",
+      "label": "After: fix in place"
+     }
+    ]
+   }
+  ]
+ }
+]
