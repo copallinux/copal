@@ -1,0 +1,1391 @@
+[
+ {
+  "after": "The last row is the specification.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The operator is the specification",
+    "caption": "The last row of the materials is the specification: one person, not a systems administrator, at 08:30, with a gallery opening at 10:00.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "One person"
+     },
+     {
+      "icon": "cross",
+      "label": "Not a sysadmin"
+     },
+     {
+      "icon": "clock",
+      "label": "Arrives at 08:30"
+     },
+     {
+      "icon": "flag",
+      "label": "Opens at 10:00"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Timbuktu is the ancestor the brief names",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Timbuktu, 1988 to 2013",
+    "caption": "Timbuktu's vocabulary is worth taking almost intact, because it was arrived at over twenty-five years of people using it.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "1988 to 2013"
+     },
+     {
+      "icon": "people",
+      "label": "25 years of use"
+     },
+     {
+      "icon": "list",
+      "label": "Nine operations"
+     },
+     {
+      "icon": "check",
+      "label": "Vocabulary kept"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Control and Observe as separate verbs** is the first.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Observe eight, control one",
+    "caption": "Timbuktu made Control and Observe two things chosen at connection time: the operator observes eight, and controlling one is a decision.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Observe: never touch"
+     },
+     {
+      "icon": "people",
+      "label": "Normal: observing eight"
+     },
+     {
+      "icon": "wrench",
+      "label": "Control one: a decision"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Discovery as a peer of the address field**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Discovery beside the address",
+    "caption": "Bonjour was listed beside typing an address, not hidden in a scan dialog: an accelerator for the address field, never an authority.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Bonjour lists it"
+     },
+     {
+      "icon": "terminal",
+      "label": "Or type an IP"
+     },
+     {
+      "icon": "lightning",
+      "label": "An accelerator"
+     },
+     {
+      "icon": "cross",
+      "label": "Never an authority"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Connection documents** is the third",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A file that is the host",
+    "caption": "A connection document is a saved file that is the host; the fleet file is one for eight machines, and it belongs in git.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A saved host file"
+     },
+     {
+      "icon": "mail",
+      "label": "Mailed to a colleague"
+     },
+     {
+      "icon": "computer",
+      "label": "Double-clicked"
+     },
+     {
+      "icon": "code",
+      "label": "Fleet file, in git"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Install-over-SSH** is the fourth",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The console installs itself",
+    "caption": "The console can put itself onto a machine that has SSH; Copal's stage 16 is that idea with a certificate authority behind it.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "The machine has SSH"
+     },
+     {
+      "icon": "box",
+      "label": "Console installs itself"
+     },
+     {
+      "icon": "key",
+      "label": "Stage 16: a CA"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What does *not* carry over: the transport",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What does not carry over",
+    "caption": "Timbuktu's transport, its directory logins and its one operator to one target do not carry over; a fleet is certificate-authenticated from the first packet.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "UDP, TCP port 407"
+     },
+     {
+      "icon": "cross",
+      "label": "Directory logins"
+     },
+     {
+      "icon": "cross",
+      "label": "One operator, one target"
+     },
+     {
+      "icon": "key",
+      "label": "Certificates from packet one"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Monitoring mode** — every computer as a live",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Veyon's modes",
+    "caption": "Veyon shipped the wall as its monitoring mode, with demonstration, lock and power beside it, and its packages run on Raspberry Pi.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Monitoring: the wall"
+     },
+     {
+      "icon": "film",
+      "label": "Demonstration: broadcast"
+     },
+     {
+      "icon": "lock",
+      "label": "Lock: input off"
+     },
+     {
+      "icon": "power",
+      "label": "Power on, off"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Epoptes is the lighter, Linux-only equivalent",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Epoptes, the lighter one",
+    "caption": "Epoptes is the lighter, Linux-only equivalent: broadcast, monitoring, remote commands, messages, lock and mute, with clients in groups.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Linux only"
+     },
+     {
+      "icon": "film",
+      "label": "Broadcast, monitor"
+     },
+     {
+      "icon": "code",
+      "label": "Remote commands"
+     },
+     {
+      "icon": "people",
+      "label": "Clients in groups"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Both were evaluated for adoption whole.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why not adopt Veyon whole",
+    "caption": "Both were declined for one reason: they are Debian software with a per-node daemon, and Copal is Alpine with musl.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Debian, Qt or GTK"
+     },
+     {
+      "icon": "wrench",
+      "label": "On Alpine: a build"
+     },
+     {
+      "icon": "list",
+      "label": "Two node lists"
+     },
+     {
+      "icon": "cross",
+      "label": "No shared scene"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "FOG turns a spare server into a network imaging",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What FOG does",
+    "caption": "FOG turns a spare server into an imaging engine, the right tool for fifty identical Windows machines and the wrong shape here.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "A spare server"
+     },
+     {
+      "icon": "disk",
+      "label": "Capture and deploy"
+     },
+     {
+      "icon": "list",
+      "label": "Schedule, inventory, wipe"
+     },
+     {
+      "icon": "check",
+      "label": "Fifty identical machines"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "XO is not remote control at all",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An object browser",
+    "caption": "Xen Orchestra is not remote control at all; it manages many machines as objects, and the museum's console is an object browser.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "Pools, hosts, VMs"
+     },
+     {
+      "icon": "box",
+      "label": "Managed as objects"
+     },
+     {
+      "icon": "eye",
+      "label": "An object browser"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "XO 6's addition of a tree view",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Room for the tree",
+    "caption": "XO 6's tree view shows the type selector alone stops scaling; eight machines need no tree yet, and the design leaves room.",
+    "panels": [
+     {
+      "icon": "map",
+      "label": "XO 6: a tree"
+     },
+     {
+      "icon": "check",
+      "label": "Eight need none yet"
+     },
+     {
+      "icon": "box",
+      "label": "Room left for it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The second is the *screen saver*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Work made visible",
+    "caption": "BOINC's screen saver made invisible arithmetic visible; in the exhibit, a path-traced image assembles itself, each tile tinted by its node.",
+    "panels": [
+     {
+      "icon": "chart",
+      "label": "Invisible arithmetic"
+     },
+     {
+      "icon": "film",
+      "label": "Made visible"
+     },
+     {
+      "icon": "star",
+      "label": "A path-traced image"
+     },
+     {
+      "icon": "people",
+      "label": "Tiles tinted by node"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A node is not \"a connection\".",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A node is not a connection",
+    "caption": "In a fleet, a node exists because it announced itself and its certificate checked out; the console is a monitor that can open connections.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Timbuktu: you open it"
+     },
+     {
+      "icon": "wave",
+      "label": "Fleet: it announces"
+     },
+     {
+      "icon": "key",
+      "label": "Certificate checks out"
+     },
+     {
+      "icon": "eye",
+      "label": "Monitor, not manager"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "COPAL FLEET · museum",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The wall: every node",
+    "caption": "The wall: every node as a live thumbnail with a status chip, the filter header on top, and a row for the stranger.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "A tile per node"
+     },
+     {
+      "icon": "flag",
+      "label": "A status chip"
+     },
+     {
+      "icon": "search",
+      "label": "Tags and the count"
+     },
+     {
+      "icon": "eye",
+      "label": "One stranger row"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "museum-03 ── Control",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The seat: one node",
+    "caption": "The seat: one node full size, its dashboard in a side panel, Observe and Control a key apart, Esc back to the wall.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "The node's screen"
+     },
+     {
+      "icon": "list",
+      "label": "Its dashboard beside"
+     },
+     {
+      "icon": "key",
+      "label": "Observe or Control"
+     },
+     {
+      "icon": "arrow",
+      "label": "Esc: the wall"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Both are built** — M4 W7 and W8",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What was built",
+    "caption": "Both views are built: the wall's thumbnail is a temperature bar, the seat's screen is the log, and three absences are kept apart.",
+    "panels": [
+     {
+      "icon": "thermometer",
+      "label": "Wall: a temperature bar"
+     },
+     {
+      "icon": "document",
+      "label": "Seat: the node's log"
+     },
+     {
+      "icon": "list",
+      "label": "Three absences apart"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Timbuktu's, adopted by name where the meaning",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Ten verbs, ten keys",
+    "caption": "Each verb has a keystroke, works on one node or forty, and names its scope; Control and Exchange work on one only.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "A keystroke each"
+     },
+     {
+      "icon": "people",
+      "label": "One node or forty"
+     },
+     {
+      "icon": "check",
+      "label": "Scope in the confirmation"
+     },
+     {
+      "icon": "cross",
+      "label": "Control, Exchange: one"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Notify on the whole fleet is the morning's real",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tell me when all are up",
+    "caption": "Tell me when all eight are up: the difference between watching a screen for ten minutes and doing something else until it chimes.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "08:31: ask once"
+     },
+     {
+      "icon": "person",
+      "label": "Do something else"
+     },
+     {
+      "icon": "speaker",
+      "label": "It chimes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A scene is a YAML file in the fleet's git checkout",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Five scenes, one line",
+    "caption": "Five scenes ship, wake, show, reset, rest and sleep, and today's task is one line of show.yml, which names the job.",
+    "panels": [
+     {
+      "icon": "sun",
+      "label": "wake, show"
+     },
+     {
+      "icon": "loop",
+      "label": "reset, rest"
+     },
+     {
+      "icon": "power",
+      "label": "sleep"
+     },
+     {
+      "icon": "document",
+      "label": "show.yml: the job"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Three severities, and they are distinguished by",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three severities",
+    "caption": "Three severities, told apart by what the operator must do: a toast, a chip that turns a tile amber, and an alarm bar.",
+    "panels": [
+     {
+      "icon": "mail",
+      "label": "Toast: nothing to do"
+     },
+     {
+      "icon": "flag",
+      "label": "Chip: tile turns amber"
+     },
+     {
+      "icon": "lightning",
+      "label": "Alarm: until fixed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**08:30 — arrival.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The room at 08:30",
+    "caption": "At 08:30, six nodes are up in rest, screens dark, and two, 06 and 07, were powered off.",
+    "unit": "nodes",
+    "bars": [
+     {
+      "label": "Up, in rest",
+      "value": 6
+     },
+     {
+      "label": "Powered off",
+      "value": 2,
+      "note": "06 and 07"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**08:31 — one press.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One press: wake",
+    "caption": "One press of wake: nodes that are up answer at once, 06 is restored at its USB port, and 07 needs a human.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "S, then wake"
+     },
+     {
+      "icon": "check",
+      "label": "Up: instant"
+     },
+     {
+      "icon": "usb",
+      "label": "06: USB cut, restored"
+     },
+     {
+      "icon": "person",
+      "label": "07: needs a human"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**08:33 — the checklist.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The wake checklist",
+    "caption": "Each tile fills left to right: beacon in, certificate valid, attachments mounted, display up, job started; a slow NAS hangs nothing.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "Beacon in"
+     },
+     {
+      "icon": "key",
+      "label": "Certificate valid"
+     },
+     {
+      "icon": "disk",
+      "label": "Attachments mounted"
+     },
+     {
+      "icon": "computer",
+      "label": "Display up, job started"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**08:41 — the chime.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The chime",
+    "caption": "At 08:41 all eight are green, Notify fires, and the operator has been making coffee.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "All eight green"
+     },
+     {
+      "icon": "speaker",
+      "label": "Notify: all up"
+     },
+     {
+      "icon": "person",
+      "label": "Operator made coffee"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**08:42 — today's task.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Today's task: the radio",
+    "caption": "Yesterday was the raytracer and today is the radio: one line of show.yml changes, and node 03 is the source by its tag.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Yesterday: raytracer"
+     },
+     {
+      "icon": "wave",
+      "label": "Today: sdr-waterfall"
+     },
+     {
+      "icon": "document",
+      "label": "One line of show.yml"
+     },
+     {
+      "icon": "pin",
+      "label": "Source by tag"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**09:58 — open.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Unplug one: it keeps going",
+    "caption": "A visitor asks what happens if one is unplugged; the operator unplugs one, the tile goes gray, and the waterfall keeps going.",
+    "panels": [
+     {
+      "icon": "people",
+      "label": "A visitor asks"
+     },
+     {
+      "icon": "plug",
+      "label": "One unplugged"
+     },
+     {
+      "icon": "loop",
+      "label": "PUSH rebalances"
+     },
+     {
+      "icon": "eye",
+      "label": "Waterfall keeps going"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Workers on the exhibit's display",
+    "caption": "The exhibit's own display shows the worker count drop from seven to six, with no special mode.",
+    "unit": "workers",
+    "bars": [
+     {
+      "label": "Before",
+      "value": 7
+     },
+     {
+      "label": "One unplugged",
+      "value": 6
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**11:15 — a technician moment.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Inside one, and back",
+    "caption": "Node 05's audio is wrong: c to go inside, a fix with the dashboard beside, and Esc back to the wall.",
+    "panels": [
+     {
+      "icon": "speaker",
+      "label": "05's audio wrong"
+     },
+     {
+      "icon": "key",
+      "label": "c: inside it"
+     },
+     {
+      "icon": "wrench",
+      "label": "Fixed"
+     },
+     {
+      "icon": "arrow",
+      "label": "Esc: the wall"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**12:00 — between visitors.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Between visitors",
+    "caption": "Between visitors, k on the whole selection restores the stage-11 snapshot and restarts the session: eleven seconds.",
+    "panels": [
+     {
+      "icon": "loop",
+      "label": "k on the selection"
+     },
+     {
+      "icon": "disk",
+      "label": "Stage-11 restore"
+     },
+     {
+      "icon": "clock",
+      "label": "Eleven seconds"
+     },
+     {
+      "icon": "check",
+      "label": "The room is clean"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**17:30 — closing.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Closing at 17:30",
+    "caption": "At closing, sleep is applied, logs flush to the warden and the NAS, and a red bar stays for any node that did not confirm.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "S, then sleep"
+     },
+     {
+      "icon": "document",
+      "label": "Logs to warden, NAS"
+     },
+     {
+      "icon": "flag",
+      "label": "Red bar: unconfirmed"
+     },
+     {
+      "icon": "check",
+      "label": "Only the true claim"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The finding stated in the abstract is worth expanding",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Inside one, or inside none",
+    "caption": "Remote control is built for being inside one machine, fleet software for never being inside any; the operator is both.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Remote control: inside one"
+     },
+     {
+      "icon": "eye",
+      "label": "Fleet: inside none"
+     },
+     {
+      "icon": "people",
+      "label": "Same person, minutes apart"
+     },
+     {
+      "icon": "clock",
+      "label": "Visitors present"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The plan's invariant 1",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Discovery announces, never authorizes",
+    "caption": "Because a discovered machine is only a candidate, the console has a place for things that are not nodes: the stranger row.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "Discovery announces"
+     },
+     {
+      "icon": "lock",
+      "label": "Never authorizes"
+     },
+     {
+      "icon": "list",
+      "label": "The stranger row"
+     },
+     {
+      "icon": "eye",
+      "label": "Printer, phone, laptop"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Wake-on-LAN at 08:30.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Wake-on-LAN: rejected",
+    "caption": "Wake-on-LAN at 08:30 is impossible on the hardware, and writing it down saves a museum from buying a managed switch for it.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "Wake-on-LAN at 08:30"
+     },
+     {
+      "icon": "cross",
+      "label": "Impossible on a Pi"
+     },
+     {
+      "icon": "network",
+      "label": "Managed switch: no help"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Kubernetes as the substrate.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Kubernetes: rejected",
+    "caption": "k3s runs on a Pi, but Kubernetes has no words for a screen, a session, a visitor or a day.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "k3s on a Pi"
+     },
+     {
+      "icon": "cross",
+      "label": "No words for visitors"
+     },
+     {
+      "icon": "queue",
+      "label": "A batch queue: half"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Full remote desktop for the wall.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "VNC sessions for the wall",
+    "caption": "Full remote desktop would be eight VNC sessions on boards that are also computing; the design keeps one, for the node being controlled.",
+    "unit": "VNC",
+    "bars": [
+     {
+      "label": "Full remote desktop",
+      "value": 8
+     },
+     {
+      "label": "This design",
+      "value": 1,
+      "note": "seven by screenshot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A central database of nodes.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Intent and fact, apart",
+    "caption": "A database goes stale and a beacon cannot; the fleet file holds intent and the network holds fact, which keeps the header truthful.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "A database goes stale"
+     },
+     {
+      "icon": "wave",
+      "label": "A beacon cannot"
+     },
+     {
+      "icon": "document",
+      "label": "Fleet file: intent"
+     },
+     {
+      "icon": "network",
+      "label": "Network: fact"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "No measurement was taken.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Estimates, not measurements",
+    "caption": "Every quantity in the walkthrough is an estimate: twenty seconds to mount and eleven seconds to reset, with thumbnails at 1 Hz.",
+    "unit": "s, estimated",
+    "bars": [
+     {
+      "label": "Mount, slow NAS",
+      "value": 20
+     },
+     {
+      "label": "Reset by snapshot",
+      "value": 11
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Three things should be built before anything else",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Build these first",
+    "caption": "Built first, and none of them the console: the beacon, the certificate authority, and one fanned-out verb; the wall can wait.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "The beacon"
+     },
+     {
+      "icon": "key",
+      "label": "Certificate authority"
+     },
+     {
+      "icon": "terminal",
+      "label": "One fanned-out verb"
+     },
+     {
+      "icon": "eye",
+      "label": "The wall waits"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**W10 of milestone 4.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "W10: degradation, performed",
+    "caption": "Invariant 8 says the console works with every layer above the first removed; the checklist is performed, dated and reproducible.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Invariant 8"
+     },
+     {
+      "icon": "gear",
+      "label": "Upper layers removed"
+     },
+     {
+      "icon": "terminal",
+      "label": "copal-degrade-test.py"
+     },
+     {
+      "icon": "check",
+      "label": "Reproducible, not claimed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The last line failed on the first run and was fixed.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Labeled, and explained",
+    "caption": "The header said only that the bus was off; it now says the picture is polled, not live, because the tiles are four-minute-old beacons.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "bus off: timed out"
+     },
+     {
+      "icon": "cross",
+      "label": "Labeled, not explained"
+     },
+     {
+      "icon": "clock",
+      "label": "Four-minute-old beacons"
+     },
+     {
+      "icon": "check",
+      "label": "polled, not live"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**This is the finding.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nothing computed an election",
+    "caption": "role_now() returned the role written to the card; score() was correct and published, and nothing read it to decide anything.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "role_now(): the card"
+     },
+     {
+      "icon": "chart",
+      "label": "score(): published"
+     },
+     {
+      "icon": "cross",
+      "label": "Nothing reads it"
+     },
+     {
+      "icon": "scale",
+      "label": "Ties only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "So §7's description",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Pull the warden's plug",
+    "caption": "Pull the warden's plug, and the fleet has no warden until somebody rewrites a card.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "Warden unplugged"
+     },
+     {
+      "icon": "cross",
+      "label": "No new warden"
+     },
+     {
+      "icon": "wrench",
+      "label": "Until a card rewrite"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "It is worth being precise about what does and does",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What still works",
+    "caption": "Every verb over ssh keeps working on the surviving nodes; what is lost is the live wall, telemetry and the log sink.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "ls, enrol, run"
+     },
+     {
+      "icon": "check",
+      "label": "scene, power, logs"
+     },
+     {
+      "icon": "cross",
+      "label": "Wall not live"
+     },
+     {
+      "icon": "cross",
+      "label": "No telemetry, log sink"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "W1's checklist said",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How it went unnoticed",
+    "caption": "W1's checklist said the election already computed the role; that was untrue when written, and it went unnoticed through W1, W3 and W7.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "W1: already computes"
+     },
+     {
+      "icon": "cross",
+      "label": "Untrue when written"
+     },
+     {
+      "icon": "bug",
+      "label": "Through W1, W3, W7"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Resolved 2026-09-08, and the line above stands",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The election, written",
+    "caption": "The election was written the same day: copal-fleet elect, with hysteresis, a warden-lease and a role-pin; the re-run read 20 passed, 0 failed.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "copal-fleet elect"
+     },
+     {
+      "icon": "scale",
+      "label": "Yields fast, takes slowly"
+     },
+     {
+      "icon": "key",
+      "label": "warden-lease"
+     },
+     {
+      "icon": "pin",
+      "label": "role-pin"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**§7's twenty seconds could not have come from the beacon.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Beacon or refused socket",
+    "caption": "Two beacon intervals are eight minutes, so the twenty-second failover the plan asserted must come from a refused socket.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "One beacon\ninterval",
+      "value": 240
+     },
+     {
+      "label": "Two\nintervals",
+      "value": 480
+     },
+     {
+      "label": "The plan's\nfailover",
+      "value": 20
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Split brain, kept small",
+    "caption": "Two wardens are two buses; what keeps split brain small is a deterministic sort over shared inputs, still not tested on hardware.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Two wardens, two buses"
+     },
+     {
+      "icon": "scale",
+      "label": "A deterministic sort"
+     },
+     {
+      "icon": "flag",
+      "label": "Not tested on hardware"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The check that found the original fault was a `sed`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read, then performed",
+    "caption": "The fault was found by a sed over role_now() looking for the word score; the check now runs the election over fixtures.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "sed for \"score\""
+     },
+     {
+      "icon": "list",
+      "label": "Reading a checklist"
+     },
+     {
+      "icon": "terminal",
+      "label": "Now runs the election"
+     },
+     {
+      "icon": "check",
+      "label": "Over fixtures"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Performed with a `PATH` carrying every command",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Avahi off, honestly",
+    "caption": "Avahi was taken away with a PATH carrying every other command; an empty PATH proves only that a shell needs sh.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "PATH minus avahi"
+     },
+     {
+      "icon": "cross",
+      "label": "Not an empty PATH"
+     },
+     {
+      "icon": "check",
+      "label": "The real question"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The last line also failed first.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The wrong file, corrected",
+    "caption": "The backlog said addresses come from the fleet file's nodes key, which holds only ids; the document is corrected and the suite checks it.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Backlog: the nodes key"
+     },
+     {
+      "icon": "list",
+      "label": "Ids, not addresses"
+     },
+     {
+      "icon": "check",
+      "label": "Document corrected"
+     },
+     {
+      "icon": "search",
+      "label": "The suite checks it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The last line is the one that matters for the security",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One door for every verb",
+    "caption": "A command over NATS runs through the forced command sshd uses, so a verb refused over ssh is refused over the bus.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Command over NATS"
+     },
+     {
+      "icon": "lock",
+      "label": "Same forced command"
+     },
+     {
+      "icon": "cross",
+      "label": "Refused over ssh"
+     },
+     {
+      "icon": "cross",
+      "label": "Refused over the bus"
+     }
+    ]
+   }
+  ]
+ }
+]
