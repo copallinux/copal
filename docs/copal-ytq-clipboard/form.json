@@ -1,0 +1,2435 @@
+{
+ "name": "copal-ytq-clipboard",
+ "category": "copal",
+ "series_title": "Every YouTube Link from the Clipboard",
+ "one_line": "How one keypress came to queue every YouTube video in a bookmarks export, each once, and what each download then learned to carry: a clean name, a transcript, a live status and the notes a citation needs.",
+ "prereqs": [
+  "copal-integration"
+ ],
+ "keywords": [
+  "ytq",
+  "yt-dlp",
+  "regular expression",
+  "clipboard",
+  "YouTube video id",
+  "download queue",
+  "base64 filenames",
+  "transcripts and citations"
+ ],
+ "tldr": "One Super+Shift+Y now queues every YouTube video in whatever text is on the clipboard: a regular expression keeps each video's 11-character id and queues it once, so the owner's bookmarks export queued 455 distinct videos in one keypress, the first ten accepted by yt-dlp at about 2.4 s each. The next day each download gained a base64-alphabet name, a transcript, a live status, a log that says why it stopped, and the notes a citation needs.",
+ "question": "How can one keypress queue every YouTube video named anywhere in the clipboard, a bookmarks export above all, each video exactly once and no channel or playlist?",
+ "summary": "ytq, the yt-dlp queue that Copal's stage 10 installs, took exactly one URL from the clipboard. ytq clip now searches the clipboard's text with a regular expression for watch, Shorts, live, embed and youtu.be links, keeps only each 11-character video id, and queues each id once as a plain watch URL; channel and playlist pages are deliberately not matched. On a 15-link test excerpt it queued the 8 expected ids in bookmark order; on the owner's own bookmarks export it queued 455 of 455 in one keypress, and yt-dlp accepted the first ten between 16:56:47 and 16:57:09, about 2.4 s each, so 455 checks take about eighteen minutes. Downloads now go to ~/Downloads/SharedVM when the Mac's share is mounted. The next day, names were limited to the title and id in the URL-safe base64 alphabet; captions became a .txt in a second yt-dlp run, because a caption download that fails makes the whole run exit 1; and a 1080p download that sat three minutes on a silent merge showed that --print had put yt-dlp in quiet mode, so ytq now asks for progress, shows each step and logs why a download stopped. The uploader's first word joined the name, and each download now carries the notes a citation needs (title, author, URL, published and downloaded times, the captions' source, and the license the site states) in its .txt and in its MP4's tags. A Shorts link copied without its scheme is now queued, as the same single watch URL. On 17 September, in the Rust ytq, the notes gained counts stamped with their reading time, and YouTube a discussion of up to 200 comments.",
+ "passes": [
+  {
+   "text": "Someone keeps a long list of favorite videos in a web browser, like a scrapbook of addresses. They wanted the computer to fetch every video on the list when they press one button. Before, the button worked only when the list held exactly one address. Now a small helper reads the whole list, looks for the special name every video has, eleven letters and numbers long, and puts each video in a line to be fetched, just once, even if it shows up three times. It leaves out whole channels, which could be thousands of videos. Then, as each video comes home, it gets a tidy name and a note beside it: who made it, when, where it came from, and the words that were said, so a person can show exactly where a quote came from.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "One keypress, every video",
+     "caption": "The big picture: a list of favorite videos goes in, each video is found and lined up once, and each comes home with a note.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "A list of favorite videos"
+      },
+      {
+       "icon": "search",
+       "label": "Find each video's name"
+      },
+      {
+       "icon": "queue",
+       "label": "Line them up, once each"
+      },
+      {
+       "icon": "film",
+       "label": "Fetch them one by one"
+      },
+      {
+       "icon": "document",
+       "label": "A note beside each one"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Before and after the change",
+     "caption": "A second picture, before and after: the button used to take one link; now it takes a whole list, and leaves channels out.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Before: one link only"
+      },
+      {
+       "icon": "list",
+       "label": "A whole list refused"
+      },
+      {
+       "icon": "lightning",
+       "label": "Now: one keypress"
+      },
+      {
+       "icon": "check",
+       "label": "Every video, once"
+      },
+      {
+       "icon": "eye",
+       "label": "Channels left out"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "ytq is a download queue on Copal: you hand it links, and it asks yt-dlp, a downloader, to check and fetch each one in turn. Its clipboard command, Super+Shift+Y, accepted a clipboard that was exactly one web address. The owner's real clipboard was a browser bookmarks export: hundreds of YouTube videos, Shorts, radio mixes, channel pages and other sites, mixed with picture data. Now ytq searches all of that text for links to single YouTube videos, keeps only each video's id, and queues each id once as a plain watch link, so one video bookmarked three ways is one job. Channels and playlists stay out on purpose. One keypress queued 455 videos. Over the next days each download gained a clean name, a transcript, notes for citing it, a live view of each step, and a log that says why it stopped.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses ytq, and for what",
+     "caption": "UML use cases, the outside: the owner, a background runner, yt-dlp and YouTube, and what each uses the queue for.",
+     "system": "ytq, Copal's download queue",
+     "actors": [
+      {
+       "id": "owner",
+       "label": "the owner",
+       "side": "left"
+      },
+      {
+       "id": "runner",
+       "label": "a background runner",
+       "side": "left"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp",
+       "side": "right"
+      },
+      {
+       "id": "yt",
+       "label": "YouTube",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "clip",
+       "label": "Queue the clipboard's videos"
+      },
+      {
+       "id": "show",
+       "label": "Watch each step"
+      },
+      {
+       "id": "check",
+       "label": "Check each video"
+      },
+      {
+       "id": "dl",
+       "label": "Download into SharedVM"
+      },
+      {
+       "id": "txt",
+       "label": "Write transcript and notes"
+      },
+      {
+       "id": "log",
+       "label": "Log why it stopped"
+      }
+     ],
+     "links": [
+      [
+       "owner",
+       "clip"
+      ],
+      [
+       "owner",
+       "show"
+      ],
+      [
+       "runner",
+       "dl"
+      ],
+      [
+       "runner",
+       "log"
+      ],
+      [
+       "ytdlp",
+       "check"
+      ],
+      [
+       "ytdlp",
+       "dl"
+      ],
+      [
+       "yt",
+       "txt"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "ytq clip, from keypress to queue",
+     "caption": "UML activity, one level in: read the clipboard, keep each new video id, or fall back to one plain address, then check each entry.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Super+Shift+Y",
+       "kind": "start"
+      },
+      {
+       "id": "read",
+       "label": "read the clipboard",
+       "kind": "action",
+       "sub": "text/plain"
+      },
+      {
+       "id": "d1",
+       "label": "YouTube videos?",
+       "kind": "decision"
+      },
+      {
+       "id": "ids",
+       "label": "keep each new id",
+       "kind": "action",
+       "sub": "in order"
+      },
+      {
+       "id": "d2",
+       "label": "one other URL?",
+       "kind": "decision"
+      },
+      {
+       "id": "fail",
+       "label": "exit 1",
+       "kind": "action",
+       "sub": "no URL, no link"
+      },
+      {
+       "id": "q",
+       "label": "queue watch URLs",
+       "kind": "action"
+      },
+      {
+       "id": "chk",
+       "label": "check each one",
+       "kind": "action",
+       "sub": "yt-dlp, 2.4 s"
+      },
+      {
+       "id": "e",
+       "label": "queued",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "ids",
+       "label": "yes"
+      },
+      {
+       "from": "d1",
+       "to": "d2",
+       "label": "no"
+      },
+      {
+       "from": "ids",
+       "to": "q"
+      },
+      {
+       "from": "d2",
+       "to": "q",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "fail",
+       "label": "no"
+      },
+      {
+       "from": "q",
+       "to": "chk"
+      },
+      {
+       "from": "chk",
+       "to": "e"
+      },
+      {
+       "from": "fail",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "ytq clip runs findall with YT_RE over the clipboard's text: an optional scheme, a YouTube host, then a watch page with its v parameter anywhere in the query, shorts/, live/, embed/ or youtu.be/, then an id of exactly 11 characters from the URL-safe base64 alphabet, not followed by a twelfth. Each id is queued once, in order of first appearance, as a watch URL. Checking costs T = N × t, where N is the number of videos and t the time of one yt-dlp check: 455 × 2.4 s = 1,092 s, about 18 minutes. A name is A, a hyphen, T, an underscore and I, where A is the uploader's first word, T the title folded to the alphabet and cut at 120 characters, and I the id. While merging, the window shows p = min(100 %, S ÷ (S₁ + S₂)), where S is the temporary file's size and S₁ and S₂ the two parts' sizes.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts, and what each hands the next",
+     "caption": "UML components, two levels in: the clip command, the queue file, the runner with yt-dlp, and the shared folder, with the pass's formulas.",
+     "system": "ytq on the Copal guest",
+     "parts": [
+      {
+       "id": "clip",
+       "label": "ytq clip",
+       "sub": "YT_RE, findall"
+      },
+      {
+       "id": "q",
+       "label": "queue.json",
+       "sub": "an entry a URL"
+      },
+      {
+       "id": "run",
+       "label": "runner, yt-dlp",
+       "sub": "names, notes"
+      },
+      {
+       "id": "share",
+       "label": "SharedVM",
+       "sub": "the Mac's share"
+      }
+     ],
+     "links": [
+      {
+       "from": "clip",
+       "to": "q",
+       "label": "URLs"
+      },
+      {
+       "from": "q",
+       "to": "run",
+       "label": "entry"
+      },
+      {
+       "from": "run",
+       "to": "share",
+       "label": "files"
+      }
+     ],
+     "formulas": [
+      [
+       "T = N × t",
+       "check time: N videos at t each"
+      ],
+      [
+       "455 × 2.4 s = 1,092 s",
+       "about 18 minutes in series"
+      ],
+      [
+       "p = min(100 %, S ÷ (S₁ + S₂))",
+       "merge progress, marked ~"
+      ]
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "A queue entry's life",
+     "caption": "UML states, the innermost level: an entry is checked, queued, downloaded and done, or put back in the queue when it is stopped.",
+     "states": [
+      {
+       "id": "chk",
+       "label": "checking",
+       "initial": true
+      },
+      {
+       "id": "q",
+       "label": "queued"
+      },
+      {
+       "id": "dl",
+       "label": "downloading"
+      },
+      {
+       "id": "retry",
+       "label": "retry"
+      },
+      {
+       "id": "done",
+       "label": "done",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "chk",
+       "to": "q",
+       "label": "accepted"
+      },
+      {
+       "from": "q",
+       "to": "dl",
+       "label": "runner takes it"
+      },
+      {
+       "from": "dl",
+       "to": "done",
+       "label": "exit 0"
+      },
+      {
+       "from": "dl",
+       "to": "q",
+       "label": "stopped"
+      },
+      {
+       "from": "dl",
+       "to": "retry",
+       "label": "exit 1"
+      },
+      {
+       "from": "retry",
+       "to": "dl",
+       "label": "again"
+      }
+     ],
+     "formulas": [
+      [
+       "p = min(100 %, S ÷ (S₁ + S₂))",
+       "the merge figure while downloading"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. The extractor was run alone on a 15-link excerpt of the owner's bookmarks with hand-added edge cases, and ytq clip end to end with a stub wl-paste under a throwaway HOME, the queue file and ytq.log read afterward; the real export was queued once by the owner, and the outcome read from their log, whose timestamps give the check time. Filenames were checked offline on twelve made-up info files; a caption failure against a local HTTP server and a closed port; the status display against a stand-in yt-dlp that stretches a real download's lines over about eleven seconds, sampled with ytq status and captured in tmux; the notes and tags were read back with ffprobe. The scheme-less Shorts pattern was tested alone on eleven links it must match and ten it must not, and as_url() on seventeen inputs.",
+  "table": {
+   "head": [
+    "Test",
+    "Input",
+    "Result",
+    "Section"
+   ],
+   "rows": [
+    [
+     "Extractor and ytq clip",
+     "15-link excerpt with edge cases",
+     "8 ids, in bookmark order; a second run queued 0 of 8",
+     "IV-B"
+    ],
+    [
+     "The owner's bookmarks",
+     "one Super+Shift+Y on the full export",
+     "455 of 455 queued; first ten accepted 16:56:47 to 16:57:09, about 2.4 s each",
+     "IV-C"
+    ],
+    [
+     "Filenames",
+     "twelve made-up titles, offline",
+     "no character but letters, digits, hyphen and underscore before the extension",
+     "IV-E"
+    ],
+    [
+     "A caption that fails",
+     "a subtitle on a port where nothing listens, with and without -i",
+     "exit 1 both ways; the MP4 left",
+     "IV-F"
+    ],
+    [
+     "The stalled 1080p download",
+     "parts of 816,606,929 and 23,231,557 bytes",
+     "merge stopped at 840,761,778 bytes, three minutes in",
+     "IV-H"
+    ],
+    [
+     "The status display",
+     "stand-in yt-dlp, about eleven seconds",
+     "62.5% mid-part; ~60%, 5.7 MiB of about 9.5 MiB, mid-merge",
+     "IV-J"
+    ],
+    [
+     "Shorts without https://",
+     "the pattern alone; as_url()",
+     "11 of 11 matched, 0 of 10 false; 17 of 17",
+     "IV-P"
+    ],
+    [
+     "The license",
+     "three videos",
+     "the lecture: Creative Commons Attribution; the other two: NA",
+     "IV-Q"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "line",
+    "title": "455 checks at 2.4 s each, about 18 minutes",
+    "caption": "A simulation: the time to check the queue, the number of videos times 2.4 seconds, reaches about eighteen minutes at 455 videos.",
+    "x_label": "videos checked",
+    "y_label": "minutes",
+    "series": [
+     {
+      "label": "t = 2.4 s a check",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        50,
+        2
+       ],
+       [
+        100,
+        4
+       ],
+       [
+        150,
+        6
+       ],
+       [
+        200,
+        8
+       ],
+       [
+        250,
+        10
+       ],
+       [
+        300,
+        12
+       ],
+       [
+        350,
+        14
+       ],
+       [
+        400,
+        16
+       ],
+       [
+        455,
+        18.2
+       ]
+      ]
+     }
+    ],
+    "note": "T = N × t; 455 × 2.4 s = 1,092 s"
+   },
+   {
+    "kind": "bars",
+    "title": "Every test set, all as expected",
+    "caption": "Test data: each set of test cases in the report, and how many gave the expected result: all of them.",
+    "unit": "cases",
+    "bars": [
+     {
+      "label": "titles, no stray character",
+      "value": 12,
+      "note": "12 of 12 names"
+     },
+     {
+      "label": "uploader names",
+      "value": 9,
+      "note": "same name applied twice"
+     },
+     {
+      "label": "excerpt links",
+      "value": 15,
+      "note": "8 ids queued, the rest as expected"
+     },
+     {
+      "label": "pattern must match",
+      "value": 11,
+      "note": "11 of 11 matched"
+     },
+     {
+      "label": "pattern must not match",
+      "value": 10,
+      "note": "0 of 10 matched"
+     },
+     {
+      "label": "as_url() inputs",
+      "value": 17,
+      "note": "17 of 17 as in the table"
+     }
+    ]
+   }
+  ],
+  "simulation": "Fig. T1 is a simulation: the check time T = N × t run forward from the report's own figure, t ≈ 2.4 s for each yt-dlp check, for N from 0 to the 455 videos queued; it reaches 1,092 s, about 18 minutes, the figure Section V gives. Fig. T2 is a replay of the test counts in Sections IV-B, IV-E, IV-M and IV-P: every case gave the result expected."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What ytq was asked to do",
+     "caption": "The big picture of Section I: every video in one keypress, each once, no channels, then names, transcripts, a live view and notes.",
+     "panels": [
+      {
+       "icon": "lightning",
+       "label": "Every video, one keypress"
+      },
+      {
+       "icon": "check",
+       "label": "Each video once"
+      },
+      {
+       "icon": "cross",
+       "label": "No channels or playlists"
+      },
+      {
+       "icon": "document",
+       "label": "Names, transcripts, notes"
+      },
+      {
+       "icon": "eye",
+       "label": "Show and log each step"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who needs what from ytq",
+     "caption": "UML use cases of Section I: the owner, yt-dlp run by hand, the Mac and a person citing, and what each needs.",
+     "system": "ytq and its config",
+     "actors": [
+      {
+       "id": "owner",
+       "label": "the owner",
+       "side": "left"
+      },
+      {
+       "id": "hand",
+       "label": "yt-dlp run by hand",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "side": "right"
+      },
+      {
+       "id": "cite",
+       "label": "a person citing",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "clip",
+       "label": "Queue every video once"
+      },
+      {
+       "id": "names",
+       "label": "Base64-alphabet names"
+      },
+      {
+       "id": "share",
+       "label": "Files in the share"
+      },
+      {
+       "id": "show",
+       "label": "Show and log each step"
+      },
+      {
+       "id": "notes",
+       "label": "Notes and license"
+      }
+     ],
+     "links": [
+      [
+       "owner",
+       "clip"
+      ],
+      [
+       "owner",
+       "show"
+      ],
+      [
+       "hand",
+       "names"
+      ],
+      [
+       "owner",
+       "names"
+      ],
+      [
+       "mac",
+       "share"
+      ],
+      [
+       "cite",
+       "notes"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The bench: a Copal guest on a Mac",
+     "caption": "UML components of Section II: the Mac runs the Copal guest under UTM; ytq and yt-dlp write to the shared folder the Mac reads.",
+     "system": "Section II's bench",
+     "parts": [
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "sub": "Apple Silicon"
+      },
+      {
+       "id": "guest",
+       "label": "Copal guest",
+       "sub": "Alpine 3.24.1"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq and yt-dlp",
+       "sub": "Python 3.14.7"
+      },
+      {
+       "id": "share",
+       "label": "/mnt/share",
+       "sub": "9p over virtio"
+      }
+     ],
+     "links": [
+      {
+       "from": "mac",
+       "to": "guest",
+       "label": "UTM"
+      },
+      {
+       "from": "guest",
+       "to": "ytq",
+       "label": "Super+Shift+Y"
+      },
+      {
+       "from": "ytq",
+       "to": "share",
+       "label": "files"
+      },
+      {
+       "from": "share",
+       "to": "mac",
+       "label": "shared folder"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What went in, real and made",
+     "caption": "The inputs of Section II: the real bookmarks export, an excerpt with edge cases, made-up titles and a stand-in yt-dlp.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "The real bookmarks export"
+      },
+      {
+       "icon": "list",
+       "label": "A 15-link excerpt"
+      },
+      {
+       "icon": "document",
+       "label": "Twelve made-up titles"
+      },
+      {
+       "icon": "terminal",
+       "label": "A stand-in yt-dlp"
+      },
+      {
+       "icon": "eye",
+       "label": "tmux and ffprobe to read"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "after": "- **The extractor alone.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Cut out, run, read back",
+     "caption": "UML activity of Section III: every change went into the installer, was cut back out and run under a throwaway home, then installed by the owner.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "change the installer",
+       "kind": "start",
+       "sub": "the ytq heredoc"
+      },
+      {
+       "id": "cut",
+       "label": "cut ytq out",
+       "kind": "action",
+       "sub": "awk"
+      },
+      {
+       "id": "run",
+       "label": "run it",
+       "kind": "action",
+       "sub": "throwaway HOME"
+      },
+      {
+       "id": "read",
+       "label": "read queue and log",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "as expected?",
+       "kind": "decision"
+      },
+      {
+       "id": "lint",
+       "label": "make lint",
+       "kind": "action"
+      },
+      {
+       "id": "inst",
+       "label": "owner installs",
+       "kind": "action",
+       "sub": "doas install"
+      },
+      {
+       "id": "e",
+       "label": "real run, read back",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "cut"
+      },
+      {
+       "from": "cut",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "s",
+       "label": "no"
+      },
+      {
+       "from": "d",
+       "to": "lint",
+       "label": "yes"
+      },
+      {
+       "from": "lint",
+       "to": "inst"
+      },
+      {
+       "from": "inst",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The command, end to end",
+     "caption": "UML sequence of Section III: the clip command reads a stub clipboard, adds watch addresses to a throwaway queue, and logs a count.",
+     "lifelines": [
+      {
+       "id": "stub",
+       "label": "stub wl-paste"
+      },
+      {
+       "id": "clip",
+       "label": "ytq clip --no-run"
+      },
+      {
+       "id": "q",
+       "label": "queue.json"
+      },
+      {
+       "id": "log",
+       "label": "ytq.log"
+      }
+     ],
+     "messages": [
+      {
+       "from": "clip",
+       "to": "stub",
+       "label": "read the clipboard"
+      },
+      {
+       "from": "stub",
+       "to": "clip",
+       "label": "a chosen file",
+       "reply": true
+      },
+      {
+       "from": "clip",
+       "to": "q",
+       "label": "add new watch URLs"
+      },
+      {
+       "from": "clip",
+       "to": "log",
+       "label": "queued N of M links"
+      },
+      {
+       "from": "q",
+       "to": "clip",
+       "label": "already queued?",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Section IV, A to R, in one picture",
+     "caption": "The big picture of Section IV: find every video, name it, show and log it, note it for citing, then Shorts, license and counts.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Find every video id"
+      },
+      {
+       "icon": "document",
+       "label": "Names and transcripts"
+      },
+      {
+       "icon": "eye",
+       "label": "Show and log each step"
+      },
+      {
+       "icon": "book",
+       "label": "Notes for citing"
+      },
+      {
+       "icon": "globe",
+       "label": "Shorts, license, counts"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Three days of results",
+     "caption": "The order of Section IV: the clipboard on 14 September, the rest of the queue on 15 September, and the counts on 17 September.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "14 Sep: the clipboard"
+      },
+      {
+       "icon": "document",
+       "label": "15 Sep: names, captions"
+      },
+      {
+       "icon": "eye",
+       "label": "15 Sep: status and log"
+      },
+      {
+       "icon": "book",
+       "label": "15 Sep: notes, Shorts"
+      },
+      {
+       "icon": "chart",
+       "label": "17 Sep: counts, replies"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The expression",
+   "after": "The captured group is the only part kept.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The pattern, read left to right",
+     "caption": "UML components of the pattern in Section IV-A: a host, the shape of a single video's link, the id, and a guard after it.",
+     "system": "YT_RE",
+     "parts": [
+      {
+       "id": "host",
+       "label": "the host",
+       "sub": "www, m or music"
+      },
+      {
+       "id": "path",
+       "label": "the link's shape",
+       "sub": "five kinds"
+      },
+      {
+       "id": "id",
+       "label": "the id, captured",
+       "sub": "11 characters"
+      },
+      {
+       "id": "end",
+       "label": "the guard",
+       "sub": "not a 12th"
+      }
+     ],
+     "links": [
+      {
+       "from": "host",
+       "to": "path",
+       "label": "then"
+      },
+      {
+       "from": "path",
+       "to": "id",
+       "label": "then"
+      },
+      {
+       "from": "id",
+       "to": "end",
+       "label": "then"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The test excerpt",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "The 15-link excerpt, sorted",
+     "caption": "Test data of Section IV-B: of the excerpt's fifteen links, eight were queued, one was the same video again, and six were skipped.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "queued as a watch URL",
+       "value": 8
+      },
+      {
+       "label": "same video again",
+       "value": 1,
+       "note": "the &t= link"
+      },
+      {
+       "label": "skipped",
+       "value": 6,
+       "note": "channels, wrong lengths, other sites"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The owner's bookmarks",
+   "after": "Every one of the 455 entries",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "One keypress on the whole export",
+     "caption": "UML sequence of Section IV-C: one keypress queued all 455 videos, and the checker asked yt-dlp about them one at a time.",
+     "lifelines": [
+      {
+       "id": "owner",
+       "label": "the owner"
+      },
+      {
+       "id": "clip",
+       "label": "ytq clip"
+      },
+      {
+       "id": "q",
+       "label": "the queue"
+      },
+      {
+       "id": "win",
+       "label": "the window"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp"
+      }
+     ],
+     "messages": [
+      {
+       "from": "owner",
+       "to": "clip",
+       "label": "Super+Shift+Y"
+      },
+      {
+       "from": "clip",
+       "to": "q",
+       "label": "455 of 455 queued"
+      },
+      {
+       "from": "q",
+       "to": "win",
+       "label": "next entry"
+      },
+      {
+       "from": "win",
+       "to": "ytdlp",
+       "label": "check it"
+      },
+      {
+       "from": "ytdlp",
+       "to": "win",
+       "label": "accepted, about 2.4 s",
+       "reply": true
+      },
+      {
+       "from": "win",
+       "to": "q",
+       "label": "ten accepted"
+      },
+      {
+       "from": "win",
+       "to": "q",
+       "label": "closed: 445 left"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The download folder",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Where downloads go",
+     "caption": "UML activity of Section IV-D: a folder set in the config wins; otherwise the shared folder, but only when the share is really mounted.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "ytq starts",
+       "kind": "start"
+      },
+      {
+       "id": "d1",
+       "label": "DIR in the config?",
+       "kind": "decision"
+      },
+      {
+       "id": "cfg",
+       "label": "use that folder",
+       "kind": "action"
+      },
+      {
+       "id": "d2",
+       "label": "share mounted?",
+       "kind": "decision"
+      },
+      {
+       "id": "sh",
+       "label": "~/Downloads/SharedVM",
+       "kind": "action"
+      },
+      {
+       "id": "v",
+       "label": "~/Videos",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "DIR in effect",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "cfg",
+       "label": "yes"
+      },
+      {
+       "from": "d1",
+       "to": "d2",
+       "label": "no"
+      },
+      {
+       "from": "d2",
+       "to": "sh",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "v",
+       "label": "no"
+      },
+      {
+       "from": "cfg",
+       "to": "e"
+      },
+      {
+       "from": "sh",
+       "to": "e"
+      },
+      {
+       "from": "v",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Filenames",
+   "after": "`%(title)#S` is `--restrict-filenames`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "From a title to a safe name",
+     "caption": "UML activity of Section IV-E: the title is folded to plain letters, kept to the alphabet, squeezed, cut and trimmed, then the id is added.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "the title",
+       "kind": "start"
+      },
+      {
+       "id": "fold",
+       "label": "fold to ASCII",
+       "kind": "action",
+       "sub": "#S"
+      },
+      {
+       "id": "keep",
+       "label": "keep the alphabet",
+       "kind": "action",
+       "sub": "A-Z a-z 0-9 - _"
+      },
+      {
+       "id": "sq",
+       "label": "squeeze runs to _",
+       "kind": "action"
+      },
+      {
+       "id": "cut",
+       "label": "cut at 120",
+       "kind": "action"
+      },
+      {
+       "id": "trim",
+       "label": "trim both ends",
+       "kind": "action"
+      },
+      {
+       "id": "id",
+       "label": "add _ and the id",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "the name",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "fold"
+      },
+      {
+       "from": "fold",
+       "to": "keep"
+      },
+      {
+       "from": "keep",
+       "to": "sq"
+      },
+      {
+       "from": "sq",
+       "to": "cut"
+      },
+      {
+       "from": "cut",
+       "to": "trim"
+      },
+      {
+       "from": "trim",
+       "to": "id"
+      },
+      {
+       "from": "id",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. A caption download that fails",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Exit code, captions refused or served",
+     "caption": "Test data of Section IV-F: with captions refused, yt-dlp exits 1 with or without the ignore-errors flag, though the video was written.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "refused",
+       "value": 1,
+       "note": "the .mp4 left"
+      },
+      {
+       "label": "refused, with -i",
+       "value": 1,
+       "note": "the .mp4 left"
+      },
+      {
+       "label": "local server",
+       "value": 0,
+       "note": ".mp4 and .en.vtt"
+      },
+      {
+       "label": "local server, with -i",
+       "value": 0,
+       "note": ".mp4 and .en.vtt"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Transcripts",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "From captions to plain text",
+     "caption": "UML activity of Section IV-G: the captions file loses its header, timings, tags, escapes and repeated lines, and is wrapped at 78 columns.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a .vtt file",
+       "kind": "start"
+      },
+      {
+       "id": "h",
+       "label": "skip header, timings",
+       "kind": "action"
+      },
+      {
+       "id": "tag",
+       "label": "remove tags",
+       "kind": "action"
+      },
+      {
+       "id": "ent",
+       "label": "unescape entities",
+       "kind": "action"
+      },
+      {
+       "id": "dup",
+       "label": "drop a repeated line",
+       "kind": "action"
+      },
+      {
+       "id": "wrap",
+       "label": "wrap at 78",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "the .txt",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "tag"
+      },
+      {
+       "from": "tag",
+       "to": "ent"
+      },
+      {
+       "from": "ent",
+       "to": "dup"
+      },
+      {
+       "from": "dup",
+       "to": "wrap"
+      },
+      {
+       "from": "wrap",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. The first real download, and what it left",
+   "after": "Both parts had arrived within the minute.",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Three minutes of merging, then nothing",
+     "caption": "UML sequence of Section IV-H: the 1080p video's two parts arrived within a minute, the merge ran three minutes, and the run stopped.",
+     "lifelines": [
+      {
+       "id": "owner",
+       "label": "the owner"
+      },
+      {
+       "id": "win",
+       "label": "the window"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg"
+      },
+      {
+       "id": "share",
+       "label": "the share"
+      }
+     ],
+     "messages": [
+      {
+       "from": "owner",
+       "to": "win",
+       "label": "queue it, 08:13:56"
+      },
+      {
+       "from": "win",
+       "to": "ytdlp",
+       "label": "run, 08:14:00"
+      },
+      {
+       "from": "ytdlp",
+       "to": "share",
+       "label": "two parts, by 08:14"
+      },
+      {
+       "from": "ytdlp",
+       "to": "ff",
+       "label": "merge"
+      },
+      {
+       "from": "ff",
+       "to": "share",
+       "label": "temp file, to 08:17:05"
+      },
+      {
+       "from": "owner",
+       "to": "win",
+       "label": "most likely closed"
+      },
+      {
+       "from": "win",
+       "to": "ytdlp",
+       "label": "stop"
+      }
+     ],
+     "note": "08:17:42: no process; the entry queued, attempts 0"
+    }
+   ]
+  },
+  {
+   "heading": "I. What `--print` had been hiding",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Quiet mode hid the progress",
+     "caption": "The story of Section IV-I: the print option puts yt-dlp in quiet mode, so no progress line reached ytq until it asked for them back.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "--print for the FILE line"
+      },
+      {
+       "icon": "cross",
+       "label": "Quiet: no progress"
+      },
+      {
+       "icon": "eye",
+       "label": "List says starting"
+      },
+      {
+       "icon": "wrench",
+       "label": "--progress --no-quiet"
+      },
+      {
+       "icon": "check",
+       "label": "Every step's lines"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "J. The status display",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The steps a download shows",
+     "caption": "UML states of Section IV-J: the steps the live record moves through, each read from one of yt-dlp's own lines.",
+     "states": [
+      {
+       "id": "st",
+       "label": "starting",
+       "initial": true
+      },
+      {
+       "id": "dl",
+       "label": "downloading part N"
+      },
+      {
+       "id": "mg",
+       "label": "merging"
+      },
+      {
+       "id": "pp",
+       "label": "post-processing"
+      },
+      {
+       "id": "rm",
+       "label": "removing the parts"
+      },
+      {
+       "id": "tx",
+       "label": "fetching the transcript",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "st",
+       "to": "dl"
+      },
+      {
+       "from": "dl",
+       "to": "mg"
+      },
+      {
+       "from": "mg",
+       "to": "pp"
+      },
+      {
+       "from": "pp",
+       "to": "rm"
+      },
+      {
+       "from": "mg",
+       "to": "rm"
+      },
+      {
+       "from": "rm",
+       "to": "tx"
+      }
+     ],
+     "note": "Destination, [Merger], [Fixup] or [Metadata], Deleting original, then exit 0"
+    }
+   ]
+  },
+  {
+   "heading": "K. The log",
+   "after": "Paths are shortened to",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Twenty-one parser lines, seven from each",
+     "caption": "Test data of Section IV-K: the filename options were applied three times, from three places, each adding seven parser lines to the log.",
+     "unit": "lines",
+     "bars": [
+      {
+       "label": "ytq's own options",
+       "value": 7
+      },
+      {
+       "label": "the system config",
+       "value": 7
+      },
+      {
+       "label": "a stray config in the folder",
+       "value": 7
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "L. Which captions `en.*` selects",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Caption tracks each choice selects",
+     "caption": "Test data of Section IV-L: the pattern choices pick three tracks, two of them machine translations; the exact names pick one.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "en.*",
+       "value": 3,
+       "note": "en, en-de, en-en"
+      },
+      {
+       "label": "the stricter pattern",
+       "value": 3,
+       "note": "en, en-de, en-en"
+      },
+      {
+       "label": "en,en-orig",
+       "value": 1,
+       "note": "en"
+      },
+      {
+       "label": "en,en-orig,en-US,en-GB",
+       "value": 1,
+       "note": "en"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "M. The author in the name",
+   "after": "`|` gives an empty default",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "From the uploader to the name",
+     "caption": "UML activity of Section IV-M: the uploader's name is folded, trimmed and cut to its first word; if anything is left, it leads the name.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "uploader, or channel",
+       "kind": "start"
+      },
+      {
+       "id": "fold",
+       "label": "fold accents",
+       "kind": "action"
+      },
+      {
+       "id": "trim",
+       "label": "trim leading punctuation",
+       "kind": "action"
+      },
+      {
+       "id": "first",
+       "label": "keep the first word",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "anything left?",
+       "kind": "decision"
+      },
+      {
+       "id": "a",
+       "label": "author and a hyphen",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "no author part",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "the name",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "fold"
+      },
+      {
+       "from": "fold",
+       "to": "trim"
+      },
+      {
+       "from": "trim",
+       "to": "first"
+      },
+      {
+       "from": "first",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "no"
+      },
+      {
+       "from": "a",
+       "to": "e"
+      },
+      {
+       "from": "n",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "N. Notes in the transcript",
+   "after": "`Published` comes from `timestamp`",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the .txt holds, top to bottom",
+     "caption": "UML components of Section IV-N: the transcript file opens with the title, then the notes, the description and the transcript itself.",
+     "system": "the .txt beside the video",
+     "parts": [
+      {
+       "id": "t",
+       "label": "the title",
+       "sub": "as given"
+      },
+      {
+       "id": "n",
+       "label": "Notes",
+       "sub": "seven lines"
+      },
+      {
+       "id": "d",
+       "label": "Description",
+       "sub": "whole"
+      },
+      {
+       "id": "x",
+       "label": "Transcript",
+       "sub": "from the captions"
+      }
+     ],
+     "links": [
+      {
+       "from": "t",
+       "to": "n",
+       "label": "then"
+      },
+      {
+       "from": "n",
+       "to": "d",
+       "label": "then"
+      },
+      {
+       "from": "d",
+       "to": "x",
+       "label": "then"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "O. Notes in the video file",
+   "after": "The first try wrote `Title: `",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Notes into the video's tags",
+     "caption": "UML sequence of Section IV-O: ytq hands yt-dlp the notes, ffmpeg writes them into the comment tag, and ffprobe reads them back.",
+     "lifelines": [
+      {
+       "id": "ytq",
+       "label": "ytq"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg"
+      },
+      {
+       "id": "mp4",
+       "label": "the .mp4"
+      },
+      {
+       "id": "probe",
+       "label": "ffprobe"
+      }
+     ],
+     "messages": [
+      {
+       "from": "ytq",
+       "to": "ytdlp",
+       "label": "META_OPTS"
+      },
+      {
+       "from": "ytdlp",
+       "to": "ff",
+       "label": "embed metadata"
+      },
+      {
+       "from": "ff",
+       "to": "mp4",
+       "label": "comment: the notes"
+      },
+      {
+       "from": "probe",
+       "to": "mp4",
+       "label": "show the tags"
+      },
+      {
+       "from": "mp4",
+       "to": "probe",
+       "label": "Title, Author, URL, times",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "P. Shorts links without `https://`",
+   "after": "So `ytq clip` found no video",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "One link in, one address out",
+     "caption": "UML activity of Section IV-P: a YouTube video at the start of the text becomes its watch address; any other address stays; the rest is refused.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "the text",
+       "kind": "start"
+      },
+      {
+       "id": "st",
+       "label": "strip spaces",
+       "kind": "action"
+      },
+      {
+       "id": "d1",
+       "label": "YouTube video first?",
+       "kind": "decision"
+      },
+      {
+       "id": "w",
+       "label": "the watch URL",
+       "kind": "action"
+      },
+      {
+       "id": "d2",
+       "label": "a URL with a scheme?",
+       "kind": "decision"
+      },
+      {
+       "id": "k",
+       "label": "kept unchanged",
+       "kind": "action"
+      },
+      {
+       "id": "no",
+       "label": "not a URL",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "queued or refused",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "w",
+       "label": "yes"
+      },
+      {
+       "from": "d1",
+       "to": "d2",
+       "label": "no"
+      },
+      {
+       "from": "d2",
+       "to": "k",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "no",
+       "label": "no"
+      },
+      {
+       "from": "w",
+       "to": "e"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      },
+      {
+       "from": "no",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Q. The license a site states",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Where the License line comes from",
+     "caption": "UML sequence of Section IV-Q: a License row on the watch page becomes yt-dlp's license field, then a line in the notes and in the comment tag.",
+     "lifelines": [
+      {
+       "id": "page",
+       "label": "the watch page"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq"
+      },
+      {
+       "id": "txt",
+       "label": "the .txt"
+      },
+      {
+       "id": "mp4",
+       "label": "the .mp4"
+      }
+     ],
+     "messages": [
+      {
+       "from": "page",
+       "to": "ytdlp",
+       "label": "a License row"
+      },
+      {
+       "from": "ytdlp",
+       "to": "ytq",
+       "label": "license field"
+      },
+      {
+       "from": "ytq",
+       "to": "txt",
+       "label": "License line"
+      },
+      {
+       "from": "ytq",
+       "to": "mp4",
+       "label": "comment: License"
+      },
+      {
+       "from": "ytdlp",
+       "to": "ytq",
+       "label": "empty: not stated",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "R. Stats, and the discussion",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Counts and replies, in the Rust ytq",
+     "caption": "UML components of Section IV-R: one metadata line feeds the notes and stamped counts; a run of its own fetches the comments.",
+     "system": "the Rust ytq",
+     "parts": [
+      {
+       "id": "meta",
+       "label": "the metadata line",
+       "sub": "twelve fields"
+      },
+      {
+       "id": "run",
+       "label": "the runner",
+       "sub": "parses it"
+      },
+      {
+       "id": "com",
+       "label": "the comments run",
+       "sub": "COMMENTS, 200"
+      },
+      {
+       "id": "txt",
+       "label": "the .txt",
+       "sub": "Stats, Discussion"
+      },
+      {
+       "id": "sstr",
+       "label": "the .sstr header",
+       "sub": "published, stats"
+      }
+     ],
+     "links": [
+      {
+       "from": "meta",
+       "to": "run",
+       "label": "one line"
+      },
+      {
+       "from": "run",
+       "to": "txt",
+       "label": "Notes, Stats"
+      },
+      {
+       "from": "run",
+       "to": "sstr",
+       "label": "stamped stats"
+      },
+      {
+       "from": "com",
+       "to": "txt",
+       "label": "Discussion tree"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The reasons, in one picture",
+     "caption": "The big picture of Section V: keep only the id, leave channels out, the checks are the cost, notes serve a citation, a copy is not a license.",
+     "panels": [
+      {
+       "icon": "key",
+       "label": "Only the id is kept"
+      },
+      {
+       "icon": "cross",
+       "label": "No channels"
+      },
+      {
+       "icon": "clock",
+       "label": "Checks are the cost"
+      },
+      {
+       "icon": "book",
+       "label": "Notes for a citation"
+      },
+      {
+       "icon": "scale",
+       "label": "Credit is not license"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Whom the notes and the transcript serve",
+     "caption": "UML use cases of Section V: a person citing, a reader checking a quote, a reader who cannot use the audio, and the rights holder.",
+     "system": "the notes and the transcript",
+     "actors": [
+      {
+       "id": "cite",
+       "label": "a person citing",
+       "side": "left"
+      },
+      {
+       "id": "check",
+       "label": "a reader checking",
+       "side": "left"
+      },
+      {
+       "id": "deaf",
+       "label": "a reader without audio",
+       "side": "right"
+      },
+      {
+       "id": "rights",
+       "label": "the rights holder",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "ref",
+       "label": "Cite author, title, date"
+      },
+      {
+       "id": "find",
+       "label": "Find the video by its id"
+      },
+      {
+       "id": "quote",
+       "label": "Check a quote against audio"
+      },
+      {
+       "id": "read",
+       "label": "Read the transcript"
+      },
+      {
+       "id": "lic",
+       "label": "See the license stated"
+      }
+     ],
+     "links": [
+      [
+       "cite",
+       "ref"
+      ],
+      [
+       "cite",
+       "find"
+      ],
+      [
+       "check",
+       "quote"
+      ],
+      [
+       "check",
+       "find"
+      ],
+      [
+       "deaf",
+       "read"
+      ],
+      [
+       "rights",
+       "lic"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "wl-copy < bookmarks.html          # X11",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Queue a bookmarks export",
+     "caption": "UML activity of Section VI: copy the export's text, run the clip command, then a runner works through the queue and status shows it.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copy the file's text",
+       "kind": "start",
+       "sub": "wl-copy"
+      },
+      {
+       "id": "clip",
+       "label": "ytq clip",
+       "kind": "action",
+       "sub": "or Super+Shift+Y"
+      },
+      {
+       "id": "d",
+       "label": "auto file there?",
+       "kind": "decision"
+      },
+      {
+       "id": "bg",
+       "label": "a runner starts",
+       "kind": "action"
+      },
+      {
+       "id": "run",
+       "label": "ytq run",
+       "kind": "action"
+      },
+      {
+       "id": "st",
+       "label": "ytq status",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "downloads done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "clip"
+      },
+      {
+       "from": "clip",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "bg",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "run",
+       "label": "no"
+      },
+      {
+       "from": "bg",
+       "to": "st"
+      },
+      {
+       "from": "run",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Find out what happened",
+     "caption": "The procedures for afterward: grep one video's story, see which ytq ran, find the stops, and read the notes for a citation.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "One video's id"
+      },
+      {
+       "icon": "gear",
+       "label": "Which ytq, which yt-dlp"
+      },
+      {
+       "icon": "cross",
+       "label": "Stops and exits"
+      },
+      {
+       "icon": "book",
+       "label": "The notes, for citing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Files touched",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The installer's changes, part one",
+     "caption": "The first half of Section VII: the clipboard and the folder, then names and transcripts, then the status display and the log.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Clipboard and folder"
+      },
+      {
+       "icon": "document",
+       "label": "Names and transcripts"
+      },
+      {
+       "icon": "eye",
+       "label": "Status and the log"
+      }
+     ],
+     "note": "5aca715, 41aa7b0 · a538e53 · f9635ad"
+    },
+    {
+     "kind": "story",
+     "title": "The installer's changes, part two",
+     "caption": "The second half of Section VII: the author and the notes, links without a scheme, and the license line.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "Author and notes"
+      },
+      {
+       "icon": "globe",
+       "label": "Links without https"
+      },
+      {
+       "icon": "scale",
+       "label": "The License line"
+      }
+     ],
+     "note": "923b673 · 28d6e5c · 95b0be1"
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "and 455 checks is a\nquarter of an hour of requests.",
+   "note": "At the 2.4 s a check that Section IV-C measured, 455 checks take 455 × 2.4 s = 1,092 s, about 18 minutes, as Section V says, not a quarter of an hour (900 s)."
+  },
+  {
+   "find": "which can match several files\n(`en`, `en-orig`, `en-GB`).",
+   "note": "This paragraph describes the default before Section IV-L. The same morning the default became the four exact names en,en-orig,en-US,en-GB, after en.* was found to select machine translations, as the paragraph \"The caption default\" below says."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "`ytq`, the yt-dlp queue that stage 10 installs",
+   "done": "one keypress queued 455 videos",
+   "next": "names and transcripts, a day later",
+   "icon": "document"
+  },
+  {
+   "after": "The owner's first real download with those changes",
+   "done": "a silent merge, now shown and logged",
+   "next": "notes for citing, Shorts and the license",
+   "icon": "book"
+  },
+  {
+   "after": "The download folder was tested through",
+   "done": "the extractor, the command, the folder",
+   "next": "names, captions and the stalled download",
+   "icon": "search"
+  },
+  {
+   "after": "The status display could not be tested",
+   "done": "a stand-in yt-dlp for the status display",
+   "next": "authors, notes, Shorts and the license",
+   "icon": "terminal"
+  },
+  {
+   "after": "Across all twelve names, `grep",
+   "done": "twelve names, nothing outside the alphabet",
+   "next": "two earlier versions that failed",
+   "icon": "bug"
+  },
+  {
+   "after": "Paths are shortened to `…` and the warning",
+   "done": "one video's whole story in the log",
+   "next": "how a stop is logged",
+   "icon": "cross"
+  },
+  {
+   "after": "`Published` comes from `timestamp` in local time",
+   "done": "the notes at the top of the .txt",
+   "next": "where the captions came from",
+   "icon": "robot"
+  },
+  {
+   "after": "The first try wrote `Title: ` and",
+   "done": "why the first try lost the notes",
+   "next": "the tags that came out",
+   "icon": "film"
+  },
+  {
+   "after": "So `ytq clip` found no video, and `ytq add`",
+   "done": "a bare Shorts link, refused everywhere",
+   "next": "the pattern's optional scheme",
+   "icon": "wrench"
+  },
+  {
+   "after": "`queue.json` held one entry.",
+   "done": "one Short, one entry in the queue",
+   "next": "the commit, and the owner's own download",
+   "icon": "check"
+  },
+  {
+   "after": "**X reply text cannot be had",
+   "done": "what X and YouTube each give",
+   "next": "a text file for every site",
+   "icon": "document"
+  },
+  {
+   "after": "A row appears only where the site gave a number",
+   "done": "counts stamped with their reading time",
+   "next": "the discussion, as a tree",
+   "icon": "list"
+  },
+  {
+   "after": "**Comments are fetched on a run of their own**",
+   "done": "comments in a run of their own",
+   "next": "the capture's header, and what checks it",
+   "icon": "box"
+  },
+  {
+   "after": "**Why channels and playlists are out.**",
+   "done": "why only the id, and no channels",
+   "next": "what the clipboard must hold",
+   "icon": "document"
+  },
+  {
+   "after": "**One notification, not 455.**",
+   "done": "the input, the checks, the notifications",
+   "next": "what is not matched, and where files go",
+   "icon": "search"
+  },
+  {
+   "after": "**The shared folder only when it is really there.**",
+   "done": "the matching and the shared folder",
+   "next": "how the files are named",
+   "icon": "code"
+  },
+  {
+   "after": "**What the name loses.**",
+   "done": "how names are made, and what they lose",
+   "next": "why the transcript is a run of its own",
+   "icon": "document"
+  },
+  {
+   "after": "**Plain yt-dlp gets the names but not the transcript.**",
+   "done": "transcripts and which captions",
+   "next": "the merge, the record and the log",
+   "icon": "clock"
+  },
+  {
+   "after": "**The caption default.**",
+   "done": "the merge, the record and the log",
+   "next": "what a reference needs",
+   "icon": "book"
+  },
+  {
+   "after": "**Two downloaded times.**",
+   "done": "what a citation records, and when",
+   "next": "keeping, reading and quoting a copy",
+   "icon": "scale"
+  },
+  {
+   "after": "**What the copy preserves.**",
+   "done": "what the copy keeps, and what it loses",
+   "next": "whether a copy may be kept",
+   "icon": "lock"
+  },
+  {
+   "after": "**Recordings of public statements.**",
+   "done": "quoting a public statement",
+   "next": "bare links and the License line",
+   "icon": "globe"
+  },
+  {
+   "after": "**Run yt-dlp away from stray config files.**",
+   "done": "following and clearing up a download",
+   "next": "notes, archives, Shorts and licenses",
+   "icon": "book"
+  }
+ ],
+ "update": "Later work changed parts of this story. On 15 September, *One Workspace for Streams* proposed, and then began, moving ytq into Rust, in the staticstream project, sharing the Python ytq's queue.json under the same lock until the Rust one can replace it, with Super+Shift+Y unchanged; Section IV-R of this report already follows it. On 29 September, *Text Is Data* ran the Rust ytq against a stand-in yt-dlp whose every field carried an attack. Section IV-E's filename rule held, keeping only letters, digits, hyphen and underscore, and as_url() refused a URL that was really an option; no field ran a command. But a newline in a title forged a License row in the notes of Sections IV-N and IV-Q, escape sequences reached the terminal from four commands, ytq list among them, and the FILE line ytq reads, unchecked, could name another file, which ytq then tagged, captured and removed; each is now checked. It also traced the JavaScript-runtime warning in Section IV-K's log: yt-dlp looks only for deno unless another runtime is named, and with --js-runtimes node the warning is gone."
+}
