@@ -1,0 +1,1416 @@
+{
+ "name": "copal-console-wrong-screen",
+ "category": "copal",
+ "series_title": "The Console on a Screen Not There",
+ "one_line": "Why a two-GPU laptop's panel stayed dark while Copal ran, and how its install finished over SSH from the Mac.",
+ "prereqs": [
+  "copal-pc-install",
+  "copal-legacy-bios"
+ ],
+ "keywords": [
+  "nouveau",
+  "i915",
+  "NVIDIA Optimus",
+  "framebuffer console",
+  "EDID",
+  "SSH",
+  "Acer Aspire 5750G",
+  "kernel command line"
+ ],
+ "tldr": "On an Acer Aspire 5750G, nouveau, the NVIDIA driver, took the first framebuffer and reported its VGA-1 connected with an EDID of 0 bytes, so Copal's text console was drawn on a screen that is not there while the panel, on the Intel GPU, stayed dark. The system was up all along, and the install ran on over SSH from the Mac.",
+ "question": "Why does Copal's screen go blank on a two-GPU laptop that is running, and how can its install still finish?",
+ "summary": "After its first install to its own disk, an Acer Aspire 5750G booted Copal to a blank panel, in the normal entry and in single-user mode, yet answered ping and SSH at 192.168.8.121. Read over SSH as user, without root: nouveau, the driver of the NVIDIA GeForce GT 520M, claimed card0 and fb0 first, and its VGA-1 said connected and enabled, at 1024 by 768, with an EDID of 0 bytes; the panel, LVDS-1, at 1366 by 768 with a 128-byte EDID, belongs to i915's fb1, which has no console. With a USB-powered VGA-to-HDMI converter plugged in, the Intel GPU's VGA-2 went connected and nouveau's VGA-1 did not change: every physical port is the Intel GPU's, a muxless Optimus laptop, so no monitor can show the console. Over SSH from the Mac, the install's auto-resume ran to the Desktop phase, 6 of 16 stages done; the display-switch key did nothing. A boot entry that blacklists nouveau was built and found harmless in QEMU; its test on the 5750G, and loading i915 first, are still to come.",
+ "passes": [
+  {
+   "text": "This laptop has two drawing chips inside. Only one of them, the Intel one, is joined to the laptop's own screen, and to every plug on its side. The other, the NVIDIA one, wakes up first and says, \"I have a screen too!\" But its screen is a plug on a map that goes nowhere. The computer believes it, and writes all its words on that screen that is not there. So the laptop's own screen stays black, even though the computer is awake and working. Paul could not see it, but he could still talk to it: from his Mac, over the home network, he typed to it, and it carried on setting itself up. The fix to try is to tell the computer to listen to the Intel chip first.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A screen that is not there",
+     "caption": "The big picture: two chips, the wrong one speaks first, its words go to a screen not there, and the laptop stays dark.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Two chips inside"
+      },
+      {
+       "icon": "gpu",
+       "label": "NVIDIA wakes first"
+      },
+      {
+       "icon": "plug",
+       "label": "Its screen: nowhere"
+      },
+      {
+       "icon": "cross",
+       "label": "Own screen stays dark"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Talking to it from the Mac",
+     "caption": "A second picture: the screen is dark but the laptop is awake, so Paul talks to it from the Mac, and setup carries on.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Dark, but awake"
+      },
+      {
+       "icon": "network",
+       "label": "The home network"
+      },
+      {
+       "icon": "computer",
+       "label": "Paul types on the Mac"
+      },
+      {
+       "icon": "check",
+       "label": "Setup carries on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Four parties meet this laptop, an Acer Aspire 5750G: Paul, who watches its panel, plugs in monitors and presses keys; the Mac, which reaches it over SSH on the same network; the Linux kernel, which decides where the text console is drawn; and the install, which resumes by itself at each login. The laptop has two graphics chips. Intel's owns the panel and every port. NVIDIA's GT 520M starts first, and its driver, nouveau, claims a VGA port that is wired to nothing and says a monitor is there. The kernel puts the console on that first screen, so the panel stays dark while the system runs. Everything was read over SSH, without root. Monitors and the display-switch key changed nothing; logging in from the Mac let the install run on to the Desktop phase. The fixes to try load the Intel chip first, or keep nouveau out.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who meets the 5750G, and why",
+     "caption": "UML use cases, the outside: Paul, the Mac, the kernel and the install, and what each does with the laptop.",
+     "system": "the Acer Aspire 5750G",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "side": "left"
+      },
+      {
+       "id": "kernel",
+       "label": "the kernel",
+       "side": "right"
+      },
+      {
+       "id": "install",
+       "label": "the install",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "plug",
+       "label": "Try monitors and keys"
+      },
+      {
+       "id": "ssh",
+       "label": "Log in over SSH"
+      },
+      {
+       "id": "read",
+       "label": "Read /sys and /proc"
+      },
+      {
+       "id": "draw",
+       "label": "Draw the console"
+      },
+      {
+       "id": "resume",
+       "label": "Resume at login"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "plug"
+      ],
+      [
+       "mac",
+       "ssh"
+      ],
+      [
+       "mac",
+       "read"
+      ],
+      [
+       "kernel",
+       "draw"
+      ],
+      [
+       "install",
+       "resume"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Boot, a dark panel, and the way round",
+     "caption": "UML activity, one level in: nouveau takes the first framebuffer, the console follows, the panel stays dark, and the install goes on over SSH.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Boot from sda",
+       "kind": "start"
+      },
+      {
+       "id": "n",
+       "label": "nouveau takes fb0",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Console on fb0",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Panel shows it?",
+       "kind": "decision"
+      },
+      {
+       "id": "m",
+       "label": "Log in from the Mac",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Install resumes",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Desktop phase",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "label": "no: dark"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "yes"
+      },
+      {
+       "from": "m",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Two PCI display devices: Intel HD Graphics 3000 (8086:0116, driver i915) and NVIDIA GeForce GT 520M (10de:1050, driver nouveau). The DRM drivers register framebuffers in probe order: nouveau's fb0 on card0, then i915's fb1 on card1. The framebuffer console, fbcon, takes c = fb0, where c is the console's framebuffer, unless the command line maps it elsewhere (fbcon=map:1). nouveau's VGA-1 reports connected with E = 0, where E is the length in bytes of the EDID a monitor sends back; E = 0 means no monitor answered, so its 1024 by 768 mode reaches no glass. The panel, LVDS-1, has E = 128 and 1366 by 768, on fb1. A converter lit i915's VGA-2 and left VGA-1 unchanged: every output is i915's, a muxless Optimus. Detection at install: a pair is one 0x8086 device and one 0x10de device, with LVDS or eDP on the 0x8086 one; then i915 is loaded first, i915drmfb becomes fb0, and c lands on the panel.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From PCI device to console",
+     "caption": "UML components, two levels in: each device's driver registers a framebuffer in probe order, and the console takes the first, nouveau's.",
+     "system": "the 5750G under Copal",
+     "parts": [
+      {
+       "id": "fbcon",
+       "label": "fbcon",
+       "sub": "console=tty0"
+      },
+      {
+       "id": "nv",
+       "label": "GeForce GT 520M",
+       "sub": "10de:1050"
+      },
+      {
+       "id": "intel",
+       "label": "Intel HD 3000",
+       "sub": "8086:0116"
+      },
+      {
+       "id": "nouveau",
+       "label": "nouveau",
+       "sub": "card0, fb0"
+      },
+      {
+       "id": "i915",
+       "label": "i915",
+       "sub": "card1, fb1"
+      },
+      {
+       "id": "vga1",
+       "label": "VGA-1",
+       "sub": "EDID 0 bytes"
+      },
+      {
+       "id": "panel",
+       "label": "LVDS-1, the panel",
+       "sub": "EDID 128 bytes"
+      }
+     ],
+     "links": [
+      {
+       "from": "nv",
+       "to": "nouveau",
+       "label": "first"
+      },
+      {
+       "from": "nouveau",
+       "to": "vga1",
+       "label": "1024x768"
+      },
+      {
+       "from": "intel",
+       "to": "i915",
+       "label": "second"
+      },
+      {
+       "from": "i915",
+       "to": "panel",
+       "label": "1366x768"
+      },
+      {
+       "from": "fbcon",
+       "to": "nouveau",
+       "label": "fb0"
+      }
+     ],
+     "formulas": [
+      [
+       "c = fb0",
+       "the console takes framebuffer 0 by default"
+      ],
+      [
+       "E = 0 bytes → no monitor answered",
+       "VGA-1 says connected on a guess"
+      ],
+      [
+       "pair = 0x8086 + 0x10de",
+       "with the panel on 0x8086: muxless Optimus"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Boot, in order: who claims what",
+     "caption": "UML sequence, the innermost level: nouveau answers first with fb0 and a phantom VGA-1, i915 second with the panel, and fbcon draws on fb0.",
+     "lifelines": [
+      {
+       "id": "k",
+       "label": "the kernel"
+      },
+      {
+       "id": "nouveau",
+       "label": "nouveau"
+      },
+      {
+       "id": "i915",
+       "label": "i915"
+      },
+      {
+       "id": "fbcon",
+       "label": "fbcon"
+      }
+     ],
+     "messages": [
+      {
+       "from": "k",
+       "to": "nouveau",
+       "label": "probe the GT 520M"
+      },
+      {
+       "from": "nouveau",
+       "to": "k",
+       "label": "fb0; VGA-1 connected",
+       "reply": true
+      },
+      {
+       "from": "k",
+       "to": "i915",
+       "label": "probe the HD 3000"
+      },
+      {
+       "from": "i915",
+       "to": "k",
+       "label": "fb1; LVDS-1 connected",
+       "reply": true
+      },
+      {
+       "from": "k",
+       "to": "fbcon",
+       "label": "console=tty0"
+      },
+      {
+       "from": "fbcon",
+       "to": "nouveau",
+       "label": "draw the console on fb0"
+      },
+      {
+       "from": "nouveau",
+       "to": "fbcon",
+       "label": "1024x768, to no glass",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "fb number = order of registration",
+       "nouveau 0, i915 1"
+      ],
+      [
+       "i915 first → c = i915drmfb",
+       "the fix: the console on the panel"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. Everything was read over SSH as user, without root and without changing anything: the status, enabled, modes and edid files of each connector under /sys/class/drm, /proc/fb, the driver behind each PCI display device, and /proc/cmdline; dmesg is restricted to root and was not read. The connectors were read twice: once as found, and once with a USB-powered VGA-to-HDMI converter plugged in. The install's progress over SSH is from Paul's screenshot at 14:06. The display-switch key was tried once on the 5750G, and the new boot entry was tested once in QEMU under SeaBIOS.",
+  "table": {
+   "head": [
+    "Test",
+    "What it showed",
+    "Section"
+   ],
+   "rows": [
+    [
+     "Connectors, as found",
+     "VGA-1 (nouveau, card0): connected, enabled, EDID 0 bytes, 1024x768; LVDS-1 (i915, card1): connected, enabled, 128 bytes, 1366x768; DP-1, HDMI-A-1, VGA-2: disconnected",
+     "IV"
+    ],
+    [
+     "/proc/fb and the command line",
+     "0 nouveaudrmfb, 1 i915drmfb; console tty0; ... console=tty0 single",
+     "IV"
+    ],
+    [
+     "SSH from the Mac",
+     "the install resumed in the session and ran to the Desktop phase: 37%, 6 of 16 stages done",
+     "V"
+    ],
+    [
+     "The display-switch key",
+     "some Fn keys responded; the console did not move to the panel",
+     "V"
+    ],
+    [
+     "A VGA monitor; an HDMI monitor",
+     "inconclusive without a power cycle; blank",
+     "VI-A"
+    ],
+    [
+     "The VGA-to-HDMI converter",
+     "blank; card1-VGA-2 connected, 1024x768; card0-VGA-1 unchanged, EDID 0 bytes",
+     "VI-A"
+    ],
+    [
+     "The new entry, QEMU under SeaBIOS",
+     "listed second, chosen, booted to its login as the default entry does",
+     "VI-B"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "EDID bytes: which connector heard a monitor",
+    "caption": "Test data: the panel sent 128 bytes of EDID; nouveau's VGA-1 sent none, and still said connected.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "VGA-1\n(nouveau)",
+      "value": 0,
+      "note": "connected"
+     },
+     {
+      "label": "LVDS-1\n(the panel)",
+      "value": 128,
+      "note": "connected"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The install over SSH: 6 of 16 stages",
+    "caption": "Test data: the progress screen over SSH read 6 of 16 stages done, 37 percent, with the Desktop phase under way.",
+    "unit": "stages",
+    "bars": [
+     {
+      "label": "done",
+      "value": 6
+     },
+     {
+      "label": "still to run",
+      "value": 10
+     }
+    ],
+    "note": "The screen showed 37%; 6 of 16 is 0.375"
+   }
+  ],
+  "simulation": "Figs. T1 and T2 are a replay of the measured numbers in the table above, not a simulation: the EDID lengths read from each connector, and the progress screen's count of 6 of 16 stages from Paul's screenshot; the 10 stages still to run are 16 minus 6. The report models nothing, so nothing here is run forward."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three aims for a dark screen",
+     "caption": "Section I's three aims: find why the panel is blank, record a way to finish the install, and name the fixes to try.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Why is it blank?"
+      },
+      {
+       "icon": "terminal",
+       "label": "A way to finish"
+      },
+      {
+       "icon": "wrench",
+       "label": "Fixes for later"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Cause, workaround, then fixes",
+     "caption": "UML activity of Section I: the cause first, then a workaround that lets the install finish, then the fixes to try later.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A blank panel",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Find the cause",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "Record a workaround",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Name the fixes",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "For later",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The bench",
+     "caption": "Section II's bench: an Acer Aspire 5750G with an Optimus pair, Copal installed to its disk, and the iMac on the same LAN.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Acer Aspire 5750G"
+      },
+      {
+       "icon": "gpu",
+       "label": "Intel + NVIDIA: Optimus"
+      },
+      {
+       "icon": "disk",
+       "label": "Copal on /dev/sda"
+      },
+      {
+       "icon": "computer",
+       "label": "The iMac (M1)"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "The 5750G, its two GPUs, and the iMac",
+     "caption": "UML components of Section II: the iMac reaches the laptop over the LAN; Copal's kernel drives two GPUs, through i915 and nouveau.",
+     "parts": [
+      {
+       "id": "imac",
+       "label": "the iMac (M1)",
+       "sub": "same LAN"
+      },
+      {
+       "id": "laptop",
+       "label": "Aspire 5750G",
+       "sub": "Copal, Alpine 3.24.3"
+      },
+      {
+       "id": "kernel",
+       "label": "the kernel",
+       "sub": "6.18.59-lts"
+      },
+      {
+       "id": "intel",
+       "label": "Intel HD 3000",
+       "sub": "i915"
+      },
+      {
+       "id": "nv",
+       "label": "GeForce GT 520M",
+       "sub": "nouveau"
+      }
+     ],
+     "links": [
+      {
+       "from": "imac",
+       "to": "laptop",
+       "label": "SSH"
+      },
+      {
+       "from": "laptop",
+       "to": "kernel"
+      },
+      {
+       "from": "kernel",
+       "to": "intel",
+       "label": "8086:0116"
+      },
+      {
+       "from": "kernel",
+       "to": "nv",
+       "label": "10de:1050"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Read, never change",
+     "caption": "Section III in a picture: everything read over SSH as user, without root, changing nothing; dmesg needs root and was not read.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "SSH as user"
+      },
+      {
+       "icon": "lock",
+       "label": "No root"
+      },
+      {
+       "icon": "eye",
+       "label": "Read, change nothing"
+      },
+      {
+       "icon": "cross",
+       "label": "dmesg: not read"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "What was read, in order",
+     "caption": "UML activity of Section III: each connector's status, modes and EDID, then the framebuffers, each device's driver and the command line.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "SSH in as user",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Connectors",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "/proc/fb",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Drivers",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "/proc/cmdline",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Nothing changed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "after": "**The cause, as far as reading can take it.**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The cause, as far as reading goes",
+     "caption": "The cause in Section IV: nouveau claims the first framebuffer, its empty port says connected, the console follows, and the panel stays dark.",
+     "panels": [
+      {
+       "icon": "gpu",
+       "label": "nouveau claims fb0"
+      },
+      {
+       "icon": "plug",
+       "label": "VGA-1: connected, no EDID"
+      },
+      {
+       "icon": "terminal",
+       "label": "fbcon takes fb0"
+      },
+      {
+       "icon": "laptop",
+       "label": "Panel on fb1: dark"
+      },
+      {
+       "icon": "network",
+       "label": "System up, sshd running"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Two cards, two framebuffers, one console",
+     "caption": "UML components of Section IV: the console takes nouveau's framebuffer, whose port answers with no EDID, while the panel sits on i915's.",
+     "parts": [
+      {
+       "id": "fbcon",
+       "label": "fbcon",
+       "sub": "console=tty0"
+      },
+      {
+       "id": "card0",
+       "label": "card0: nouveau",
+       "sub": "fb0, nouveaudrmfb"
+      },
+      {
+       "id": "vga1",
+       "label": "VGA-1",
+       "sub": "EDID 0 bytes"
+      },
+      {
+       "id": "card1",
+       "label": "card1: i915",
+       "sub": "fb1, i915drmfb"
+      },
+      {
+       "id": "lvds",
+       "label": "LVDS-1, the panel",
+       "sub": "EDID 128 bytes"
+      },
+      {
+       "id": "off",
+       "label": "DP-1, HDMI-A-1, VGA-2",
+       "sub": "disconnected"
+      }
+     ],
+     "links": [
+      {
+       "from": "fbcon",
+       "to": "card0",
+       "label": "fb0"
+      },
+      {
+       "from": "card0",
+       "to": "vga1",
+       "label": "1024x768"
+      },
+      {
+       "from": "card1",
+       "to": "lvds",
+       "label": "1366x768"
+      },
+      {
+       "from": "card1",
+       "to": "off"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. The workaround: reach it over SSH",
+   "after": "**The install ran to the Desktop phase this way**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The Desktop phase, and a defect",
+     "caption": "Section V's result: the install reached the Desktop phase over SSH, and the progress screen drew stray text, now backlog B-09.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Mac's Terminal, over SSH"
+      },
+      {
+       "icon": "check",
+       "label": "System, Memory, Access"
+      },
+      {
+       "icon": "box",
+       "label": "Installing the X server"
+      },
+      {
+       "icon": "bug",
+       "label": "Stray text at 120x33"
+      },
+      {
+       "icon": "list",
+       "label": "Backlog B-09"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The install, resumed over SSH",
+     "caption": "UML sequence of Section V: the key copied once, then a login whose profile resumes the install, its progress shown on the Mac.",
+     "lifelines": [
+      {
+       "id": "mac",
+       "label": "the Mac"
+      },
+      {
+       "id": "sshd",
+       "label": "sshd"
+      },
+      {
+       "id": "profile",
+       "label": "~/.profile"
+      },
+      {
+       "id": "install",
+       "label": "the install"
+      }
+     ],
+     "messages": [
+      {
+       "from": "mac",
+       "to": "sshd",
+       "label": "ssh-copy-id, password"
+      },
+      {
+       "from": "sshd",
+       "to": "mac",
+       "label": "key installed",
+       "reply": true
+      },
+      {
+       "from": "mac",
+       "to": "sshd",
+       "label": "ssh user@192.168.8.121"
+      },
+      {
+       "from": "sshd",
+       "to": "profile",
+       "label": "the login runs it"
+      },
+      {
+       "from": "profile",
+       "to": "install",
+       "label": "resume in 10 seconds"
+      },
+      {
+       "from": "install",
+       "to": "mac",
+       "label": "progress screen, with doas",
+       "reply": true
+      },
+      {
+       "from": "install",
+       "to": "mac",
+       "label": "37%, 6 of 16 stages",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The workarounds, all of them",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four workarounds, and how each fared",
+     "caption": "The workarounds: SSH works, a VGA monitor was not yet tried, the display-switch key does not work, and a BIOS setting is unlikely.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "SSH: works"
+      },
+      {
+       "icon": "plug",
+       "label": "VGA monitor: not tried"
+      },
+      {
+       "icon": "cross",
+       "label": "Display key: no"
+      },
+      {
+       "icon": "gear",
+       "label": "BIOS: unlikely"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Fixes to try (not made)",
+   "after": "The first is the one to try",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The one to try first",
+     "caption": "Section VI's choice: load i915 first, so the console is on the panel and the second GPU stays; the test is a visible login.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "i915 before storage"
+      },
+      {
+       "icon": "laptop",
+       "label": "Console on the panel"
+      },
+      {
+       "icon": "gpu",
+       "label": "NVIDIA still works"
+      },
+      {
+       "icon": "check",
+       "label": "Test: a visible login"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Where the console goes, fix by fix",
+     "caption": "UML states of Section VI: three of the four fixes put the console on the panel; switching the phantom port off leaves fb0 dark.",
+     "states": [
+      {
+       "id": "fb0",
+       "label": "On nouveau's fb0",
+       "initial": true
+      },
+      {
+       "id": "i915",
+       "label": "i915drmfb is fb0"
+      },
+      {
+       "id": "none",
+       "label": "No nouveau"
+      },
+      {
+       "id": "map",
+       "label": "Mapped to fb1"
+      },
+      {
+       "id": "dark",
+       "label": "fb0, no output"
+      },
+      {
+       "id": "panel",
+       "label": "On the panel",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "fb0",
+       "to": "i915",
+       "label": "Intel first"
+      },
+      {
+       "from": "fb0",
+       "to": "none",
+       "label": "blacklist"
+      },
+      {
+       "from": "fb0",
+       "to": "map",
+       "label": "fbcon=map:1"
+      },
+      {
+       "from": "fb0",
+       "to": "dark",
+       "label": "video=VGA-1:d"
+      },
+      {
+       "from": "i915",
+       "to": "panel"
+      },
+      {
+       "from": "none",
+       "to": "panel"
+      },
+      {
+       "from": "map",
+       "to": "panel",
+       "label": "if order holds"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-A. Every port is the Intel GPU's: why no monitor shows the console",
+   "after": "The physical VGA port is `VGA-2`",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why no monitor shows the console",
+     "caption": "Section VI-A's conclusion: the console is on fb0, which reaches no glass, and every port is fb1's, so no monitor can show it.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Console on fb0"
+      },
+      {
+       "icon": "gpu",
+       "label": "fb0 reaches no glass"
+      },
+      {
+       "icon": "laptop",
+       "label": "Every port is fb1's"
+      },
+      {
+       "icon": "cross",
+       "label": "No monitor helps"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Muxless Optimus: who owns the glass",
+     "caption": "UML components of Section VI-A: the panel and every port are the Intel GPU's; nouveau's VGA-1 is wired to nothing.",
+     "parts": [
+      {
+       "id": "nv",
+       "label": "GT 520M",
+       "sub": "nouveau, fb0"
+      },
+      {
+       "id": "vga1",
+       "label": "VGA-1",
+       "sub": "wired to nothing"
+      },
+      {
+       "id": "intel",
+       "label": "Intel HD 3000",
+       "sub": "i915, fb1"
+      },
+      {
+       "id": "panel",
+       "label": "LVDS-1, the panel"
+      },
+      {
+       "id": "vga2",
+       "label": "VGA-2, the VGA port"
+      },
+      {
+       "id": "hdmi",
+       "label": "HDMI-A-1"
+      }
+     ],
+     "links": [
+      {
+       "from": "nv",
+       "to": "vga1",
+       "label": "always connected"
+      },
+      {
+       "from": "nv",
+       "to": "intel",
+       "label": "frames, in Windows"
+      },
+      {
+       "from": "intel",
+       "to": "panel"
+      },
+      {
+       "from": "intel",
+       "to": "vga2"
+      },
+      {
+       "from": "intel",
+       "to": "hdmi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-B. Development: force a choice",
+   "after": "**Built (step 1), 27 October:**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Stage 3 forces a choice",
+     "caption": "UML activity of Section VI-B: with the Intel and NVIDIA pair, ask once and load i915 first, else blacklist nouveau.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 3",
+       "kind": "start"
+      },
+      {
+       "id": "d1",
+       "label": "Intel + NVIDIA?",
+       "kind": "decision"
+      },
+      {
+       "id": "q",
+       "label": "Ask once",
+       "kind": "action",
+       "sub": "or answers.txt"
+      },
+      {
+       "id": "f",
+       "label": "Load i915 first",
+       "kind": "action",
+       "sub": "else blacklist nouveau"
+      },
+      {
+       "id": "n",
+       "label": "Leave it to the kernel",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Installed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "q",
+       "label": "yes"
+      },
+      {
+       "from": "q",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      },
+      {
+       "from": "d1",
+       "to": "n",
+       "label": "no"
+      },
+      {
+       "from": "n",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The built entry, tested in QEMU",
+     "caption": "UML sequence of Section VI-B: the entry put on every stick, chosen in QEMU, booted to its login; next, the 5750G.",
+     "lifelines": [
+      {
+       "id": "build",
+       "label": "the build"
+      },
+      {
+       "id": "stick",
+       "label": "a PC stick"
+      },
+      {
+       "id": "qemu",
+       "label": "QEMU, SeaBIOS"
+      },
+      {
+       "id": "acer",
+       "label": "the 5750G"
+      }
+     ],
+     "messages": [
+      {
+       "from": "build",
+       "to": "stick",
+       "label": "the entry, second"
+      },
+      {
+       "from": "qemu",
+       "to": "stick",
+       "label": "choose it"
+      },
+      {
+       "from": "stick",
+       "to": "qemu",
+       "label": "boots to its login",
+       "reply": true
+      },
+      {
+       "from": "stick",
+       "to": "acer",
+       "label": "experiment 1, next"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Where the bug shows",
+     "caption": "Section VII: the bug shows only on two-GPU laptops, never in QEMU or on the desktop PCs; sshd from stage 1 saved the session.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Two-GPU laptops only"
+      },
+      {
+       "icon": "computer",
+       "label": "Not in QEMU: one GPU"
+      },
+      {
+       "icon": "server",
+       "label": "Not on the desktop PCs"
+      },
+      {
+       "icon": "network",
+       "label": "sshd from stage 1"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "What saved the session",
+     "caption": "UML states of Section VII: on the network with sshd from stage 1, a machine with a dark screen is still driven on.",
+     "states": [
+      {
+       "id": "net",
+       "label": "Stage 1: network, sshd",
+       "initial": true
+      },
+      {
+       "id": "dark",
+       "label": "Screen dark"
+      },
+      {
+       "id": "ssh",
+       "label": "Driven over SSH"
+      },
+      {
+       "id": "on",
+       "label": "Install runs on",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "net",
+       "to": "dark",
+       "label": "fb0"
+      },
+      {
+       "from": "dark",
+       "to": "ssh",
+       "label": "SSH"
+      },
+      {
+       "from": "ssh",
+       "to": "on",
+       "label": "resume"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Open items",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Open items",
+     "caption": "Section IX: open are the console on the panel, the key at stage 1 and the redraw; the display key had no effect.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "B-07: console on panel"
+      },
+      {
+       "icon": "key",
+       "label": "B-08: key at stage 1"
+      },
+      {
+       "icon": "terminal",
+       "label": "B-09: redraw over SSH"
+      },
+      {
+       "icon": "cross",
+       "label": "Display key: no effect"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "B-07, from bug to its test",
+     "caption": "UML states of backlog B-07: found, worked round over SSH, the entry built; the experiment on the laptop and its test are to come.",
+     "states": [
+      {
+       "id": "found",
+       "label": "Found: 27 October",
+       "initial": true
+      },
+      {
+       "id": "ssh",
+       "label": "Workaround: SSH"
+      },
+      {
+       "id": "entry",
+       "label": "Entry built"
+      },
+      {
+       "id": "exp",
+       "label": "To do: the 5750G"
+      },
+      {
+       "id": "ok",
+       "label": "Visible login",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "found",
+       "to": "ssh"
+      },
+      {
+       "from": "ssh",
+       "to": "entry"
+      },
+      {
+       "from": "entry",
+       "to": "exp"
+      },
+      {
+       "from": "exp",
+       "to": "ok"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "from another Copal machine (the fleet's way of working)",
+   "note": "The session itself was run from the iMac (M1), as Sections II and V say, not from a Copal machine."
+  },
+  {
+   "find": "should work; not tried",
+   "note": "Section VI-A, written later, found that the laptop's VGA port is VGA-2, on the Intel GPU, and that nouveau's VGA-1 is wired to nothing; so a monitor on that port cannot show the console, and the VGA monitor Paul plugged in stayed blank."
+  },
+  {
+   "find": "Still to try: a VGA monitor.",
+   "note": "Section VI-A tells of a VGA monitor plugged in (inconclusive without a power cycle) and shows why no monitor on any port can show the console: every port is the Intel GPU's, and the console is on nouveau's fb0."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "`/proc/fb`: `0 nouveaudrmfb`",
+   "done": "what each connector and framebuffer said",
+   "next": "the cause, as far as reading goes",
+   "icon": "search"
+  },
+  {
+   "after": "The login ran `~/.profile`",
+   "done": "the login resumed the install over SSH",
+   "next": "how far it ran, and a defect",
+   "icon": "terminal"
+  },
+  {
+   "after": "**Built (step 1), 27 October:**",
+   "done": "the boot entry, built and tested in QEMU",
+   "next": "three experiments on the 5750G",
+   "icon": "flag"
+  }
+ ],
+ "update": "The laptop of this report, at 192.168.8.121, is the legacy PC that *Legacy BIOS from a Mac* installed the same day, under the name nasser. Worked over SSH, as Section V proposed, it was one of the fleet's Copal machines by 29 October (*Two Copal Machines Join the Fleet*, in orrery), and on 7 November *The Share and the Wire* (orrery) lists nasser at 192.168.8.121, an i3-2310M laptop on 1 GbE. As of 8 December, Copal's backlog still lists B-07, B-08 and B-09 as open, and no later report tells of the experiments of Section VI-B being run."
+}
