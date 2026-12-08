@@ -1,0 +1,2247 @@
+[
+ {
+  "after": "Static Stream exists as a Python prototype",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two programs, one project",
+    "caption": "Static Stream and ytq, two Python programs, considered as one Rust project with a terminal Workspace.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Static Stream prototype"
+     },
+     {
+      "icon": "queue",
+      "label": "ytq, a Python queue"
+     },
+     {
+      "icon": "box",
+      "label": "One Rust project"
+     },
+     {
+      "icon": "terminal",
+      "label": "A Workspace to browse"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised after phase 0.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "ytq comes too",
+    "caption": "After phase 0, the owner decided that ytq, now tied closely to Static Stream, belongs in the Rust project too.",
+    "panels": [
+     {
+      "icon": "queue",
+      "label": "ytq kept in Python"
+     },
+     {
+      "icon": "person",
+      "label": "The owner decides"
+     },
+     {
+      "icon": "code",
+      "label": "ytq moves to Rust"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised again after phase 1, which worked.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Phase 1 worked",
+    "caption": "The Rust sstr does everything the prototype does, with no crates, and agrees on 44 comparisons through damage and a noisy line.",
+    "panels": [
+     {
+      "icon": "scale",
+      "label": "44 comparisons agree"
+     },
+     {
+      "icon": "bug",
+      "label": "Thirteen kinds of damage"
+     },
+     {
+      "icon": "check",
+      "label": "Same bytes, same exits"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Faster on the same files",
+    "caption": "On the same files the Rust sstr records 5.9, repairs 14.5 and armors 2.6 times faster.",
+    "unit": "×",
+    "bars": [
+     {
+      "label": "Record",
+      "value": 5.9
+     },
+     {
+      "label": "Repair",
+      "value": 14.5
+     },
+     {
+      "label": "Armor",
+      "value": 2.6
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised again after phase 2, and at the release.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Phase 2 and the release",
+    "caption": "ytq is Rust, the Python one is retired, and the five crates became four modules of one crate.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "ytq is Rust"
+     },
+     {
+      "icon": "cross",
+      "label": "Python ytq retired"
+     },
+     {
+      "icon": "box",
+      "label": "Five crates, one crate"
+     },
+     {
+      "icon": "check",
+      "label": "293 still agree"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised again after phase 3, which is finished.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Phase 3 finished",
+    "caption": "sstr-workspace draws the whole screen; it has no prototype to compare with, and make check is 356.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "The whole screen drawn"
+     },
+     {
+      "icon": "search",
+      "label": "No prototype to compare"
+     },
+     {
+      "icon": "check",
+      "label": "make check: 356"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised again after phase 4.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Phase 4, mostly",
+    "caption": "Version 1's two rows rebuild two lost records of a group and are written by default; no binary has run on a Pi 2B or an x86_64 VM.",
+    "panels": [
+     {
+      "icon": "shield",
+      "label": "Two rows: P and Q"
+     },
+     {
+      "icon": "wrench",
+      "label": "Two lost, rebuilt"
+     },
+     {
+      "icon": "document",
+      "label": "Version 1 by default"
+     },
+     {
+      "icon": "cross",
+      "label": "No Pi 2B run yet"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Revised again after phase 5.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A download says what it is",
+    "caption": "Every download leaves notes, with the site's counts stamped with the moment they were read, and YouTube's comments as a thread.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A .txt for every download"
+     },
+     {
+      "icon": "clock",
+      "label": "Counts, time-stamped"
+     },
+     {
+      "icon": "people",
+      "label": "Comments as a thread"
+     },
+     {
+      "icon": "check",
+      "label": "make check: 382"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Before proposing anything, the report measures",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Encoding speed, MB/s",
+    "caption": "A line-for-line Rust port of the inner code encodes 105 to 120 MB/s against Python's 7.0 MB/s.",
+    "unit": "MB/s",
+    "bars": [
+     {
+      "label": "Python",
+      "value": 7.0
+     },
+     {
+      "label": "Rust, run 1",
+      "value": 105
+     },
+     {
+      "label": "Rust, run 2",
+      "value": 120
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The recommendation, set out in Section V:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The recommendation",
+    "caption": "One repository with no external crates, a shared configuration, a Makefile front door, and phases that each end in a test.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "One repo, no crates"
+     },
+     {
+      "icon": "gear",
+      "label": "One shared configuration"
+     },
+     {
+      "icon": "terminal",
+      "label": "A Makefile front door"
+     },
+     {
+      "icon": "list",
+      "label": "Phases, each tested"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Section VI answers \"perhaps this is too much\"",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not too much",
+    "caption": "The folders on the disk stay the structure; the Workspace looks at them and puts no database in front.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Folders stay"
+     },
+     {
+      "icon": "eye",
+      "label": "The Workspace looks"
+     },
+     {
+      "icon": "cross",
+      "label": "No database"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Static Stream** is the version-0 format",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Static Stream today",
+    "caption": "The version 0 prototype records and plays, verifies, armors and receives, and serves to players.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "record and play"
+     },
+     {
+      "icon": "shield",
+      "label": "verify and armor"
+     },
+     {
+      "icon": "network",
+      "label": "recv and serve"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Copal's configuration** is in two places:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copal's two configurations",
+    "caption": "The system settings live in /etc/copal; the user's theme and wallpaper in ~/.config/copal.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "System: /etc/copal"
+     },
+     {
+      "icon": "person",
+      "label": "User: ~/.config/copal"
+     },
+     {
+      "icon": "star",
+      "label": "Theme and wallpaper"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`copal.conf` is something else",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not a runtime configuration",
+    "caption": "copal.conf carries a first boot's settings across on the SD card and is not a runtime configuration.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "copal.conf"
+     },
+     {
+      "icon": "flag",
+      "label": "First boot only"
+     },
+     {
+      "icon": "cross",
+      "label": "Not read at run time"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`~/code` holds eight repositories",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Eight repositories, two owners",
+    "caption": "Six repositories under the account vonglurt and two under the organization yodacon.",
+    "unit": "repositories",
+    "bars": [
+     {
+      "label": "vonglurt",
+      "value": 6
+     },
+     {
+      "label": "yodacon",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Three conventions bear on a Rust project:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three conventions",
+    "caption": "copal-build goes by shape, no external crates by design, and the Makefile as the front door.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Build goes by shape"
+     },
+     {
+      "icon": "plug",
+      "label": "No external crates"
+     },
+     {
+      "icon": "terminal",
+      "label": "Makefile front door"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Written without crates",
+    "caption": "orrery's 26,040 lines of Rust include its own HTTP, TLS and SSH; ascitty's terminal layer is 4,474 lines of its own.",
+    "unit": "lines",
+    "bars": [
+     {
+      "label": "orrery, all Rust",
+      "value": 26040
+     },
+     {
+      "label": "ascitty terminal",
+      "value": 4474
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Smalltalk-80.** The language is defined",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Smalltalk-80's environment",
+    "caption": "The Blue Book defines the language; the Orange Book its environment: Browser, Workspace, Transcript and Inspector.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Blue Book: language"
+     },
+     {
+      "icon": "book",
+      "label": "Orange Book: environment"
+     },
+     {
+      "icon": "search",
+      "label": "Browser, Inspector"
+     },
+     {
+      "icon": "terminal",
+      "label": "Workspace, Transcript"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Everything is an object that receives messages.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Objects and messages",
+    "caption": "Everything is an object that receives messages; Model–View–Controller was Reenskaug's, at Xerox PARC in 1978–79.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "An object"
+     },
+     {
+      "icon": "mail",
+      "label": "Receives messages"
+     },
+     {
+      "icon": "person",
+      "label": "MVC: Reenskaug"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**NeXTSTEP** [4] carried those ideas",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "NeXTSTEP's File Viewer",
+    "caption": "NeXTSTEP's Workspace Manager opened a File Viewer with Miller columns, a Shelf, a Dock, an Inspector and Services.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "The File Viewer"
+     },
+     {
+      "icon": "map",
+      "label": "Miller columns"
+     },
+     {
+      "icon": "list",
+      "label": "Shelf and Dock"
+     },
+     {
+      "icon": "search",
+      "label": "Inspector, Services"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "In the rustc book [17]",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Platform tiers",
+    "caption": "In the rustc book, the Mac and Windows targets are Tier 1 and the Linux musl targets Tier 2, all with host tools.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Mac, Windows: Tier 1"
+     },
+     {
+      "icon": "cpu",
+      "label": "Linux musl: Tier 2"
+     },
+     {
+      "icon": "wrench",
+      "label": "All with host tools"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "yt-dlp can also be embedded as a Python library",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Or as a library",
+    "caption": "yt-dlp can also be embedded in Python as yt_dlp.YoutubeDL.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "A command"
+     },
+     {
+      "icon": "code",
+      "label": "Or a Python library"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Command names are not registered anywhere",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Names and case",
+    "caption": "Command names are not registered, so sstr is unaffected; GitHub ignores case, so no organization can be called staticstream.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "sstr: unaffected"
+     },
+     {
+      "icon": "globe",
+      "label": "GitHub ignores case"
+     },
+     {
+      "icon": "cross",
+      "label": "No such organization"
+     },
+     {
+      "icon": "check",
+      "label": "A repository can"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Both runs wrote 22,869,984 bytes",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Twenty megabytes, with parity",
+    "caption": "Both runs wrote 22,869,984 bytes: 20 MB plus 32 parity bytes for each 223.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "Data in",
+      "value": 20000000
+     },
+     {
+      "label": "Written",
+      "value": 22869984
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The binary",
+    "caption": "The binary is a 438,592-byte dynamically linked musl PIE for aarch64.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "438,592 bytes"
+     },
+     {
+      "icon": "cpu",
+      "label": "musl PIE, aarch64"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Start it as a repository beside orrery",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where it starts",
+    "caption": "A repository beside orrery, checked out where copal-build finds it; an organization can come later.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "vonglurt/staticstream"
+     },
+     {
+      "icon": "disk",
+      "label": "~/code/staticstream"
+     },
+     {
+      "icon": "gear",
+      "label": "copal-build finds it"
+     },
+     {
+      "icon": "people",
+      "label": "An org can come later"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One package, not five.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One package, not five",
+    "caption": "Five crates depended only on each other and shared one version: modules carrying a package's overhead.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Five crates, one version"
+     },
+     {
+      "icon": "cross",
+      "label": "Five names, one program"
+     },
+     {
+      "icon": "check",
+      "label": "Four modules, one crate"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Names.** The project, repository and crate",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Long name, short commands",
+    "caption": "The project, repository and crate are staticstream; the things people type stay short.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Crate: staticstream"
+     },
+     {
+      "icon": "terminal",
+      "label": "sstr, ytq, workspace"
+     },
+     {
+      "icon": "disk",
+      "label": "Captures: .sstr"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Dependencies.** None, following orrery",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No dependencies, cheaply",
+    "caption": "Reed–Solomon is written already, the checksums are short, signing stays ssh-keygen, and a terminal layer is within reach.",
+    "panels": [
+     {
+      "icon": "shield",
+      "label": "Reed–Solomon: written"
+     },
+     {
+      "icon": "check",
+      "label": "Checksums: short"
+     },
+     {
+      "icon": "key",
+      "label": "Signing: ssh-keygen"
+     },
+     {
+      "icon": "terminal",
+      "label": "Terminal: in reach"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "If a crate ever becomes necessary",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "If a crate is needed",
+    "caption": "cargo vendor into the repository keeps the offline build working, as birdshot and urfinkel do.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "cargo vendor"
+     },
+     {
+      "icon": "disk",
+      "label": "Into the repository"
+     },
+     {
+      "icon": "plug",
+      "label": "Still builds offline"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*As built:* **Record is not a Service.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two verbs became commands",
+    "caption": "Record is not a Service; Retry and Forget became ytq commands, and the window runs the same code.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Record: not a Service"
+     },
+     {
+      "icon": "terminal",
+      "label": "ytq retry URL"
+     },
+     {
+      "icon": "terminal",
+      "label": "ytq forget URL"
+     },
+     {
+      "icon": "check",
+      "label": "Window: same code"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The vocabulary follows the object–message model",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Objects and verbs",
+    "caption": "An object is a file; a verb is a message; p on the selection sends the same message as sstr play.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "An object: a file"
+     },
+     {
+      "icon": "mail",
+      "label": "A verb: a message"
+     },
+     {
+      "icon": "terminal",
+      "label": "p sends Play"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A verb is therefore always something a person",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Always typeable",
+    "caption": "A verb is always something a person could have typed, the rule orrery's console keeps.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Typed by a person"
+     },
+     {
+      "icon": "terminal",
+      "label": "Or one key"
+     },
+     {
+      "icon": "check",
+      "label": "orrery's rule"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*As built*, at 100 columns",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The screen as built",
+    "caption": "At 100 columns the frame is ASCII, so a column can be compared with ls character by character.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "100 columns"
+     },
+     {
+      "icon": "list",
+      "label": "An ASCII frame"
+     },
+     {
+      "icon": "search",
+      "label": "Compared with ls"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A name too long for its column loses its middle",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Cut in the middle",
+    "caption": "Cut at the end, a capture and its transcript drew the same; cut in the middle, they differ.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "End cut: twins"
+     },
+     {
+      "icon": "check",
+      "label": "Middle cut: distinct"
+     },
+     {
+      "icon": "document",
+      "label": "Two dots, not …"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The text stream opener** is Open as Text:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Open as Text",
+    "caption": "Text captures open in a pager, a paced capture shows text as it arrived, and armor shows as its lines.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Text in a pager"
+     },
+     {
+      "icon": "clock",
+      "label": "Paced, like a teletype"
+     },
+     {
+      "icon": "list",
+      "label": "Armor as lines"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Where downloads go.** The setting `OUTPUT`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three outputs",
+    "caption": "OUTPUT decides what a finished download leaves: a capture, an MP4 as today, or both.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "sstr: capture, notes"
+     },
+     {
+      "icon": "film",
+      "label": "mp4: as today"
+     },
+     {
+      "icon": "box",
+      "label": "both: all three"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**How.** ytq keeps downloading to a file",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Download, then record",
+    "caption": "ytq keeps downloading to a file, then records it; the Python ytq did it first, the Rust one the same.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Download to a file"
+     },
+     {
+      "icon": "disk",
+      "label": "sstr record --input"
+     },
+     {
+      "icon": "check",
+      "label": "Python first, then Rust"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "That is path (c), which came back byte-identical",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why not a pipe",
+    "caption": "A file beats a pipe: a pipe changes the format, a merge needs ffmpeg, and naming needs a file.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Pipe changes format"
+     },
+     {
+      "icon": "gear",
+      "label": "Merge needs ffmpeg"
+     },
+     {
+      "icon": "document",
+      "label": "Naming needs a file"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Plain yt-dlp gets the same result",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Plain yt-dlp too",
+    "caption": "With --exec, plain yt-dlp records the file, and a proposed --replace verifies it before removing the original.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "--exec sstr record"
+     },
+     {
+      "icon": "check",
+      "label": "Verify the capture"
+     },
+     {
+      "icon": "cross",
+      "label": "Then remove original"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One queue, and one ytq at a time on PATH.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One queue, one ytq",
+    "caption": "Rust and Python ytq share one queue under one lock; no binary called ytq until it does everything.",
+    "panels": [
+     {
+      "icon": "queue",
+      "label": "One queue, one lock"
+     },
+     {
+      "icon": "people",
+      "label": "Side by side"
+     },
+     {
+      "icon": "cross",
+      "label": "No ytq binary yet"
+     },
+     {
+      "icon": "list",
+      "label": "~/.local/bin first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Super+Shift+Y keeps working unchanged",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The key still works",
+    "caption": "Super+Shift+Y keeps working unchanged throughout.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Super+Shift+Y"
+     },
+     {
+      "icon": "check",
+      "label": "Works throughout"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Add `~/.config/copal/media.conf`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read in order",
+    "caption": "ytq reads media.conf first, then its own config, so DIR still wins; the command line overrides everything.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "media.conf first"
+     },
+     {
+      "icon": "document",
+      "label": "ytq's config next"
+     },
+     {
+      "icon": "terminal",
+      "label": "Command line last"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Natively.** Nothing is needed beyond `cargo`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Natively",
+    "caption": "Every Copal machine builds its own binary with nothing beyond cargo.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Each machine builds"
+     },
+     {
+      "icon": "check",
+      "label": "Only cargo needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Cross, from one machine.** Two things are needed:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Cross, from one machine",
+    "caption": "A cross build needs a standard library per target, from rustup, and a linker, cargo-zigbuild over zig.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "A library per target"
+     },
+     {
+      "icon": "wrench",
+      "label": "rustup target add"
+     },
+     {
+      "icon": "lightning",
+      "label": "zigbuild over zig"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make dist` checks for both and says which",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Say what is missing",
+    "caption": "make dist checks for both and says which is missing; cross is not proposed, because it needs Docker or Podman.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Checks for both"
+     },
+     {
+      "icon": "list",
+      "label": "Says what is missing"
+     },
+     {
+      "icon": "cross",
+      "label": "No Docker needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*As built.* `make dist` builds **this machine**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "make dist, as built",
+    "caption": "It builds this machine, names the rest, and writes a manifest with no timestamp, so it can be compared with the last.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Builds this machine"
+     },
+     {
+      "icon": "list",
+      "label": "Names the rest"
+     },
+     {
+      "icon": "document",
+      "label": "Manifest, no timestamp"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The dist binaries are static.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Static on purpose",
+    "caption": "Release builds carry crt-static, about 130 KB a binary, so they need no loader at the other end.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "+crt-static"
+     },
+     {
+      "icon": "box",
+      "label": "About 130 KB more"
+     },
+     {
+      "icon": "cpu",
+      "label": "No loader needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The linkage is read back rather than assumed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read back, not assumed",
+    "caption": "A dynamic ELF names its interpreter and a static one does not, so grep settles it, and a dynamic musl target is warned about.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "grep -a ld-musl"
+     },
+     {
+      "icon": "check",
+      "label": "No interpreter: static"
+     },
+     {
+      "icon": "flag",
+      "label": "Dynamic: warned"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**THE NATIVE TARGET IS NOT SPELLED",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One target, two names",
+    "caption": "The table's triple and Alpine's rustc triple name one machine, so the native build is plain cargo build.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Table: unknown-linux"
+     },
+     {
+      "icon": "cpu",
+      "label": "rustc: alpine-linux"
+     },
+     {
+      "icon": "check",
+      "label": "One machine"
+     },
+     {
+      "icon": "terminal",
+      "label": "Plain cargo build"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Alpine packages `rustup` (1.29.0)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Check, do not assert",
+    "caption": "Alpine packages rustup as well as zig; an earlier note in the Makefile said it did not.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "rustup 1.29.0: packaged"
+     },
+     {
+      "icon": "cross",
+      "label": "An old note said no"
+     },
+     {
+      "icon": "search",
+      "label": "Worth checking"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Rust `staticstream` library is correct when",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Correct means agreeing",
+    "caption": "The library is correct when it and the prototype agree both ways, byte for byte, across the whole damage battery.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Python writes, Rust reads"
+     },
+     {
+      "icon": "code",
+      "label": "Rust writes, Python reads"
+     },
+     {
+      "icon": "bug",
+      "label": "Same damage, same result"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two changes from the prototype belong",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two changes",
+    "caption": "Empty input fails, and the outer code is made stronger, which changes the format to version 1.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Empty input fails"
+     },
+     {
+      "icon": "shield",
+      "label": "Stronger outer code"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The field and the tables are `format::rs`'s",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No new mathematics",
+    "caption": "One Galois field serves both codes, and a parity record says how many rows it has from its own entry table.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "One Galois field"
+     },
+     {
+      "icon": "list",
+      "label": "Rows from its length"
+     },
+     {
+      "icon": "search",
+      "label": "Readable before a header"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Version 1 is what `sstr record` writes**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Version 1 by default",
+    "caption": "sstr record writes version 1 and --format 0 asks for the other; the 44 comparisons stay at version 0.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Version 1 by default"
+     },
+     {
+      "icon": "terminal",
+      "label": "--format 0 for the old"
+     },
+     {
+      "icon": "scale",
+      "label": "Crosscheck stays at 0"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Makefile is the front door, and it works",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The front door",
+    "caption": "The Makefile works with nothing but cargo installed, because copal-build calls cargo directly.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Makefile: front door"
+     },
+     {
+      "icon": "gear",
+      "label": "Only cargo needed"
+     },
+     {
+      "icon": "queue",
+      "label": "cargo-make: release only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*As built, there is no cargo-make.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No task runner",
+    "caption": "The matrix was three zigbuild lines and a loop, so it became a shell script that make dist calls.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Three lines, a loop"
+     },
+     {
+      "icon": "code",
+      "label": "tools/dist.sh"
+     },
+     {
+      "icon": "cross",
+      "label": "No task runner"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Makefile, abridged, with the release's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The Makefile's targets",
+    "caption": "build, run and workspace; deps proves no outside crate; check, install, package, publish and dist.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "build, run, workspace"
+     },
+     {
+      "icon": "lock",
+      "label": "deps: no outside crate"
+     },
+     {
+      "icon": "check",
+      "label": "check and install"
+     },
+     {
+      "icon": "box",
+      "label": "package, publish, dist"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The comment on `ROOT` is on its own line",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A trailing comment's spaces",
+    "caption": "make keeps the spaces before a trailing comment in the value, so --root would have ended in spaces.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A trailing comment"
+     },
+     {
+      "icon": "cross",
+      "label": "Spaces kept in value"
+     },
+     {
+      "icon": "check",
+      "label": "Comment on its own line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make dist` needs nothing more than `cargo`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nothing more than cargo",
+    "caption": "cargo for this machine, rustup and cargo-zigbuild only for the others; no tracked file is written.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "cargo for this machine"
+     },
+     {
+      "icon": "wrench",
+      "label": "rustup, zigbuild: others"
+     },
+     {
+      "icon": "check",
+      "label": "Checkout stays pullable"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "NeXTSTEP's Workspace Manager did the same",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A view, not a replacement",
+    "caption": "The File Viewer was a view onto the UNIX file system; phased, each step is useful alone.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "The File Viewer"
+     },
+     {
+      "icon": "disk",
+      "label": "UNIX files beneath"
+     },
+     {
+      "icon": "list",
+      "label": "Each phase useful alone"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why Rust, and why ytq comes too.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why Rust",
+    "caption": "The inner code is about 15 times faster in Rust: a 1080p download archived while the next one starts.",
+    "panels": [
+     {
+      "icon": "lightning",
+      "label": "Inner code: 15× faster"
+     },
+     {
+      "icon": "film",
+      "label": "Archive as next starts"
+     },
+     {
+      "icon": "cpu",
+      "label": "One binary per target"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first version of this report kept ytq in Python.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One tool, two faces",
+    "caption": "Once ytq archives into Static Stream by default, the two are one tool with two faces, in one language.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "The owner overruled"
+     },
+     {
+      "icon": "box",
+      "label": "One tool, two faces"
+     },
+     {
+      "icon": "cross",
+      "label": "Not two languages"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Moving ytq does not mean rewriting",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three safeguards",
+    "caption": "yt-dlp stays Python; the Rust ytq shares the queue and locks, phase 0 checks its paths, and the binary waits for phase 2's test.",
+    "panels": [
+     {
+      "icon": "queue",
+      "label": "Shares queue and locks"
+     },
+     {
+      "icon": "check",
+      "label": "Phase 0 checks paths"
+     },
+     {
+      "icon": "lock",
+      "label": "Binary after the test"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**No dependencies costs work, and buys the fleet.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Work, for the fleet",
+    "caption": "A ratatui Workspace would be quicker to write and would fail to build offline on every Copal node.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "ratatui: quicker"
+     },
+     {
+      "icon": "cross",
+      "label": "Fails offline"
+     },
+     {
+      "icon": "check",
+      "label": "orrery, ascitty paid"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The vocabulary is more than decoration.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A small set of words",
+    "caption": "Four nouns and one plural of verbs; every verb is also a command line, so the TUI and the shell teach each other.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Four nouns"
+     },
+     {
+      "icon": "mail",
+      "label": "Services: the verbs"
+     },
+     {
+      "icon": "terminal",
+      "label": "Every verb a command"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What archiving by default does not change.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Provenance, not permission",
+    "caption": "The notes, license line and source travel into every capture's header; the format records provenance, not permission.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Notes, license, source"
+     },
+     {
+      "icon": "seal",
+      "label": "Provenance recorded"
+     },
+     {
+      "icon": "cross",
+      "label": "No permission granted"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make crosscheck` runs the Rust `sstr`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Everything compared",
+    "caption": "make crosscheck runs both over the same files and compares what they print, play and return, on every commit.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Rust sstr"
+     },
+     {
+      "icon": "code",
+      "label": "Python prototype"
+     },
+     {
+      "icon": "scale",
+      "label": "Print, play, return"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "All 44 agree. Beside them, the Rust binary alone:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The Rust binary alone",
+    "caption": "A live capture, a paced and a served replay, a clean stop and a serial line, each checked byte for byte.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Live capture: identical"
+     },
+     {
+      "icon": "clock",
+      "label": "Paced: 9.5 s"
+     },
+     {
+      "icon": "power",
+      "label": "SIGTERM: clean"
+     },
+     {
+      "icon": "plug",
+      "label": "115200 baud: identical"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Paced replay",
+    "caption": "Played paced, a 9.4-second capture took 9.5 seconds.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "Capture",
+      "value": 9.4
+     },
+     {
+      "label": "Paced replay",
+      "value": 9.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Repair: 24.7 seconds to 1.7.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Repair 20 MB with bit errors",
+    "caption": "Repairing 20 MB with bit errors at 1e-4: 24.739 seconds in Python, 1.706 in Rust.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "Python",
+      "value": 24.739
+     },
+     {
+      "label": "Rust",
+      "value": 1.706
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Recording: 3.3 seconds to 0.56.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Record 20 MB",
+    "caption": "Recording 20 MB: 3.290 seconds in Python, 0.558 in Rust; the encoder is the inner loop of Section IV-C.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "Python",
+      "value": 3.29
+     },
+     {
+      "label": "Rust",
+      "value": 0.558
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Where Python still wins, and why.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where Python wins",
+    "caption": "On an undamaged capture the reader only checks: a CRC-32 and two SHA-256 passes, which Python hands to C.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Undamaged: only checks"
+     },
+     {
+      "icon": "lock",
+      "label": "SHA-256, twice"
+     },
+     {
+      "icon": "cpu",
+      "label": "Python hands it to C"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Decoding is already faster in Rust.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Next: the CPU's hashing",
+    "caption": "Decoding is already faster in Rust; the CPU's own SHA-256 and CRC are reachable through std::arch with no crate.",
+    "panels": [
+     {
+      "icon": "lightning",
+      "label": "Decoding: Rust ahead"
+     },
+     {
+      "icon": "lock",
+      "label": "Portable SHA-256"
+     },
+     {
+      "icon": "cpu",
+      "label": "std::arch next"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The fourth of those ways is the one that matters.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Only one can disagree",
+    "caption": "Three Rust ways call one function and would be wrong together; the frozen Python ytq cannot change with the crate.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "One function, three callers"
+     },
+     {
+      "icon": "cross",
+      "label": "Wrong together"
+     },
+     {
+      "icon": "lock",
+      "label": "Frozen Python"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**That was tested rather than asserted.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Broken on purpose",
+    "caption": "queue::retry was altered to stop clearing an error: the three Rust comparisons stayed green, the Python one went red.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "retry broken on purpose"
+     },
+     {
+      "icon": "check",
+      "label": "Three Rust: green"
+     },
+     {
+      "icon": "cross",
+      "label": "Python: red"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A check being green is not the same",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read the screen",
+    "caption": "Three defects were found by capturing a pane with tmux and reading it, while every check passed.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Every check green"
+     },
+     {
+      "icon": "terminal",
+      "label": "A tmux pane read"
+     },
+     {
+      "icon": "bug",
+      "label": "Three defects"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is inherent to the shape of the test",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What anchors what",
+    "caption": "ls anchors what a column contains; nothing outside the program anchors how a column is drawn.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Harness redraws"
+     },
+     {
+      "icon": "scale",
+      "label": "Self-consistent"
+     },
+     {
+      "icon": "check",
+      "label": "ls: contents"
+     },
+     {
+      "icon": "cross",
+      "label": "Drawing: nothing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A check that cannot fail looks exactly",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A check that cannot fail",
+    "caption": "A check asked whether the first of two matches preceded the second, true however they are ordered.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "First of two matches"
+     },
+     {
+      "icon": "check",
+      "label": "True either way"
+     },
+     {
+      "icon": "wrench",
+      "label": "Break it on purpose"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Two traps in the harness**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two traps",
+    "caption": "awk -v ate a backslash, and ytq's window downloaded what it was shown until the check held run.lock itself.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "awk -v: a backslash"
+     },
+     {
+      "icon": "lock",
+      "label": "The window's run.lock"
+     },
+     {
+      "icon": "check",
+      "label": "The check holds it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The thirteen kinds of damage from the Static Stream report, run",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What version 1 recovers",
+    "caption": "Version 1 recovers two payloads version 0 loses, two records of a group and a 4 KiB burst, and loses none it keeps.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "Thirteen kinds of damage"
+     },
+     {
+      "icon": "wrench",
+      "label": "Two in a group"
+     },
+     {
+      "icon": "wave",
+      "label": "A 4 KiB burst"
+     },
+     {
+      "icon": "check",
+      "label": "None lost that v0 keeps"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The ratios bracket the designed 1.0588.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Above the design, and why",
+    "caption": "The overhead sits above the design by the 136-byte record headers and the small H, C and E records.",
+    "panels": [
+     {
+      "icon": "chart",
+      "label": "Bracketing 1.0588"
+     },
+     {
+      "icon": "document",
+      "label": "136-byte headers"
+     },
+     {
+      "icon": "box",
+      "label": "H, C, E records"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A capture smaller than one group pays",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "A short capture pays more",
+    "caption": "Version 1 over version 0: 1.0721 on 4 MiB at 64 KiB chunks, 1.1392 at 400,000 bytes, against a designed 1.0588.",
+    "unit": "× v0",
+    "bars": [
+     {
+      "label": "4 MiB",
+      "value": 1.0721
+     },
+     {
+      "label": "400,000 bytes",
+      "value": 1.1392
+     }
+    ],
+    "ref": {
+     "value": 1.0588,
+     "label": "designed"
+    }
+   }
+  ]
+ },
+ {
+  "after": "The check requires version 0 to **fail**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A check that must see a difference",
+    "caption": "Version 0 must fail on two in a group and version 1 must win twice, or the damage no longer reaches the outer code.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "v0 must fail"
+     },
+     {
+      "icon": "check",
+      "label": "v1 must win twice"
+     },
+     {
+      "icon": "bug",
+      "label": "Or it passes silently"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**And the measure is the recovered payload",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Lost and unknown, a 200 KiB burst",
+    "caption": "On the 200 KiB burst, version 1 names thirteen more records as lost; both recover the same 248,448 bytes.",
+    "unit": "records",
+    "bars": [
+     {
+      "label": "v0: lost",
+      "value": 1
+     },
+     {
+      "label": "v0: unknown",
+      "value": 40
+     },
+     {
+      "label": "v1: lost",
+      "value": 14
+     },
+     {
+      "label": "v1: unknown",
+      "value": 26
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Same bytes recovered",
+    "caption": "Both versions recovered the same 248,448 bytes; an assertion on lost would have failed the better program.",
+    "panels": [
+     {
+      "icon": "scale",
+      "label": "248,448 bytes each"
+     },
+     {
+      "icon": "cross",
+      "label": "lost: misleading"
+     },
+     {
+      "icon": "check",
+      "label": "Measure the payload"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "An earlier draft of this section said",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tried, not inferred",
+    "caption": "The claim had been inferred rather than tried: P is version 0's row, and first, so the Q row is never reached.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A claim inferred"
+     },
+     {
+      "icon": "key",
+      "label": "P row: v0's, first"
+     },
+     {
+      "icon": "cross",
+      "label": "Q never reached"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "It fails at exactly the thing version 1 added",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Better than a clean break",
+    "caption": "Every reader already written goes on working, and the ones rebuilt gain the second record.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Old readers work"
+     },
+     {
+      "icon": "wrench",
+      "label": "New ones gain one"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`tests/outer-check.sh` holds it to this",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Held to it",
+    "caption": "A property true by accident until somebody reorders two rows is held by a check.",
+    "panels": [
+     {
+      "icon": "shield",
+      "label": "outer-check.sh"
+     },
+     {
+      "icon": "cross",
+      "label": "Reorder two rows"
+     },
+     {
+      "icon": "check",
+      "label": "Held, not assumed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The row's own done-condition is not met.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not done here",
+    "caption": "Binaries run on the Pi 2B and the x86_64 VM need those machines; this guest has neither, nor the tools.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Needs a Pi 2B"
+     },
+     {
+      "icon": "server",
+      "label": "Needs an x86_64 VM"
+     },
+     {
+      "icon": "cross",
+      "label": "No rustup, no zigbuild"
+     },
+     {
+      "icon": "check",
+      "label": "Common path tested"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The thing that had to be settled before those runs",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Settled first",
+    "caption": "The binaries make dist writes are statically linked, so they need no loader where they are carried.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Statically linked"
+     },
+     {
+      "icon": "cpu",
+      "label": "No loader there"
+     },
+     {
+      "icon": "check",
+      "label": "Before the runs"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Check the build machine:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Check the build machine",
+    "caption": "List the standard libraries, ask apk about the two tools, and search crates.io.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "ls rustlib"
+     },
+     {
+      "icon": "box",
+      "label": "apk policy"
+     },
+     {
+      "icon": "globe",
+      "label": "cargo search"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Repeat phase 1's acceptance test",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Repeat the acceptance test",
+    "caption": "make check runs the tests, an offline build and the crosscheck; the prototype records and Rust verifies.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "make check"
+     },
+     {
+      "icon": "scale",
+      "label": "make crosscheck"
+     },
+     {
+      "icon": "code",
+      "label": "Python records, Rust verifies"
+     }
+    ]
+   }
+  ]
+ }
+]
