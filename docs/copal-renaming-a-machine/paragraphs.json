@@ -1,0 +1,153 @@
+[
+ {
+  "after": "A new Copal machine came onto the LAN at 192.168.8.224",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two machines, one name",
+    "caption": "A new machine at 192.168.8.224 came up named saskatchewan, the name of the census machine at 192.168.8.235.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Census machine\n.235"
+     },
+     {
+      "icon": "computer",
+      "label": "New machine\n.224"
+     },
+     {
+      "icon": "people",
+      "label": "Which is saskatchewan?"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "One command, two of three",
+    "caption": "Renamed columbia over SSH with one doas command; the wrapped line reached two of the three files, and the keys were untouched.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "One doas command"
+     },
+     {
+      "icon": "document",
+      "label": "Two of three files"
+     },
+     {
+      "icon": "power",
+      "label": "Survives a reboot"
+     },
+     {
+      "icon": "key",
+      "label": "Keys untouched"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ssh -t user@192.168.8.224 \"doas sh -c",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The one long line",
+    "caption": "The command given: ssh to the new machine, a root shell through doas, then setup-hostname, hostname and sed.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "ssh -t to .224"
+     },
+     {
+      "icon": "lock",
+      "label": "doas: a root shell"
+     },
+     {
+      "icon": "document",
+      "label": "setup-hostname, hostname"
+     },
+     {
+      "icon": "wrench",
+      "label": "sed on two files"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "| running name | `columbia` |",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read back over SSH",
+    "caption": "Read back over SSH: the running name, /etc/hostname and /etc/hosts say columbia; /etc/network/interfaces was not reached.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Running name:\ncolumbia"
+     },
+     {
+      "icon": "check",
+      "label": "hostname: columbia"
+     },
+     {
+      "icon": "check",
+      "label": "hosts: columbia"
+     },
+     {
+      "icon": "cross",
+      "label": "interfaces:\nnot reached"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "\"doas sed -i s/saskatchewan/columbia/ /etc/network/interfaces\"",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A line too short to wrap",
+    "caption": "The last file gets a command of its own, too short for the Terminal to wrap.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Short: no wrap"
+     },
+     {
+      "icon": "wrench",
+      "label": "sed on one file"
+     },
+     {
+      "icon": "document",
+      "label": "The last file"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The router learns the new name at the next lease",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When the router learns",
+    "caption": "The router learns the new name from the interfaces line at the next lease or reboot.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "The interfaces line"
+     },
+     {
+      "icon": "clock",
+      "label": "Next lease or reboot"
+     },
+     {
+      "icon": "network",
+      "label": "Router learns columbia"
+     }
+    ]
+   }
+  ]
+ }
+]
