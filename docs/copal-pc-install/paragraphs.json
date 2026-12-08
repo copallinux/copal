@@ -1,0 +1,1635 @@
+[
+ {
+  "after": "**Symptom.** `make: *** No rule",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 0: no make target",
+    "caption": "make sd-pc failed at once: the Makefile in the checkout had no rule for it.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "make sd-pc"
+     },
+     {
+      "icon": "cross",
+      "label": "No rule for sd-pc"
+     },
+     {
+      "icon": "search",
+      "label": "Whose Makefile is this?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Fix.** The Copal history (233 commits",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Restored from the reflog",
+    "caption": "The Copal history, 233 commits, was still in the reflog: saved to a branch, main reset to it, untracked files checked first.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "233 commits in reflog"
+     },
+     {
+      "icon": "flag",
+      "label": "Saved to a branch"
+     },
+     {
+      "icon": "loop",
+      "label": "main reset to it"
+     },
+     {
+      "icon": "check",
+      "label": "No files collided"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "During this step I said that",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A wrong claim, corrected",
+    "caption": "Claude said the repository was gone; the operator pointed to copallinux/copal, which held every commit and 119 newer ones.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Said: 404, only copy"
+     },
+     {
+      "icon": "person",
+      "label": "Operator: it moved"
+     },
+     {
+      "icon": "globe",
+      "label": "119 newer commits"
+     },
+     {
+      "icon": "check",
+      "label": "main fast-forwarded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Symptom.** Written from `6d557cd`, the stick",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 1: refused at the door",
+    "caption": "The firmware refused the stick with a Secure Boot violation; its exact words were not written down.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "The stick, written"
+     },
+     {
+      "icon": "lock",
+      "label": "Secure Boot violation"
+     },
+     {
+      "icon": "document",
+      "label": "Message not recorded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "bytes 847872",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No signature at all",
+    "caption": "A UEFI binary keeps its signature in the Certificate Table, data directory entry 4; in Copal's GRUB it has size 0.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "PE optional header"
+     },
+     {
+      "icon": "list",
+      "label": "Entry 4: certificates"
+     },
+     {
+      "icon": "cross",
+      "label": "Size 0 in GRUB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`docs/copal-handbook.md` already says Secure Boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Said before, enforced now",
+    "caption": "The handbook already said Secure Boot must be off; this was the first real firmware to enforce it.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Handbook: Secure Boot off"
+     },
+     {
+      "icon": "computer",
+      "label": "First firmware to enforce"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- **With no PK, Secure Boot is not enforcing.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No owner key, no checks",
+    "caption": "With no Platform Key the firmware is in Setup Mode, and Secure Boot, though enabled, checks nothing.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "No Platform Key"
+     },
+     {
+      "icon": "gear",
+      "label": "Setup Mode"
+     },
+     {
+      "icon": "shield",
+      "label": "Enabled, not active"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "One hash entry, in bytes",
+    "caption": "One SHA-256 hash in its own list is 28 + 16 + 32 = 76 bytes; four of them make exactly the 304 in db.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "list header",
+      "value": 28
+     },
+     {
+      "label": "owner GUID",
+      "value": 16
+     },
+     {
+      "label": "SHA-256",
+      "value": 32
+     },
+     {
+      "label": "one entry",
+      "value": 76,
+      "note": "four: 304"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Fix.** Turn Secure Boot off. In the second photo",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The fix: switch it off",
+    "caption": "The fix: Secure Boot turned off, as in the second photo; Section V-A says why it has to stay off.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "Secure Boot: Disabled"
+     },
+     {
+      "icon": "usb",
+      "label": "The stick may boot"
+     },
+     {
+      "icon": "document",
+      "label": "Why it stays off: V-A"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "error: expected /dev/disk4s1",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 2: the writer stops",
+    "caption": "Rerun for 119 newer commits, the writer partitioned the stick and stopped at the boot-flag step.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "make sd-pc, rerun"
+     },
+     {
+      "icon": "usb",
+      "label": "Stick partitioned"
+     },
+     {
+      "icon": "cross",
+      "label": "Stops at boot flag"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "_m=$(diskutil info",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Ask diskutil instead",
+    "caption": "The fix reads the mount point from diskutil info, one field, spaces and all.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "diskutil info"
+     },
+     {
+      "icon": "list",
+      "label": "One Mount Point field"
+     },
+     {
+      "icon": "check",
+      "label": "Spaces included"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Tested against the stick (`copal-disk.sh mount disk4 1`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tested on the stick",
+    "caption": "Tested on the stick, which mounted at /Volumes/COPALBOOT; make lint passed, and the stick was rewritten.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "mount disk4 1"
+     },
+     {
+      "icon": "disk",
+      "label": "/Volumes/COPALBOOT"
+     },
+     {
+      "icon": "check",
+      "label": "make lint passes"
+     },
+     {
+      "icon": "document",
+      "label": "Uncommitted then"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Launching initramfs emergency recovery shell.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 3: no boot media",
+    "caption": "GRUB and the kernel loaded, the stick was seen as a SCSI device, and six seconds later the boot media could not be mounted.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "GRUB, kernel loaded"
+     },
+     {
+      "icon": "usb",
+      "label": "Stick seen as SCSI"
+     },
+     {
+      "icon": "clock",
+      "label": "Six seconds' wait"
+     },
+     {
+      "icon": "terminal",
+      "label": "Emergency shell"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "It holds 347 modules, and `sd_mod.ko` is not one of them.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "347 modules, not that one",
+    "caption": "347 modules and no sd_mod; the kernel builds it as a module, and no package on the stick carries it.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "347 modules"
+     },
+     {
+      "icon": "cross",
+      "label": "No sd_mod.ko"
+     },
+     {
+      "icon": "gear",
+      "label": "Not built in"
+     },
+     {
+      "icon": "box",
+      "label": "No package to load"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is a deliberate choice by Alpine",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Netboot never reads a disk",
+    "caption": "Netboot fetches its root over the network and never reads a local disk; UTM's virtio disk never needed sd_mod either.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Root over the network"
+     },
+     {
+      "icon": "cross",
+      "label": "No local disk"
+     },
+     {
+      "icon": "laptop",
+      "label": "UTM: virtio_blk"
+     },
+     {
+      "icon": "check",
+      "label": "No sd_mod needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A misreading worth recording.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not a GRUB module",
+    "caption": "sd_mod is a Linux driver that is absent, not one switched on; removing it from GRUB's line changes nothing.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Thought: GRUB module"
+     },
+     {
+      "icon": "cross",
+      "label": "A kernel driver"
+     },
+     {
+      "icon": "box",
+      "label": "Absent: add it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ls /dev/sd*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the shell would show",
+    "caption": "At the emergency shell: no /dev/sd devices, and modprobe cannot find sd_mod.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "ls /dev/sd*"
+     },
+     {
+      "icon": "cross",
+      "label": "No such file"
+     },
+     {
+      "icon": "terminal",
+      "label": "modprobe sd_mod"
+     },
+     {
+      "icon": "cross",
+      "label": "Not in modules.dep"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The fix that was proposed.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The first proposal",
+    "caption": "The first proposal: take sd_mod from Alpine's kernel package and load it from a second archive, at the cost of hand-kept lists.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Fetch linux-lts apk"
+     },
+     {
+      "icon": "wrench",
+      "label": "Extract sd_mod.ko"
+     },
+     {
+      "icon": "box",
+      "label": "Second cpio archive"
+     },
+     {
+      "icon": "cross",
+      "label": "Hand-kept lists"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The fix as built.** A closer look",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No disk driver at all",
+    "caption": "The netboot initramfs has no local-disk driver at all; Alpine's standard ISO carries one built for booting from local media.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No sd_mod, ahci, nvme"
+     },
+     {
+      "icon": "box",
+      "label": "Only virtio_blk, loop"
+     },
+     {
+      "icon": "disk",
+      "label": "Standard: boots from media"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The kernels are byte-identical, so the standard",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Taken as a pair",
+    "caption": "The two kernels are identical, but the modloop is checked with a key the initramfs carries, so the two are taken together.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Same kernel, every byte"
+     },
+     {
+      "icon": "key",
+      "label": "Key for its modloop"
+     },
+     {
+      "icon": "box",
+      "label": "Taken as a pair"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. It fetches `alpine-standard-<ver>-<arch>.iso.sha256`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The build step",
+    "caption": "The build step: fetch and verify, extract without mounting, refuse a different kernel or a missing module, then replace.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Fetch, verify the ISO"
+     },
+     {
+      "icon": "box",
+      "label": "Extract with bsdtar"
+     },
+     {
+      "icon": "search",
+      "label": "Kernel, modules right?"
+     },
+     {
+      "icon": "check",
+      "label": "Replace in payload"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "==> Disk initramfs: initramfs-lts has usb-storage",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Run end to end",
+    "caption": "Run end to end: the disk initramfs came from the standard ISO, with the three modules and the netboot kernel.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "--cache-only run"
+     },
+     {
+      "icon": "disk",
+      "label": "Standard ISO, 3.24.1"
+     },
+     {
+      "icon": "check",
+      "label": "All three modules"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The 32-bit `pc32` payload has the same gap",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The same gap at 32 bits",
+    "caption": "The 32-bit payload had the same gap and gets the same fix, from a 289 MB ISO; it has not been booted on 32-bit hardware.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "pc32: no sd_mod"
+     },
+     {
+      "icon": "disk",
+      "label": "x86 ISO, 289 MB"
+     },
+     {
+      "icon": "check",
+      "label": "Same fix, per arch"
+     },
+     {
+      "icon": "cross",
+      "label": "Not booted yet"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A pre-existing fault found on the way.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A self-test that failed",
+    "caption": "The disk tool's self-test failed on the Mac: bash 3.2 ends a command substitution at a case pattern's parenthesis; a leading one fixes it.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "Self-test failed"
+     },
+     {
+      "icon": "code",
+      "label": "case inside $( )"
+     },
+     {
+      "icon": "terminal",
+      "label": "bash 3.2 closes early"
+     },
+     {
+      "icon": "check",
+      "label": "59 checks pass"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "saskatchewan:~#",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 4: booted, then lost",
+    "caption": "The stick booted and stage 1 ran to its last step; at the commit the screen vanished and the shell printed an error.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "The stick booted"
+     },
+     {
+      "icon": "gear",
+      "label": "Stage 1 ran"
+     },
+     {
+      "icon": "cross",
+      "label": "Gone at the commit"
+     },
+     {
+      "icon": "terminal",
+      "label": "Illegal number"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "_rc=$(cat",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What line 337 is",
+    "caption": "Line 337 is the logging wrapper: it reruns the script under tee, keeps its exit status in a file, and exits with it.",
+    "panels": [
+     {
+      "icon": "loop",
+      "label": "Rerun under tee"
+     },
+     {
+      "icon": "document",
+      "label": "Status into a file"
+     },
+     {
+      "icon": "power",
+      "label": "Exit with it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. *The wrapper.* `exit \"\"` is a second failure",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two faults",
+    "caption": "Two faults: an empty exit that hides the real one, and whatever stopped lbu commit, with the medium's name the suspect.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Empty exit hides it"
+     },
+     {
+      "icon": "search",
+      "label": "What stopped lbu?"
+     },
+     {
+      "icon": "usb",
+      "label": "sda1 or usb?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Two oddities on the same screen, to check.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two oddities",
+    "caption": "Two oddities: a host's shared folder reported on a PC with no host, and a power note written for UTM.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Shared folder, no host"
+     },
+     {
+      "icon": "power",
+      "label": "UTM's power wording"
+     },
+     {
+      "icon": "search",
+      "label": "VM gate, or words?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Asked for at the PC, then overtaken.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Overtaken",
+    "caption": "The mounts and a manual commit were asked for; the operator asked for the fix and brought the stick to the Mac instead.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Asked: mounts, lbu.conf"
+     },
+     {
+      "icon": "person",
+      "label": "Operator: fix it"
+     },
+     {
+      "icon": "usb",
+      "label": "Stick back to Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. *The medium name: confirmed.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two names for one stick",
+    "caption": "Alpine's init moves a USB boot medium to /media/usb; lbu looked under /media/sda1, failed, and wrote nothing.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Device: sda1"
+     },
+     {
+      "icon": "map",
+      "label": "fstab: /media/usb"
+     },
+     {
+      "icon": "cross",
+      "label": "lbu: /media/sda1"
+     },
+     {
+      "icon": "document",
+      "label": "No apkovl written"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Why nothing showed",
+    "caption": "The error went into the progress screen's file in RAM, lost with the run; why the status was empty is still unexplained.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Error into a file"
+     },
+     {
+      "icon": "ram",
+      "label": "The file in RAM"
+     },
+     {
+      "icon": "document",
+      "label": "Log ends early"
+     },
+     {
+      "icon": "search",
+      "label": "Empty status: unknown"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make lint` passes: `copal-init.sh` parses under dash",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checked",
+    "caption": "make lint passes, and the medium-name logic was checked against five mount points, from /media/usb to /boot.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "make lint passes"
+     },
+     {
+      "icon": "terminal",
+      "label": "Parses under dash"
+     },
+     {
+      "icon": "list",
+      "label": "Five mount points"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Progress.** Written with the attempt 4 fixes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 5: past stage 1",
+    "caption": "With the attempt 4 fixes the installer passed the System phase and reached the browser choice in the Desktop phase.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Attempt 4 fixes in"
+     },
+     {
+      "icon": "check",
+      "label": "System phase passed"
+     },
+     {
+      "icon": "globe",
+      "label": "Desktop phase: Brave"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "== Installing com.brave.Browser",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An expected error",
+    "caption": "Brave's script finds no glibc and stops; the installer falls back to the Flatpak, as on every Copal machine.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Brave's install.sh"
+     },
+     {
+      "icon": "cross",
+      "label": "glibc version empty"
+     },
+     {
+      "icon": "box",
+      "label": "Flatpak from Flathub"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The only cost is a line that starts with",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The only cost",
+    "caption": "The only cost is one line starting with Error: in a healthy install; skipping the script without glibc is left open.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "One Error: line"
+     },
+     {
+      "icon": "search",
+      "label": "Skip without glibc"
+     },
+     {
+      "icon": "list",
+      "label": "Cosmetic, left open"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Setting.** The stick was rewritten and booted",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 6: many drives",
+    "caption": "Rewritten and booted on a PC with several drives, where the stick was sdf; it failed, and the stick came back to the Mac.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Stick rewritten"
+     },
+     {
+      "icon": "server",
+      "label": "Several hard drives"
+     },
+     {
+      "icon": "disk",
+      "label": "The stick is sdf"
+     },
+     {
+      "icon": "cross",
+      "label": "Failed: back to Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The progress screen's output is not in `copal.log`.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Switched off, most likely",
+    "caption": "Nothing reached the stick after 16:25, so the copy on failure never ran; the machine was most likely switched off.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "No screen text in log"
+     },
+     {
+      "icon": "clock",
+      "label": "Nothing after 16:25"
+     },
+     {
+      "icon": "power",
+      "label": "Likely switched off"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Fault: the network check passes with no network.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A check that passed wrongly",
+    "caption": "apk update passed on the stick's own repository, so stage 3 formatted p2 and ran setup-disk with no mirror.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Check: apk update"
+     },
+     {
+      "icon": "usb",
+      "label": "Stick's apks answer"
+     },
+     {
+      "icon": "disk",
+      "label": "Stage 3 formats p2"
+     },
+     {
+      "icon": "cross",
+      "label": "No mirror to install"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The other drives.** Copal derives the disk",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The other drives",
+    "caption": "Copal derives its disk from the boot medium, never from a list; log_disks now records every disk, marking the one it writes.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Disk from boot medium"
+     },
+     {
+      "icon": "shield",
+      "label": "sda to sde untouched"
+     },
+     {
+      "icon": "list",
+      "label": "Every disk logged"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Not proven from the Mac.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not proven from the Mac",
+    "caption": "macOS would not let an ordinary user read the partition raw; the lost FAT filesystem is the strong evidence.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "No raw read on macOS"
+     },
+     {
+      "icon": "search",
+      "label": "UUID not checked"
+     },
+     {
+      "icon": "disk",
+      "label": "p2 lost its FAT"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Next.** Fix the cable, rewrite the stick",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Start clean",
+    "caption": "Next: fix the cable, rewrite the stick and start clean; a resume would skip stages 1 to 3 and keep the missing mirror.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "Fix the cable"
+     },
+     {
+      "icon": "usb",
+      "label": "Rewrite the stick"
+     },
+     {
+      "icon": "flag",
+      "label": "Start clean"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why.** Until now a Copal PC was the stick",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The stick was the PC",
+    "caption": "Until now a Copal PC was its stick; the machine of attempt 6 has seven disks, Windows on Disk 0 and six nearly empty.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Root on stick's p2"
+     },
+     {
+      "icon": "shield",
+      "label": "PC's disks untouched"
+     },
+     {
+      "icon": "server",
+      "label": "This PC: seven disks"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "What the operator asked for",
+    "caption": "Asked for: the NVMe first, pooled disks lower, warnings, root on a whole disk, swap on a smaller one, boot files that survive.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "NVMe first"
+     },
+     {
+      "icon": "list",
+      "label": "ZFS, Btrfs lower"
+     },
+     {
+      "icon": "cross",
+      "label": "Warn on wrong choice"
+     },
+     {
+      "icon": "ram",
+      "label": "Swap, smaller disk"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. **Survey.** Each whole disk in",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Choosing the root disk",
+    "caption": "Each disk is surveyed and classed, the list ordered fastest first, the question asked at the terminal, the erase confirmed by name.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Survey: blkid -p"
+     },
+     {
+      "icon": "list",
+      "label": "NVMe, SSD, HDD, USB"
+     },
+     {
+      "icon": "terminal",
+      "label": "Asked at /dev/tty"
+     },
+     {
+      "icon": "key",
+      "label": "Name typed back"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Laying out the disk",
+    "caption": "Then a GPT with a 2 GiB EFI partition and an ext4 root, the stick's boot files copied, swap offered, other volumes mounted nofail.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "2 GiB EFI, ext4 root"
+     },
+     {
+      "icon": "usb",
+      "label": "Boot files copied"
+     },
+     {
+      "icon": "ram",
+      "label": "Swap the size of RAM"
+     },
+     {
+      "icon": "pin",
+      "label": "Others: /mnt/disks"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Checked so far.** `make lint`: the generated",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checked on samples",
+    "caption": "Checked so far with make lint and sample data; not yet run on real disks.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "make lint passes"
+     },
+     {
+      "icon": "list",
+      "label": "Run on sample data"
+     },
+     {
+      "icon": "cross",
+      "label": "Not on real disks"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Note for the operator.** The firmware's Secure Boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The boot order",
+    "caption": "With the keys already cleared, Copal Linux goes first in the boot order and Windows stays in the firmware's boot menu.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Keys already cleared"
+     },
+     {
+      "icon": "flag",
+      "label": "Copal Linux first"
+     },
+     {
+      "icon": "computer",
+      "label": "Windows: boot menu"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Setting.** The stick is rewritten from `d68cf16`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 7: new code, new PC",
+    "caption": "The stick, now with the disk choice and the real network check, goes to a different computer: new code, new hardware.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Disk choice, network check"
+     },
+     {
+      "icon": "computer",
+      "label": "A different computer"
+     },
+     {
+      "icon": "disk",
+      "label": "First real disks"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The machine.** An MSI \"US Desktop Aegis RS\"",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The second PC",
+    "caption": "An MSI Aegis RS with an RTX 4060 Ti, seven drives and a 34-inch monitor; the drive sizes match the first PC's.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "MSI Aegis RS, B760"
+     },
+     {
+      "icon": "gpu",
+      "label": "RTX 4060 Ti, AD106"
+     },
+     {
+      "icon": "disk",
+      "label": "3 NVMe, 4 SATA"
+     },
+     {
+      "icon": "eye",
+      "label": "LG 34-inch, DP"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The disk choice worked (III-H, first run on real disks).**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Root where it was meant",
+    "caption": "The disk choice worked: root on the empty 2 TB Samsung, 32 GiB of swap on a Transcend, Windows mounted read-only.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "NVMe offered first"
+     },
+     {
+      "icon": "check",
+      "label": "Root: 2 TB Samsung"
+     },
+     {
+      "icon": "ram",
+      "label": "Swap: 32 GiB, sdb"
+     },
+     {
+      "icon": "lock",
+      "label": "Windows: read-only"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The install finished",
+    "caption": "The network came up, the other volumes were mounted, and the full install finished in 20 minutes 43 seconds.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Network came up"
+     },
+     {
+      "icon": "pin",
+      "label": "Five NTFS: read-write"
+     },
+     {
+      "icon": "clock",
+      "label": "Install:\n20m 43s"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Then the desktop would not start.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A desktop that would not start",
+    "caption": "After every login Hyprland quit during startup, and Copal's session restarted it, leaving runtime directories behind.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Log in"
+     },
+     {
+      "icon": "cross",
+      "label": "Hyprland quits"
+     },
+     {
+      "icon": "loop",
+      "label": "Restarted again"
+     },
+     {
+      "icon": "document",
+      "label": "A crash report"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The operator's first guess was NVIDIA.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A first guess",
+    "caption": "The first guess was NVIDIA, and the screen offered a log setting, which only turns on Hyprland's detailed log.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Guess: NVIDIA"
+     },
+     {
+      "icon": "document",
+      "label": "Turn on the logs"
+     },
+     {
+      "icon": "cross",
+      "label": "A log, not a fix"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Reading the machine over SSH.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "SSH instead of photos",
+    "caption": "The sign-in URL was too long to copy from a photo, but the PC was on the Mac's subnet and took its key: SSH instead.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "URL too long"
+     },
+     {
+      "icon": "network",
+      "label": "On the Mac's subnet"
+     },
+     {
+      "icon": "key",
+      "label": "Took the Mac's key"
+     },
+     {
+      "icon": "terminal",
+      "label": "Read over SSH"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ERR from aquamarine ]: drm: initMgpu: no renderer",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The card, but no renderer",
+    "caption": "nouveau had the card and its firmware was installed; Aquamarine found the card, and EGL failed to start on it.",
+    "panels": [
+     {
+      "icon": "gpu",
+      "label": "nouveau has the card"
+     },
+     {
+      "icon": "check",
+      "label": "Firmware present"
+     },
+     {
+      "icon": "cross",
+      "label": "eglInitialize fails"
+     },
+     {
+      "icon": "cross",
+      "label": "No renderer"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The crash report (`~/.cache/hyprland/",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An abort, and no Vulkan",
+    "caption": "The crash report named signal 6, an abort; Mesa was installed, but the only Vulkan driver was the software one.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "Signal 6: abort"
+     },
+     {
+      "icon": "box",
+      "label": "Mesa 26.1.6"
+     },
+     {
+      "icon": "cross",
+      "label": "Vulkan: software only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Fix.** Stage 17 now reads each DRM card's PCI vendor.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A driver for each vendor",
+    "caption": "Stage 17 now reads each card's PCI vendor and adds the matching Vulkan driver: NVIDIA, Intel or AMD.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Read the vendor"
+     },
+     {
+      "icon": "gpu",
+      "label": "NVIDIA: vulkan-nouveau"
+     },
+     {
+      "icon": "cpu",
+      "label": "Intel: vulkan-intel"
+     },
+     {
+      "icon": "gpu",
+      "label": "AMD: vulkan-ati"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "DEBUG from aquamarine ]: drm: Modesetting DP-3",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One command at the console",
+    "caption": "The operator ran one apk add at the console, and on the session's next retry Hyprland stayed up and named the GPU.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "apk add, console"
+     },
+     {
+      "icon": "loop",
+      "label": "The next retry"
+     },
+     {
+      "icon": "check",
+      "label": "Hyprland stays up"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "That is OpenGL through zink on NVK",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The desktop on the card",
+    "caption": "OpenGL through zink on NVK on the real card, at the monitor's native mode, still running on a later check.",
+    "panels": [
+     {
+      "icon": "gpu",
+      "label": "zink on NVK"
+     },
+     {
+      "icon": "eye",
+      "label": "3440×1440\n100 Hz"
+     },
+     {
+      "icon": "clock",
+      "label": "Still running later"
+     },
+     {
+      "icon": "check",
+      "label": "Desktop reached"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Symptom.** An install meant for the PC's NVMe drive",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Attempt 8: onto the stick",
+    "caption": "Root and the boot loader landed on the USB stick instead of the NVMe drive, and no one could say whether the disk was mistyped.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Meant for NVMe"
+     },
+     {
+      "icon": "usb",
+      "label": "Root, boot on stick"
+     },
+     {
+      "icon": "search",
+      "label": "Typed wrong? Unknown"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Cause.** Stage 3's disk list had a default",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A default that was the stick",
+    "caption": "Enter kept root on the stick, automatic mode confirmed it, and three more paths reached the stick without asking.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Enter kept the stick"
+     },
+     {
+      "icon": "robot",
+      "label": "Auto mode said yes"
+     },
+     {
+      "icon": "cross",
+      "label": "Three silent paths"
+     },
+     {
+      "icon": "document",
+      "label": "Log not read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Checked so far.** Against a fake `/sys`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checked on a fake /sys",
+    "caption": "Checked against a fake /sys: Enter asks again, the stick needs its name, no terminal stops; not yet run on hardware.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Fake /sys: USB, NVMe"
+     },
+     {
+      "icon": "check",
+      "label": "Enter asks again"
+     },
+     {
+      "icon": "shield",
+      "label": "No terminal: stop"
+     },
+     {
+      "icon": "computer",
+      "label": "VMs never see it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Route 2 is the one to be careful of.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why route 2 fails",
+    "caption": "Route 2 fails: the install keeps the stick's unsigned GRUB, so turning Secure Boot back on stops the machine booting.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Install keeps GRUB"
+     },
+     {
+      "icon": "usb",
+      "label": "Same unsigned file"
+     },
+     {
+      "icon": "lock",
+      "label": "Secure Boot back on"
+     },
+     {
+      "icon": "cross",
+      "label": "No boot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Route 3 is plausible but untested.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why route 3 is uncertain",
+    "caption": "Enrolling the hash may pass the firmware, but GRUB under Secure Boot checks the kernel through shim, which Copal lacks.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Enroll the hash"
+     },
+     {
+      "icon": "shield",
+      "label": "GRUB wants shim"
+     },
+     {
+      "icon": "cross",
+      "label": "Copal has no shim"
+     },
+     {
+      "icon": "seal",
+      "label": "Proper: signed UKI"
+     }
+    ]
+   }
+  ]
+ }
+]
