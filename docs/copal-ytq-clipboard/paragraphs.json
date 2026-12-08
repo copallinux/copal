@@ -1,0 +1,3373 @@
+[
+ {
+  "after": "`ytq`, the yt-dlp queue that stage 10 installs",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One keypress, 455 videos",
+    "caption": "One Super+Shift+Y now finds every YouTube video in a bookmarks export: 455 distinct videos queued at once.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Bookmarks export"
+     },
+     {
+      "icon": "search",
+      "label": "Find each video id"
+     },
+     {
+      "icon": "queue",
+      "label": "Queue each once"
+     },
+     {
+      "icon": "check",
+      "label": "455 videos queued"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Files where the Mac sees",
+    "caption": "The default download folder moved to the guest's link to the Mac's shared folder, when that share is mounted.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Copal guest"
+     },
+     {
+      "icon": "disk",
+      "label": "SharedVM folder"
+     },
+     {
+      "icon": "laptop",
+      "label": "Read on the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A day later, two more changes (Sections IV-E to IV-G)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Names and transcripts",
+    "caption": "A day later: names of title and id in the URL-safe base64 alphabet, and captions kept as text in a second run.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Title and id"
+     },
+     {
+      "icon": "code",
+      "label": "Base64 alphabet only"
+     },
+     {
+      "icon": "cross",
+      "label": "Failed captions:\nexit 1"
+     },
+     {
+      "icon": "document",
+      "label": "Second run: .txt"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The owner's first real download with those changes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three silent minutes",
+    "caption": "The first real download sat three minutes on a merge with nothing on screen, because --print means quiet mode.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Three minutes merging"
+     },
+     {
+      "icon": "eye",
+      "label": "Nothing on screen"
+     },
+     {
+      "icon": "bug",
+      "label": "--print: quiet mode"
+     },
+     {
+      "icon": "list",
+      "label": "Now shown and logged"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Later the same morning (Sections IV-M to IV-O)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What a citation needs",
+    "caption": "The uploader's first word joined the name, and the notes a citation needs went into the .txt and the .mp4.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Uploader in the name"
+     },
+     {
+      "icon": "document",
+      "label": "Notes in the .txt"
+     },
+     {
+      "icon": "film",
+      "label": "Notes in the .mp4"
+     },
+     {
+      "icon": "scale",
+      "label": "Copy is not permission"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Section IV-P is the last change: a Shorts link",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A Short without https://",
+    "caption": "A Shorts link without its scheme was refused everywhere; now it becomes the same single watch URL.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Refused everywhere"
+     },
+     {
+      "icon": "wrench",
+      "label": "Scheme now optional"
+     },
+     {
+      "icon": "key",
+      "label": "One watch URL"
+     },
+     {
+      "icon": "check",
+      "label": "One entry, not two"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Section IV-Q adds the license a site states",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The license a site states",
+    "caption": "The notes now carry the license the site states, which picks out the Creative Commons videos.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Site states a license"
+     },
+     {
+      "icon": "document",
+      "label": "A License line"
+     },
+     {
+      "icon": "star",
+      "label": "Creative Commons: reuse"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. Let one Super+Shift+Y queue every YouTube video",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Fourteen aims, as they came",
+    "caption": "The fourteen objectives, grouped by the change that brought them, from the clipboard to the license line.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "clipboard and folder",
+      "value": 5
+     },
+     {
+      "label": "names and transcripts",
+      "value": 2
+     },
+     {
+      "label": "status and log",
+      "value": 2
+     },
+     {
+      "label": "author and notes",
+      "value": 3
+     },
+     {
+      "label": "Shorts",
+      "value": 1
+     },
+     {
+      "label": "license",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- **The extractor alone.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Cut out, then tested",
+    "caption": "Every change went into the installer's heredoc and was cut back out, so the tested file is the installed file.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Installer heredoc"
+     },
+     {
+      "icon": "wrench",
+      "label": "awk cuts it out"
+     },
+     {
+      "icon": "terminal",
+      "label": "Scratch directory"
+     },
+     {
+      "icon": "check",
+      "label": "Same file installed"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two harnesses",
+    "caption": "Two harnesses: the extractor alone against expected ids, and the command end to end with a stub clipboard.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Extractor alone"
+     },
+     {
+      "icon": "list",
+      "label": "Ids in order"
+     },
+     {
+      "icon": "terminal",
+      "label": "Stub wl-paste"
+     },
+     {
+      "icon": "house",
+      "label": "Throwaway HOME"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The download folder was tested through `ytq --help`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four homes, one help line",
+    "caption": "The folder was read from the help's in-effect line under four homes, then the owner queued the real bookmarks.",
+    "panels": [
+     {
+      "icon": "house",
+      "label": "The real home"
+     },
+     {
+      "icon": "disk",
+      "label": "Link, not mounted"
+     },
+     {
+      "icon": "cross",
+      "label": "No link"
+     },
+     {
+      "icon": "gear",
+      "label": "DIR= in config"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The filename rule was first tried as bare",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Names, checked offline",
+    "caption": "The filename rule was tried as bare options, then as the config body, printing each test title's name.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Bare options"
+     },
+     {
+      "icon": "document",
+      "label": "Config cut out"
+     },
+     {
+      "icon": "search",
+      "label": "--print filename"
+     },
+     {
+      "icon": "book",
+      "label": "Source: /etc read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Caption failure was tested with an info file",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A caption that cannot load",
+    "caption": "A local server served the video; the subtitle pointed at a port where nothing listens; exit codes were recorded.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "Local HTTP server"
+     },
+     {
+      "icon": "cross",
+      "label": "Subtitle: port 9"
+     },
+     {
+      "icon": "flag",
+      "label": "With and without -i"
+     },
+     {
+      "icon": "list",
+      "label": "Exit code, files"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The stalled download was read after the fact",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Reading a stalled download",
+    "caption": "The stalled download was read from the log, the queue, the files and pgrep, then yt-dlp's output compared.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Log and queue"
+     },
+     {
+      "icon": "disk",
+      "label": "Files in SharedVM"
+     },
+     {
+      "icon": "search",
+      "label": "pgrep"
+     },
+     {
+      "icon": "eye",
+      "label": "Progress on, off"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The status display could not be tested on a real",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A stand-in yt-dlp",
+    "caption": "A real short download finishes each step in under a second, so a stand-in stretched the same lines over eleven seconds.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Real steps: too quick"
+     },
+     {
+      "icon": "terminal",
+      "label": "Stand-in: 11 s"
+     },
+     {
+      "icon": "eye",
+      "label": "Sampled mid-step"
+     },
+     {
+      "icon": "cross",
+      "label": "SIGTERM, then q"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "When each sample was taken",
+    "caption": "The stand-in runs were sampled and stopped at these moments: status twice, the window twice, and one SIGTERM.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "ytq status, mid-part",
+      "value": 4.5
+     },
+     {
+      "label": "window capture",
+      "value": 5.0
+     },
+     {
+      "label": "SIGTERM",
+      "value": 9.5
+     },
+     {
+      "label": "ytq status, mid-merge",
+      "value": 10.5
+     },
+     {
+      "label": "window, then q",
+      "value": 11.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The author rule was tried on the real video",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Authors, notes, captions",
+    "caption": "The author rule was tried on nine uploader names; the notes on a 19-second download; the source read for the rest.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Nine uploader names"
+     },
+     {
+      "icon": "scale",
+      "label": "Two lists compared"
+     },
+     {
+      "icon": "film",
+      "label": "19-second download"
+     },
+     {
+      "icon": "book",
+      "label": "yt-dlp's source read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "For Shorts, the installed `YT_RE`, `URL_RE`",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The Shorts test inputs",
+    "caption": "The Shorts tests: eight ways a Short is copied, eleven links to match, ten not to, and seventeen inputs for as_url().",
+    "unit": "inputs",
+    "bars": [
+     {
+      "label": "ways to copy a Short",
+      "value": 8
+     },
+     {
+      "label": "must match",
+      "value": 11
+     },
+     {
+      "label": "must not match",
+      "value": 10
+     },
+     {
+      "label": "as_url() inputs",
+      "value": 17
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "For the license, yt-dlp's source was searched",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Testing the license",
+    "caption": "The license was looked for in yt-dlp's source, printed for three videos, and read back from a download.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Source: license"
+     },
+     {
+      "icon": "film",
+      "label": "Three videos"
+     },
+     {
+      "icon": "star",
+      "label": "A CC lecture"
+     },
+     {
+      "icon": "check",
+      "label": "ffprobe the .mp4"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "the desktop, mobile and Music hosts.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four parts of a link",
+    "caption": "The pattern reads a host, a single video's link shape, an eleven-character id, and a guard against a twelfth.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Host: www, m, music"
+     },
+     {
+      "icon": "map",
+      "label": "Watch, shorts, live, embed"
+     },
+     {
+      "icon": "key",
+      "label": "Eleven-character id"
+     },
+     {
+      "icon": "cross",
+      "label": "No twelfth character"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The captured group is the only part kept.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Only the id is kept",
+    "caption": "Only the captured id is kept: findall over the unescaped text, ids seen before dropped, watch URLs in order.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "findall over text"
+     },
+     {
+      "icon": "key",
+      "label": "Each id"
+     },
+     {
+      "icon": "cross",
+      "label": "Seen before: dropped"
+     },
+     {
+      "icon": "list",
+      "label": "Watch URLs, in order"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Eight ids came out, in bookmark order.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four end-to-end runs",
+    "caption": "End to end: eight queued, then none the second time, a Vimeo link as before, and plain words refused.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Eight queued, exit 0"
+     },
+     {
+      "icon": "loop",
+      "label": "Again: 0 of 8"
+     },
+     {
+      "icon": "globe",
+      "label": "Vimeo: as before"
+     },
+     {
+      "icon": "cross",
+      "label": "Plain words: exit 1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Every one of the 455 entries is a plain",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "After the first ten checks",
+    "caption": "Of 455 queued, the first ten were accepted before the window closed; 445 were left checking, none rejected.",
+    "unit": "videos",
+    "bars": [
+     {
+      "label": "queued",
+      "value": 455
+     },
+     {
+      "label": "accepted",
+      "value": 10
+     },
+     {
+      "label": "left checking",
+      "value": 445
+     },
+     {
+      "label": "rejected",
+      "value": 0
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Titles come from YouTube",
+    "caption": "Titles come from YouTube, not the bookmark: a video bookmarked as a remix came back under its own title.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Bookmark's title"
+     },
+     {
+      "icon": "globe",
+      "label": "YouTube's title"
+     },
+     {
+      "icon": "film",
+      "label": "480p to 1920p"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The eight files downloaded before the change",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Eight files, moved by hand",
+    "caption": "The eight files from before the change went to ~/Videos and were moved into the share by hand.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Written to ~/Videos"
+     },
+     {
+      "icon": "person",
+      "label": "Moved by hand"
+     },
+     {
+      "icon": "disk",
+      "label": "Now in the share"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`%(title)#S` is `--restrict-filenames` applied",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One title, folded",
+    "caption": "A title is folded to ASCII, kept to the alphabet, its separator runs squeezed to one underscore.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Café Tour: Part 2/3"
+     },
+     {
+      "icon": "gear",
+      "label": "Accents to ASCII"
+     },
+     {
+      "icon": "wrench",
+      "label": "Separators to _"
+     },
+     {
+      "icon": "check",
+      "label": "Cafe_Tour_Part_2_3"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Across all twelve names, `grep",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Characters outside the alphabet",
+    "caption": "Across all twelve names, nothing outside the alphabet was found before the extension.",
+    "unit": "names",
+    "bars": [
+     {
+      "label": "names checked",
+      "value": 12
+     },
+     {
+      "label": "with a stray character",
+      "value": 0
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Twice gives the same",
+    "caption": "The options given twice, config and command line, gave identical names; a command-line -o still won.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Config options"
+     },
+     {
+      "icon": "terminal",
+      "label": "Again, command line"
+     },
+     {
+      "icon": "check",
+      "label": "Identical names"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two earlier versions failed.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two versions that failed",
+    "caption": "The first version ran the regex before #S, which neither squeezes nor trims in a template; #S first fixed both.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Regex before #S"
+     },
+     {
+      "icon": "bug",
+      "label": "Double underscores"
+     },
+     {
+      "icon": "eye",
+      "label": "Invisible characters"
+     },
+     {
+      "icon": "check",
+      "label": "#S first: fixed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The refused case retried ten times",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Exit 1, and what follows",
+    "caption": "The refused caption retried ten times and gave up; in ytq, exit 1 means retry, or a Brave sign-in on a 403.",
+    "panels": [
+     {
+      "icon": "loop",
+      "label": "Ten retries"
+     },
+     {
+      "icon": "cross",
+      "label": "Giving up after 10"
+     },
+     {
+      "icon": "wrench",
+      "label": "ytq: retry"
+     },
+     {
+      "icon": "key",
+      "label": "403: Brave sign-in"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The uploader's captions for `jNQXAC9IVRw` came",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Uploader's or automatic",
+    "caption": "Uploader captions came one cue each; automatic ones repeat every line with inline timings, cleaned to the same words.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Uploader: one cue"
+     },
+     {
+      "icon": "robot",
+      "label": "Automatic: two files"
+     },
+     {
+      "icon": "loop",
+      "label": "Each cue repeats"
+     },
+     {
+      "icon": "check",
+      "label": "Same three words"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The `.txt` begins with the title, the URL",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Video and transcript, six seconds",
+    "caption": "The queued run made the .mp4 and the .txt in six seconds, video and caption run together.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Me_at_the_zoo .mp4"
+     },
+     {
+      "icon": "document",
+      "label": "Title, URL, text"
+     },
+     {
+      "icon": "clock",
+      "label": "08:05:09 to 08:05:15"
+     },
+     {
+      "icon": "check",
+      "label": "Entry done"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Both parts had arrived within the minute.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The merge passed the parts",
+    "caption": "The temporary file had already passed the two parts' total when the merge was stopped.",
+    "unit": "MiB",
+    "bars": [
+     {
+      "label": "two parts together",
+      "value": 800.9,
+      "note": "816 606 929 + 23 231 557 bytes"
+     },
+     {
+      "label": "temp file at the stop",
+      "value": 801.8,
+      "note": "840 761 778 bytes"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Window closed, merge lost",
+    "caption": "Most likely the window was closed: the entry went back to queued with its attempt handed back.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Three minutes merging"
+     },
+     {
+      "icon": "cross",
+      "label": "Window closed"
+     },
+     {
+      "icon": "loop",
+      "label": "Back to queued"
+     },
+     {
+      "icon": "disk",
+      "label": "An older temp file"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The command `ytq` ran, on `jNQXAC9IVRw`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Quiet, then not",
+    "caption": "With --print, only a warning and the FILE line; with --progress --no-quiet, every step's lines came back.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Only the FILE line"
+     },
+     {
+      "icon": "book",
+      "label": "--print implies quiet"
+     },
+     {
+      "icon": "wrench",
+      "label": "--progress --no-quiet"
+     },
+     {
+      "icon": "check",
+      "label": "Progress lines back"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "What came back",
+    "caption": "Added back: the formats, a Destination and progress for each part, the Merger line, and still the FILE line.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Formats: 133+140"
+     },
+     {
+      "icon": "disk",
+      "label": "Destination, each part"
+     },
+     {
+      "icon": "gear",
+      "label": "[Merger] merging"
+     },
+     {
+      "icon": "document",
+      "label": "Still the FILE line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The new progress template gives, per update",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One progress line",
+    "caption": "Each progress line gives the percent, bytes, speed, times and the format being fetched; at finished, bytes can be NA.",
+    "panels": [
+     {
+      "icon": "chart",
+      "label": "Percent and bytes"
+     },
+     {
+      "icon": "clock",
+      "label": "Speed, ETA, elapsed"
+     },
+     {
+      "icon": "film",
+      "label": "Format, codec, height"
+     },
+     {
+      "icon": "flag",
+      "label": "Finished: bytes NA"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Each download's live record is kept in its queue",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Writer and readers apart",
+    "caption": "The runner that downloads is not the process that looks, so the live record is kept in the queue entry.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "Runner writes"
+     },
+     {
+      "icon": "list",
+      "label": "Queue entry record"
+     },
+     {
+      "icon": "eye",
+      "label": "Window reads"
+     },
+     {
+      "icon": "terminal",
+      "label": "ytq status reads"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "overall  attempt 1, plain yt-dlp, started 0:03 ago",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Two samples of ytq status",
+    "caption": "Sampled mid-part and mid-merge, the status read 62.5 percent of a part and about 60 percent of the merge.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "mid-part",
+      "value": 62.5,
+      "note": "4.8 MiB of 7.6 MiB"
+     },
+     {
+      "label": "mid-merge",
+      "value": 60,
+      "note": "5.7 MiB of about 9.5 MiB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The window drew the same block above its list",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Merge figures, capped",
+    "caption": "The window's merge figure at 11.5 seconds, and what the owner's download would have shown when it stopped.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "stand-in, at 11.5 s",
+      "value": 70,
+      "note": "6.7 MiB of about 9.5 MiB"
+     },
+     {
+      "label": "owner's, at the stop",
+      "value": 100,
+      "note": "801.8 of about 800.9 MiB"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "A row cut short",
+    "caption": "The list's row was cut at eta 00:0 in the first capture; the cap went from 28 to 40 characters.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "1/2 62.5% eta"
+     },
+     {
+      "icon": "cross",
+      "label": "Cut at eta 00:0"
+     },
+     {
+      "icon": "wrench",
+      "label": "Cap 28 to 40"
+     },
+     {
+      "icon": "check",
+      "label": "Whole row"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two samples in the first stand-in run showed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two empty samples",
+    "caption": "Two early samples fell within a second of a Destination line, before the next queue write had figures.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Destination line"
+     },
+     {
+      "icon": "clock",
+      "label": "Within one second"
+     },
+     {
+      "icon": "cross",
+      "label": "No figures yet"
+     },
+     {
+      "icon": "check",
+      "label": "Later samples fine"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Paths are shortened to `…` and the warning",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The log tells the story",
+    "caption": "Each step is logged with how long the one before took, and the runner line names the ytq file and its date.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A line per step"
+     },
+     {
+      "icon": "clock",
+      "label": "Time of each step"
+     },
+     {
+      "icon": "gear",
+      "label": "Runner names its ytq"
+     },
+     {
+      "icon": "check",
+      "label": "Which build ran"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Two runs, two seconds each",
+    "caption": "The download run and the separate transcript run each exited 0 after two seconds on the 19-second video.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "yt-dlp download",
+      "value": 2,
+      "note": "exited 0 after 0:02"
+     },
+     {
+      "label": "transcript run",
+      "value": 2,
+      "note": "exited 0 after 0:02"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Both left the two part files and the `.temp.mp4`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A stop, logged",
+    "caption": "Both stops left the parts and the temporary file on disk and the entry queued; the log says why and when.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "SIGTERM or q"
+     },
+     {
+      "icon": "document",
+      "label": "Why and when"
+     },
+     {
+      "icon": "disk",
+      "label": "Parts stay on disk"
+     },
+     {
+      "icon": "loop",
+      "label": "Back in the queue"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first version logged every yt-dlp line",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Seven lines, three times",
+    "caption": "The filename options came from three places, ytq, the system config and a stray config; those lines are no longer logged.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "ytq's options"
+     },
+     {
+      "icon": "document",
+      "label": "/etc/yt-dlp.conf"
+     },
+     {
+      "icon": "search",
+      "label": "A stray yt-dlp.conf"
+     },
+     {
+      "icon": "cross",
+      "label": "No longer logged"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The 08:26 run of the real video with `SUBS=en.*`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "en.* picked translations",
+    "caption": "SUBS=en.* selected machine translations too, one of which hit HTTP 429; the transcript still came from en.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "SUBS=en.*"
+     },
+     {
+      "icon": "globe",
+      "label": "en-de: from German"
+     },
+     {
+      "icon": "cross",
+      "label": "HTTP 429"
+     },
+     {
+      "icon": "check",
+      "label": "Transcript from en"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The regular expression that should have excluded",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Exact names instead",
+    "caption": "The stricter pattern did not exclude the lower-case suffixes, so exact names were chosen instead.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Not whole-string"
+     },
+     {
+      "icon": "list",
+      "label": "Four exact names"
+     },
+     {
+      "icon": "check",
+      "label": "Selects en only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`|` gives an empty default when neither field exists",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Uploader to name part",
+    "caption": "The uploader's name is folded and cut to its first run of letters and digits, then leads the name with a hyphen.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Minority Mindset"
+     },
+     {
+      "icon": "wrench",
+      "label": "First word kept"
+     },
+     {
+      "icon": "document",
+      "label": "Minority-They_Stopped…"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "All nine gave the same name applied twice.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Nine uploader names",
+    "caption": "Of the nine uploader names tried, six left an author part and three left none; all nine gave the same name twice.",
+    "unit": "names",
+    "bars": [
+     {
+      "label": "author part kept",
+      "value": 6
+     },
+     {
+      "label": "no author part",
+      "value": 3,
+      "note": "Japanese, absent, empty"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "  Captions:   en, written by the uploader",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The top of the .txt",
+    "caption": "The .txt opens with the title, seven lines of Notes, the description in whole, then the transcript.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Title"
+     },
+     {
+      "icon": "list",
+      "label": "Notes: seven lines"
+     },
+     {
+      "icon": "book",
+      "label": "Description, whole"
+     },
+     {
+      "icon": "speaker",
+      "label": "Transcript"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`Published` comes from `timestamp` in local time",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Published, by what exists",
+    "caption": "Published is the timestamp in local time, else the upload date alone, else unknown.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "timestamp: local time"
+     },
+     {
+      "icon": "document",
+      "label": "upload_date: day only"
+     },
+     {
+      "icon": "cross",
+      "label": "Otherwise unknown"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The Video line",
+    "caption": "The Video line names the download's file, or one already in DIR, or says none downloaded.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Download passes its file"
+     },
+     {
+      "icon": "search",
+      "label": "Found in DIR"
+     },
+     {
+      "icon": "cross",
+      "label": "None downloaded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The `Captions` line also says where the captions",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Uploader's captions first",
+    "caption": "yt-dlp fills its choices from the uploader's captions first, adding automatic ones only for a missing language.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Uploader's first"
+     },
+     {
+      "icon": "robot",
+      "label": "Automatic if missing"
+     },
+     {
+      "icon": "key",
+      "label": "Key of subtitles?"
+     },
+     {
+      "icon": "check",
+      "label": "Then the uploader's"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Three videos' captions",
+    "caption": "Of the three videos, one had captions written by the uploader and two had automatic ones.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "written by the uploader",
+      "value": 1
+     },
+     {
+      "label": "automatic",
+      "value": 2,
+      "note": "mkPc3DCZ-Ec: 157 languages"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first try wrote `Title: ` and `%H:%M:%S`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Colons broke the template",
+    "caption": "Literal colons in the template left only the URL in the comment; equals labels, then a replace, put them back.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Literal colons"
+     },
+     {
+      "icon": "document",
+      "label": "Comment: just the URL"
+     },
+     {
+      "icon": "wrench",
+      "label": "= labels, dotted times"
+     },
+     {
+      "icon": "check",
+      "label": "Replace restores colons"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first try, which listed every tag, also",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One moment, two zones",
+    "caption": "The .txt gives the published moment in local time, the file in UTC, and the date tag holds the UTC day.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "20:31:52 -0700"
+     },
+     {
+      "icon": "globe",
+      "label": "03:31:52 UTC"
+     },
+     {
+      "icon": "flag",
+      "label": "date tag: 20050424"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two downloaded times",
+    "caption": "The file's Downloaded is yt-dlp's epoch; the .txt's is when it was written; they were two seconds apart.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "File: yt-dlp's epoch"
+     },
+     {
+      "icon": "document",
+      "label": ".txt: when written"
+     },
+     {
+      "icon": "clock",
+      "label": "Two seconds apart"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A Shorts link with its scheme had always worked",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Seven texts, before the fix",
+    "caption": "Before the fix, the four Shorts links with a scheme matched and the three without one did not.",
+    "unit": "texts",
+    "bars": [
+     {
+      "label": "matched by URL_RE",
+      "value": 4,
+      "note": "with https:// or http://"
+     },
+     {
+      "label": "not matched",
+      "value": 3,
+      "note": "without a scheme"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "So `ytq clip` found no video, and `ytq add`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Refused at every door",
+    "caption": "Without a scheme the link was refused by every way in: the clip, add, the watcher and the a key.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "ytq clip: no video"
+     },
+     {
+      "icon": "terminal",
+      "label": "add: not a URL"
+     },
+     {
+      "icon": "eye",
+      "label": "Watcher and a key"
+     },
+     {
+      "icon": "film",
+      "label": "transcript: bare link"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Without a scheme the host may not follow",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The new pattern, alone",
+    "caption": "On its own the new pattern matched all eleven links it should and none of the ten it should not.",
+    "unit": "links",
+    "bars": [
+     {
+      "label": "should match: matched",
+      "value": 11
+     },
+     {
+      "label": "should not: matched",
+      "value": 0
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "What the guard keeps out",
+    "caption": "Without a scheme the host may not follow a letter, digit, dot, at sign, slash or hyphen.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "notyoutube.com"
+     },
+     {
+      "icon": "cross",
+      "label": "foo.youtube.com"
+     },
+     {
+      "icon": "cross",
+      "label": "user@youtube.com"
+     },
+     {
+      "icon": "check",
+      "label": "youtube.com/shorts/…"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "def as_url(text):",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One spelling per video",
+    "caption": "The first as_url() queued one Short twice under two spellings; the committed one turns a YouTube video into its watch URL.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "First: two entries"
+     },
+     {
+      "icon": "wrench",
+      "label": "YouTube at the start"
+     },
+     {
+      "icon": "key",
+      "label": "Its watch URL"
+     },
+     {
+      "icon": "check",
+      "label": "Else URL_RE"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`queue.json` held one entry.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "One Short, five commands",
+    "caption": "Five commands with one Short in different forms: one added, three already queued, one refused.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "added",
+      "value": 1
+     },
+     {
+      "label": "already queued",
+      "value": 3
+     },
+     {
+      "label": "not a URL",
+      "value": 1,
+      "note": "notyoutube.com"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The Short's transcript",
+    "caption": "ytq transcript on the bare Shorts link wrote its .txt in a 12-second caption run, from automatic captions.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Trader-The_setup….txt"
+     },
+     {
+      "icon": "clock",
+      "label": "12-second caption run"
+     },
+     {
+      "icon": "robot",
+      "label": "Captions: automatic"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The owner installed commit `28d6e5c` at 09:24:39",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The commit, installed",
+    "caption": "The installed files were byte-identical to the commit, and the installed ytq behaved as the tests had.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Installed 09:24:39"
+     },
+     {
+      "icon": "check",
+      "label": "Byte-identical"
+     },
+     {
+      "icon": "terminal",
+      "label": "Watch URL queued"
+     },
+     {
+      "icon": "cross",
+      "label": "notyoutube: not a URL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The owner's own download of the Short came",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A minute before the commit",
+    "caption": "The owner's download came from a ytq installed from the working copy at 09:23, a minute before the commit.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "09:23 working copy"
+     },
+     {
+      "icon": "film",
+      "label": "09:23:15 download"
+     },
+     {
+      "icon": "gear",
+      "label": "09:24:00 commit"
+     },
+     {
+      "icon": "check",
+      "label": "09:24:39 installed"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The Short, as downloaded",
+    "caption": "The Short: 22.5 MiB of 1080 by 1920 video, 92.07 seconds, with a 238-word .txt naming the file.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "1080×1920, H.264"
+     },
+     {
+      "icon": "clock",
+      "label": "92.07 s long"
+     },
+     {
+      "icon": "disk",
+      "label": "22.5 MiB"
+     },
+     {
+      "icon": "document",
+      "label": "238 words, Notes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`transcript()` now prints `license` with the rest",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where License comes from",
+    "caption": "A License row on the watch page becomes yt-dlp's license field, then a line in the .txt and the file's comment.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Watch page: License"
+     },
+     {
+      "icon": "search",
+      "label": "yt-dlp: license"
+     },
+     {
+      "icon": "document",
+      "label": ".txt: License line"
+     },
+     {
+      "icon": "film",
+      "label": ".mp4 comment too"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The lecture's `comment` was read from `--print`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two videos, two answers",
+    "caption": "The Creative Commons lecture states its license; Me at the zoo states none, and its .mp4 says not stated.",
+    "panels": [
+     {
+      "icon": "star",
+      "label": "Lecture: CC BY"
+     },
+     {
+      "icon": "cross",
+      "label": "Zoo: not stated"
+     },
+     {
+      "icon": "check",
+      "label": "746 070-byte .mp4"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Four changes, in `~/code/staticstream` rather than",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The owner's ask",
+    "caption": "The ask: the replies under an x.com post as a discussion, the same for YouTube, and the counts taken on the date.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Replies under a post"
+     },
+     {
+      "icon": "film",
+      "label": "Same for YouTube"
+     },
+     {
+      "icon": "clock",
+      "label": "Counts, with the date"
+     },
+     {
+      "icon": "code",
+      "label": "In the Rust ytq"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What each site gives.** Measured 2026-09-17",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "What the X post gave",
+    "caption": "The X post's counts on 17 September: views, likes, reposts and replies; its comments field was NA.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "views",
+      "value": 34776
+     },
+     {
+      "label": "likes",
+      "value": 412
+     },
+     {
+      "label": "reposts",
+      "value": 68
+     },
+     {
+      "label": "replies",
+      "value": 38,
+      "note": "comments: NA"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**X reply text cannot be had",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three checks agree",
+    "caption": "No comment extractor in yt-dlp's X code, NA from a live run, and no replies from the public endpoint.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "No comment extractor"
+     },
+     {
+      "icon": "terminal",
+      "label": "Live run: NA"
+     },
+     {
+      "icon": "globe",
+      "label": "Endpoint: no replies"
+     },
+     {
+      "icon": "lock",
+      "label": "Needs a sign-in"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**An x.com download used to leave nothing in text",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Notes for every site",
+    "caption": "The transcript step did two jobs; split, an x.com download gets its .txt with no second yt-dlp run.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Before: YouTube only"
+     },
+     {
+      "icon": "wrench",
+      "label": "Captions, notes split"
+     },
+     {
+      "icon": "document",
+      "label": "x.com gets a .txt"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Fields in the metadata line",
+    "caption": "The metadata line the runner parses asked for five fields and now asks for twelve.",
+    "unit": "fields",
+    "bars": [
+     {
+      "label": "before",
+      "value": 5
+     },
+     {
+      "label": "after",
+      "value": 12
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The counts are stamped, and that is the point",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Counts belong to a moment",
+    "caption": "Title and author read the same tomorrow; views and likes change each second, so they carry their reading time.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "Title: same tomorrow"
+     },
+     {
+      "icon": "chart",
+      "label": "Views: change"
+     },
+     {
+      "icon": "clock",
+      "label": "Read at 15:12:03"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A row appears only where the site gave a number",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Whole numbers, or none",
+    "caption": "A row appears only where the site gave a number, and numbers are written whole, never rounded to 12k.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No number, no row"
+     },
+     {
+      "icon": "cross",
+      "label": "Never 12k"
+     },
+     {
+      "icon": "check",
+      "label": "Whole: 34,776"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The discussion is a tree, built from `parent`.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A tree from parent",
+    "caption": "Each comment names its parent, root or the comment it answers; both names are kept, since a display name can change.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Each comment: parent"
+     },
+     {
+      "icon": "net",
+      "label": "Root, or a reply"
+     },
+     {
+      "icon": "person",
+      "label": "Name and id both"
+     },
+     {
+      "icon": "pin",
+      "label": "Pinned and likes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The header states what was kept against what exists",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Kept against what exists",
+    "caption": "The header says how many comments were kept; COMMENTS sets the cap, 200 by default, and empty asks for none.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Discussion (200)"
+     },
+     {
+      "icon": "gear",
+      "label": "COMMENTS: 200"
+     },
+     {
+      "icon": "cross",
+      "label": "COMMENTS= : none"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Comments are fetched on a run of their own**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each step fails alone",
+    "caption": "Comments get their own run, so a 429 on comments never costs the captions; only a broken fetch says so.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Download run"
+     },
+     {
+      "icon": "document",
+      "label": "Transcript run"
+     },
+     {
+      "icon": "list",
+      "label": "Comments run"
+     },
+     {
+      "icon": "cross",
+      "label": "429 costs comments only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The capture carries the same fields.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The capture says when",
+    "caption": "The .sstr header gained published and stamped stats, and is unchanged byte for byte when a site gave neither.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "archive() header"
+     },
+     {
+      "icon": "clock",
+      "label": "published, stats"
+     },
+     {
+      "icon": "check",
+      "label": "Absent: unchanged"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What checks this.** The frozen Python ytq cannot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Who checks the new parts",
+    "caption": "The frozen Python ytq writes neither block, so crosschecks hold the old parts and fixtures the new.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Python ytq: frozen"
+     },
+     {
+      "icon": "scale",
+      "label": "Crosschecks: old parts"
+     },
+     {
+      "icon": "document",
+      "label": "Fixtures: new parts"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "One of those comparisons earned its keep",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Settings comparisons",
+    "caption": "COMMENTS added as a default broke five of the 32 settings comparisons at once.",
+    "unit": "comparisons",
+    "bars": [
+     {
+      "label": "passed",
+      "value": 27
+     },
+     {
+      "label": "failed at once",
+      "value": 5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why the id and nothing else.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Many spellings, one job",
+    "caption": "Only the id is kept and the watch URL rebuilt, so the queue's duplicate check works with no change.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "&list=, &t=, youtu.be"
+     },
+     {
+      "icon": "key",
+      "label": "Keep the id"
+     },
+     {
+      "icon": "wrench",
+      "label": "Rebuild the URL"
+     },
+     {
+      "icon": "check",
+      "label": "One job per video"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why channels and playlists are out.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A bookmark, not a channel",
+    "caption": "Each channel is an unbounded download; a whole channel can still be handed to ytq add or yt-dlp.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Channel: unbounded"
+     },
+     {
+      "icon": "lightning",
+      "label": "Keypress: these videos"
+     },
+     {
+      "icon": "terminal",
+      "label": "Whole channel: ytq add"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The clipboard must hold the source.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the clipboard holds",
+    "caption": "A file manager offers a file URI and a rendered page has no HREFs; the file's own text works.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "File manager: a URI"
+     },
+     {
+      "icon": "eye",
+      "label": "Rendered: no links"
+     },
+     {
+      "icon": "code",
+      "label": "The file's text"
+     },
+     {
+      "icon": "check",
+      "label": "wl-copy works"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The size of the input is not the problem",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The checks are the cost",
+    "caption": "The clip itself was one log line; the 455 checks in series take about eighteen minutes.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Mostly favicons"
+     },
+     {
+      "icon": "lightning",
+      "label": "Clip: one log line"
+     },
+     {
+      "icon": "clock",
+      "label": "Checks: 18 minutes"
+     },
+     {
+      "icon": "mail",
+      "label": "Notice per bad video"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One notification, not 455.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "One notification, not 455",
+    "caption": "One notification line per URL before; above five URLs, one count now, with the per-URL lines in the log.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "before, for 455 URLs",
+      "value": 455
+     },
+     {
+      "label": "now, above five URLs",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What is not matched.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not matched",
+    "caption": "Nocookie embeds, the old /v/ form, attribution links and bare ids are not matched; none was in the export.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Nocookie embeds"
+     },
+     {
+      "icon": "cross",
+      "label": "Old /v/ID form"
+     },
+     {
+      "icon": "cross",
+      "label": "Bare ids"
+     },
+     {
+      "icon": "eye",
+      "label": "Watcher: one URL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The shared folder only when it is really there.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A link to an empty mount",
+    "caption": "A link to an unmounted share still resolves to a directory, so the test is whether it is a mount point.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Share not mounted"
+     },
+     {
+      "icon": "eye",
+      "label": "Still a directory"
+     },
+     {
+      "icon": "cross",
+      "label": "Hidden once mounted"
+     },
+     {
+      "icon": "check",
+      "label": "ismount(realpath)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Which base64.** The standard alphabet has",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The URL-safe alphabet",
+    "caption": "The URL-safe alphabet swaps + and / for - and _, exactly a YouTube id's alphabet.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Standard: + and /"
+     },
+     {
+      "icon": "code",
+      "label": "URL-safe: - and _"
+     },
+     {
+      "icon": "key",
+      "label": "A YouTube id's own"
+     },
+     {
+      "icon": "flag",
+      "label": "Only the dot outside"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Options, not a rename.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Options, not a rename",
+    "caption": "Changing the name yt-dlp chooses keeps the merge and part files working, and plain yt-dlp gets the same names.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "yt-dlp picks the name"
+     },
+     {
+      "icon": "check",
+      "label": "Merge, parts still work"
+     },
+     {
+      "icon": "terminal",
+      "label": "Plain yt-dlp too"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why the id stays for every site.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Same title, two uploads",
+    "caption": "Two uploads with one title would share a name, and the second be skipped; the id keeps them apart.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Two uploads, one title"
+     },
+     {
+      "icon": "cross",
+      "label": "Second skipped"
+     },
+     {
+      "icon": "key",
+      "label": "The id keeps apart"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What the name loses.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the name loses",
+    "caption": "Titles in other scripts leave only the id, line breaks join words, and old files keep their old names.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Other scripts: id only"
+     },
+     {
+      "icon": "cross",
+      "label": "multilinetitle"
+     },
+     {
+      "icon": "document",
+      "label": "Old files: old names"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why the transcript is its own run.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A failure costs only the .txt",
+    "caption": "As a second run, a caption failure costs only the transcript, and ytq transcript can try again later.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "429 on captions"
+     },
+     {
+      "icon": "key",
+      "label": "403: Brave sign-in"
+     },
+     {
+      "icon": "document",
+      "label": "Costs only the .txt"
+     },
+     {
+      "icon": "loop",
+      "label": "Try again later"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Which captions.** `SUBS` defaults to",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Picking a caption file",
+    "caption": "Of several matching files the shortest name wins; the uploader's captions come before automatic ones.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "en, en-orig, en-GB"
+     },
+     {
+      "icon": "check",
+      "label": "Shortest name wins"
+     },
+     {
+      "icon": "person",
+      "label": "Uploader's first"
+     },
+     {
+      "icon": "globe",
+      "label": "SUBS=ja,en"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Plain yt-dlp gets the names but not the transcript.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Names for all, text by ytq",
+    "caption": "Captions in the config would make every hand-run download exit 1 when they fail; ytq transcript fills the gap.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Plain yt-dlp: names"
+     },
+     {
+      "icon": "cross",
+      "label": "--write-subs: exit 1"
+     },
+     {
+      "icon": "document",
+      "label": "ytq transcript URL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Quitting the window stops the merge.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Quitting stops the merge",
+    "caption": "The window's downloads belong to the window; quitting cost three minutes of merging, and the next try only merges.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Window closed"
+     },
+     {
+      "icon": "clock",
+      "label": "Three minutes lost"
+     },
+     {
+      "icon": "eye",
+      "label": "Now shown, logged"
+     },
+     {
+      "icon": "loop",
+      "label": "Next: merge only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The merge figure is an estimate.**",
+  "diagrams": [
+   {
+    "kind": "line",
+    "title": "The merge figure, capped",
+    "caption": "The merge figure is the temporary file's size against the parts' total, capped at 100 percent and marked with a tilde.",
+    "x_label": "MiB written",
+    "y_label": "% shown",
+    "series": [
+     {
+      "label": "parts: 800.9 MiB",
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        200,
+        25
+       ],
+       [
+        400,
+        50
+       ],
+       [
+        600,
+        75
+       ],
+       [
+        800.9,
+        100
+       ],
+       [
+        900,
+        100
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why the record lives in the queue file.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One file, under a lock",
+    "caption": "The window, ytq status and the runner already share the queue file under a lock; a write a second keeps it free.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "The window"
+     },
+     {
+      "icon": "terminal",
+      "label": "ytq status"
+     },
+     {
+      "icon": "server",
+      "label": "The runner"
+     },
+     {
+      "icon": "lock",
+      "label": "Queue file, locked"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Log size.** The 19-second video's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How big the log grows",
+    "caption": "36 lines for a short video, a line per 30 seconds more; 455 videos would be about sixteen thousand lines.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "36 lines a video"
+     },
+     {
+      "icon": "clock",
+      "label": "+1 line per 30 s"
+     },
+     {
+      "icon": "list",
+      "label": "455 videos: ~16,000"
+     },
+     {
+      "icon": "disk",
+      "label": "Rotates at 4 MiB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The caption default.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four exact names",
+    "caption": "The default asks for at most four exact names; a video captioned only in en-CA gets none unless SUBS names it.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "en, en-orig"
+     },
+     {
+      "icon": "list",
+      "label": "en-US, en-GB"
+     },
+     {
+      "icon": "cross",
+      "label": "en-CA: none"
+     },
+     {
+      "icon": "gear",
+      "label": "SUBS can name it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What a reference needs.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The parts of a citation",
+    "caption": "Who published it, the title, when, where, and when it was retrieved: each Notes line is one of these.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Who published"
+     },
+     {
+      "icon": "document",
+      "label": "Title"
+     },
+     {
+      "icon": "clock",
+      "label": "When, retrieved"
+     },
+     {
+      "icon": "globe",
+      "label": "Where: the URL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The id is the part that stays.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The id outlasts the title",
+    "caption": "The author and title help a person scan; the id is exact, survives retitling and ends every name.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Title: cut, folded"
+     },
+     {
+      "icon": "key",
+      "label": "Id: exact"
+     },
+     {
+      "icon": "check",
+      "label": "Ends every name"
+     },
+     {
+      "icon": "globe",
+      "label": "URL: watch?v=ID"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Two zones, on purpose.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Same moment, two days",
+    "caption": "Published at 20:31 Pacific on 23 April 2005, the date tag in UTC reads the 24th: the wrong day for a reference.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "23 April, 20:31 PDT"
+     },
+     {
+      "icon": "globe",
+      "label": "24 April in UTC"
+     },
+     {
+      "icon": "cross",
+      "label": "Date tag: wrong day"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Two downloaded times.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two retrieval times",
+    "caption": "The file's time is when yt-dlp looked the video up, the .txt's when it was written; either will do.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "File: yt-dlp's epoch"
+     },
+     {
+      "icon": "document",
+      "label": ".txt: when written"
+     },
+     {
+      "icon": "clock",
+      "label": "Seconds or minutes"
+     },
+     {
+      "icon": "check",
+      "label": "Either will do"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Archivability.** The copy and its notes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Outliving the video",
+    "caption": "A deleted video cannot be checked from its URL; the Archive keeps the page, and the file keeps its notes.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Deleted: link dead"
+     },
+     {
+      "icon": "globe",
+      "label": "Save to the Archive"
+     },
+     {
+      "icon": "film",
+      "label": "H.264, AAC, UTF-8"
+     },
+     {
+      "icon": "scale",
+      "label": "Credit is not license"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Accessibility.** The transcript serves anyone",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A transcript for every reader",
+    "caption": "Plain text serves a screen reader; automatic captions are not verbatim, so quotations are checked against the audio.",
+    "panels": [
+     {
+      "icon": "speaker",
+      "label": "No audio needed"
+     },
+     {
+      "icon": "document",
+      "label": "Screen reader: text"
+     },
+     {
+      "icon": "book",
+      "label": "WCAG 1.2.2, 1.2.3"
+     },
+     {
+      "icon": "robot",
+      "label": "Check the audio"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Access a reader does not have.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Restricted videos",
+    "caption": "A video fetched with a sign-in may be restricted; its notes look like any other's, so the reference says so.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Needed a sign-in"
+     },
+     {
+      "icon": "document",
+      "label": "Notes look the same"
+     },
+     {
+      "icon": "flag",
+      "label": "Say: restricted"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What is not recorded.** No captions means",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Gaps in the record",
+    "caption": "No captions, no .txt; no ffmpeg, no tags; plain yt-dlp gets the name only; older files have neither.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No captions: no .txt"
+     },
+     {
+      "icon": "cross",
+      "label": "No ffmpeg: no tags"
+     },
+     {
+      "icon": "terminal",
+      "label": "Plain yt-dlp: name"
+     },
+     {
+      "icon": "document",
+      "label": "Old files: neither"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What the copy preserves.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What changes, what does not",
+    "caption": "Merge and tagging copy the streams as served; the name and notes sit around them; only the transcript is lossy.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Streams copied as served"
+     },
+     {
+      "icon": "document",
+      "label": "Name, notes outside"
+     },
+     {
+      "icon": "cross",
+      "label": "Transcript: lossy"
+     },
+     {
+      "icon": "search",
+      "label": "An index only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Whether a copy may be kept.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Keeping a copy: unsettled",
+    "caption": "Not settled here: a copy is strongest when it serves what the stream cannot, weakest when it only replaces watching.",
+    "panels": [
+     {
+      "icon": "scale",
+      "label": "Not settled here"
+     },
+     {
+      "icon": "check",
+      "label": "Strong: quote, check"
+     },
+     {
+      "icon": "cross",
+      "label": "Weak: replaces watching"
+     },
+     {
+      "icon": "lock",
+      "label": "YouTube's terms"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Recordings of public statements.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Statement versus upload",
+    "caption": "The speaker, occasion and date belong to the statement; Author and Published belong to the upload.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Speaker, occasion, date"
+     },
+     {
+      "icon": "film",
+      "label": "Uploader, published"
+     },
+     {
+      "icon": "target",
+      "label": "Exact, in context"
+     },
+     {
+      "icon": "clock",
+      "label": "Time in recording"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Links without a scheme, and one form per video.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One spelling per video",
+    "caption": "The scheme is optional for YouTube hosts only, the queue holds one watch URL per video, and an archive address stays.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Bare youtube.com links"
+     },
+     {
+      "icon": "lock",
+      "label": "YouTube hosts only"
+     },
+     {
+      "icon": "key",
+      "label": "One watch URL"
+     },
+     {
+      "icon": "map",
+      "label": "Archive address kept"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What the License line says, and does not.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Stated, not granted",
+    "caption": "On YouTube the line is CC BY or nothing; not stated means the ordinary rules, and a license is only the uploader's to give.",
+    "panels": [
+     {
+      "icon": "star",
+      "label": "CC BY: reuse, credit"
+     },
+     {
+      "icon": "cross",
+      "label": "Not stated: usual rules"
+     },
+     {
+      "icon": "person",
+      "label": "Uploader's right only"
+     },
+     {
+      "icon": "search",
+      "label": "Only YouTube tried"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "wl-copy < bookmarks.html          # X11",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Queue a bookmarks export",
+    "caption": "Copy the file's text, run ytq clip, start a runner unless auto is on, then watch ytq status.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "wl-copy the file"
+     },
+     {
+      "icon": "lightning",
+      "label": "ytq clip"
+     },
+     {
+      "icon": "terminal",
+      "label": "ytq run"
+     },
+     {
+      "icon": "eye",
+      "label": "ytq status"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "echo 'DIR=~/somewhere' >> ~/.config/ytq/config",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where files go",
+    "caption": "The help's in-effect line shows the folder; a DIR line in the config changes it.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Help: in effect"
+     },
+     {
+      "icon": "gear",
+      "label": "DIR= in config"
+     },
+     {
+      "icon": "disk",
+      "label": "The new folder"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "mkdir -p /tmp/ytqhome /tmp/ytqbin",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Test without the real queue",
+    "caption": "Cut ytq out, stub the clipboard, and run the clip under a throwaway home; read its log.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Cut ytq out"
+     },
+     {
+      "icon": "terminal",
+      "label": "Stub wl-paste"
+     },
+     {
+      "icon": "house",
+      "label": "Throwaway home"
+     },
+     {
+      "icon": "document",
+      "label": "Tail the log"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "doas install -m 0755 -o root -g root /tmp/ytq",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Install only ytq",
+    "caption": "As root, install the one file; the new default folder in the help confirms it.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "As root"
+     },
+     {
+      "icon": "box",
+      "label": "Install /usr/local/bin/ytq"
+     },
+     {
+      "icon": "check",
+      "label": "Help confirms it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "doas install -m 0644 -o root -g root /tmp/yt-dlp.conf",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Names for plain yt-dlp",
+    "caption": "Cut the config out, look first at any config Copal did not write, install it, and print a name.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Look first"
+     },
+     {
+      "icon": "box",
+      "label": "Install the config"
+     },
+     {
+      "icon": "search",
+      "label": "--print filename"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "--load-info-json some.info.json --simulate --print filename",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A name without the network",
+    "caption": "With a saved info file and the cut-out config, yt-dlp prints the name without touching the network.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A saved info file"
+     },
+     {
+      "icon": "gear",
+      "label": "The cut-out config"
+     },
+     {
+      "icon": "check",
+      "label": "The name, offline"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "echo 'SUBS=ja,en' >> ~/.config/ytq/config",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Transcripts on demand",
+    "caption": "Fetch only a .txt, put the original language first, turn transcripts off, or grep what happened.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Just the .txt"
+     },
+     {
+      "icon": "globe",
+      "label": "SUBS=ja,en"
+     },
+     {
+      "icon": "cross",
+      "label": "SUBS= : none"
+     },
+     {
+      "icon": "search",
+      "label": "grep transcript"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "grep ' mkPc3DCZ-Ec: ' ~/.local/share/ytq/ytq.log",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Follow a download",
+    "caption": "Status shows the step; one video's id in the log gives its whole story; the runner line names the build.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "ytq status"
+     },
+     {
+      "icon": "search",
+      "label": "One video's lines"
+     },
+     {
+      "icon": "gear",
+      "label": "Which ytq ran"
+     },
+     {
+      "icon": "cross",
+      "label": "Stops and exits"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ls ~/Downloads/SharedVM/*.temp.mp4",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Clear up a stopped merge",
+    "caption": "Once the entry is done or deleted, list the leftover temporary and part files.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Temp and part files"
+     },
+     {
+      "icon": "check",
+      "label": "Entry done first"
+     },
+     {
+      "icon": "cross",
+      "label": "Then remove"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Run yt-dlp away from stray config files.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Away from stray configs",
+    "caption": "A yt-dlp.conf in the current directory is read on every run; ignore-config or another directory avoids it.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "A stray yt-dlp.conf"
+     },
+     {
+      "icon": "cross",
+      "label": "Read every run"
+     },
+     {
+      "icon": "check",
+      "label": "--ignore-config"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "sed -n '/^Notes$/,/^$/p'",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read the notes back",
+    "caption": "The Notes block from the .txt, and the title, artist, date and comment tags from the .mp4.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Notes from the .txt"
+     },
+     {
+      "icon": "film",
+      "label": "Tags from the .mp4"
+     },
+     {
+      "icon": "book",
+      "label": "Ready to cite"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Keep the page where a reader can still find it,**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Archive while it is up",
+    "caption": "Save the watch page to the Internet Archive while the video is up, and cite both addresses.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "web.archive.org/save"
+     },
+     {
+      "icon": "map",
+      "label": "Archived address"
+     },
+     {
+      "icon": "book",
+      "label": "Cite both"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "yt-dlp --embed-metadata --write-info-json URL",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Fields from plain yt-dlp",
+    "caption": "Plain yt-dlp or yt-brave keeps the same fields by hand: embedded metadata and an info JSON file.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Plain yt-dlp"
+     },
+     {
+      "icon": "film",
+      "label": "Embedded metadata"
+     },
+     {
+      "icon": "document",
+      "label": "An info JSON"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ytq add youtube.com/shorts/ID          # or",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A Short, however copied",
+    "caption": "A Short however copied, with or without https, becomes one entry under its watch URL.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Shorts or youtu.be"
+     },
+     {
+      "icon": "key",
+      "label": "Watch URL"
+     },
+     {
+      "icon": "check",
+      "label": "One entry"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "grep '^  License:' ~/Downloads/SharedVM/NAME.txt",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Is a license stated?",
+    "caption": "The License line in the .txt, or yt-dlp's license field: NA means none stated.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "License: in the .txt"
+     },
+     {
+      "icon": "search",
+      "label": "yt-dlp: license"
+     },
+     {
+      "icon": "cross",
+      "label": "NA: none stated"
+     }
+    ]
+   }
+  ]
+ }
+]
