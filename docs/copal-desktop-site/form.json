@@ -1,0 +1,1662 @@
+{
+ "name": "copal-desktop-site",
+ "category": "copal",
+ "series_title": "The Desktop Is the Site",
+ "one_line": "How copallinux.org's front door became the Copal desktop, every page a window opened from its menus, and how 55 checks drove it in a hidden browser, read from a server's log.",
+ "prereqs": [
+  "copal-menu",
+  "copal-integration"
+ ],
+ "keywords": [
+  "copallinux.org",
+  "web desktop",
+  "Hyprland tiling",
+  "headless Firefox",
+  "verdicts in a server log",
+  "Terminal Guide cards",
+  "accessibility",
+  "no-JavaScript fallback"
+ ],
+ "tldr": "copallinux.org's front door was rebuilt as the Copal desktop, its two menus opening every program and page as a tiled window, and 55 checks in a headless Firefox, read from a web server's log, found eleven defects in the work and four in the checks, all fixed. The same evening, the page came back first, with the desktop a panel on scroll.",
+ "question": "Can copallinux.org's front door be the Copal desktop itself, with every page reached through its menus, and can it be tested the way a person uses it without a browser ever showing on the author's screen?",
+ "summary": "copallinux.org opened on a conventional page, with two simulations of Copal's menus set in it as pictures; behind it, 274 Terminal Guide entries, 193 man pages and 216 gallery pictures were reached through a row of links. In five phases, each stopped for the author's review, index.html became Copal's Hyprland desktop: copal-gui on Super+A and copal-menu on Super+Space and Super+Z, made into parts the desktop mounts, open every program and every page of the site as a window. A program's window puts its gallery picture beside its Terminal Guide entry, from guide-cards.json, which the guide's generator now writes; windows tile across five workspaces, and every window has an address that Back and Forward walk. It works from the keyboard, at 390 px, to a screen reader as markup, and without JavaScript as a plain list. index.html is 3.4 kB, 1.4 kB compressed, and the 238 kB of cards wait for the first program window. Fifty-five checks on four pages, 18, 9, 11 and 17, drive it in a headless Firefox and report each verdict to the local server, whose log the runner reads; all pass in about 40 seconds. The checks and the screenshots found eleven defects in the work, one in Copal itself, and four in the checks, two of which could not fail; all are fixed. The same evening, the whole-screen desktop was reversed: the page comes first, the desktop opens on scroll with cues, the web desktop answers only Ctrl+Alt, and the checks grew to 61.",
+ "passes": [
+  {
+   "text": "Copal is a kind of computer system, and copallinux.org is its home on the web. Its front page used to be like a book's cover: words, and two pictures of Copal's menus. Now the front page is Copal's own screen, working, inside your web browser. You open a menu and pick a program, and a window opens with a picture of the program beside the words that say how to use it. Every page of the site opens the same way, as a window. To check it all, a little program clicked and typed on it like a person, in a browser nobody could see, and sent each answer to a list. It found eleven mistakes in the site and four in its own tests, and all were fixed. Then the first visitor found the screen too much at once, so now the page comes first, and the working screen waits a little way down.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The front door became the desktop",
+     "caption": "The big picture: the site's front page became Copal's own desktop, and every page opens from its menus as a window.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "copallinux.org"
+      },
+      {
+       "icon": "computer",
+       "label": "A desktop in the page"
+      },
+      {
+       "icon": "list",
+       "label": "Pick from a menu"
+      },
+      {
+       "icon": "document",
+       "label": "A window opens"
+      },
+      {
+       "icon": "check",
+       "label": "Every page this way"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Tested like a person, seen by no one",
+     "caption": "A second picture: scripts click and type on the desktop in a hidden browser, and every answer goes to a log.",
+     "panels": [
+      {
+       "icon": "robot",
+       "label": "Clicks and types"
+      },
+      {
+       "icon": "eye",
+       "label": "No screen shown"
+      },
+      {
+       "icon": "server",
+       "label": "Answers to a log"
+      },
+      {
+       "icon": "bug",
+       "label": "Fifteen mistakes found"
+      },
+      {
+       "icon": "check",
+       "label": "All fixed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "copallinux.org's front page was rebuilt as the Copal desktop: a bar with a clock, Copal's two menus, copal-gui on Super+A and copal-menu on Super+Space, and windows that tile the way Hyprland tiles them, across five workspaces. Every program and every page of the site opens from the menus as a window, and a program's window shows its gallery picture beside its Terminal Guide entry. Each window has an address, so Back and Forward work. It was built in five phases, each stopped for the author's review. Scripts test it the way a person uses it, clicking, typing and stepping through history in a Firefox that runs headless, and each verdict is read from the local web server's log: 55 checks, all passing. They and the screenshots found eleven defects in the site and four in the checks. The same evening, the page came back first, with the desktop on scroll.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the desktop, and for what",
+     "caption": "UML use cases, the outside: a visitor, a phone, the checks and the author, and what each uses the desktop for.",
+     "system": "copallinux.org's desktop",
+     "actors": [
+      {
+       "id": "vis",
+       "label": "a visitor",
+       "side": "left"
+      },
+      {
+       "id": "phone",
+       "label": "a phone",
+       "side": "left"
+      },
+      {
+       "id": "checks",
+       "label": "the checks",
+       "side": "right"
+      },
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "prog",
+       "label": "Open a program"
+      },
+      {
+       "id": "page",
+       "label": "Open a site page"
+      },
+      {
+       "id": "hist",
+       "label": "Back and Forward"
+      },
+      {
+       "id": "keys",
+       "label": "Copal's shortcuts"
+      },
+      {
+       "id": "nojs",
+       "label": "A list without scripts"
+      },
+      {
+       "id": "rev",
+       "label": "Review each phase"
+      }
+     ],
+     "links": [
+      [
+       "vis",
+       "prog"
+      ],
+      [
+       "vis",
+       "page"
+      ],
+      [
+       "vis",
+       "hist"
+      ],
+      [
+       "vis",
+       "nojs"
+      ],
+      [
+       "phone",
+       "prog"
+      ],
+      [
+       "phone",
+       "page"
+      ],
+      [
+       "checks",
+       "prog"
+      ],
+      [
+       "checks",
+       "hist"
+      ],
+      [
+       "checks",
+       "keys"
+      ],
+      [
+       "author",
+       "rev"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "A visit, from arrival to Back",
+     "caption": "UML activity, one level in: a first visit, a menu, a program or a page as a window, its address, and Back.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a first visit",
+       "kind": "start"
+      },
+      {
+       "id": "wel",
+       "label": "welcome window",
+       "kind": "action",
+       "sub": "two-thirds wide"
+      },
+      {
+       "id": "menu",
+       "label": "open a menu",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "program or page?",
+       "kind": "decision"
+      },
+      {
+       "id": "prog",
+       "label": "picture beside entry",
+       "kind": "action"
+      },
+      {
+       "id": "page",
+       "label": "page, framed",
+       "kind": "action"
+      },
+      {
+       "id": "addr",
+       "label": "window gets an address",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Back walks it",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "wel"
+      },
+      {
+       "from": "wel",
+       "to": "menu"
+      },
+      {
+       "from": "menu",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "prog",
+       "label": "program"
+      },
+      {
+       "from": "d",
+       "to": "page",
+       "label": "page"
+      },
+      {
+       "from": "prog",
+       "to": "addr"
+      },
+      {
+       "from": "page",
+       "to": "addr"
+      },
+      {
+       "from": "addr",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "index.html loads desk.js, which owns the bar, the clock, the windows and their addresses; menu-gui.js and menu-keys.js are parts it mounts, each handing back a launch as one item, a name and a command, or a page. A program's entry, written once in docs/commands/, is compiled into guide-cards.json. The first screen costs B₁ = B₀ + w, where B₁ is what it loads, B₀ what the old page's two simulations loaded, and w the welcome window's page; the cards, 238 kB, wait for the first program window. Each check page is index.html with one script after desk.js that requests /verdict/N/TEXT; the runner reads the server's log, so Firefox runs headless. C = 18 + 9 + 11 + 17 = 55, where C is the number of checks and each term one page's; all pass in about 40 s. A check k is sound only if k = false before the feature works and k = true after; two of the four defective checks were always true.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The desktop's parts, and what each hands on",
+     "caption": "UML components, two levels in: the page, the desktop, its two menus, the menus' data and the guide's cards.",
+     "system": "copallinux.org",
+     "parts": [
+      {
+       "id": "idx",
+       "label": "index.html",
+       "sub": "3.4 kB"
+      },
+      {
+       "id": "desk",
+       "label": "desk.js",
+       "sub": "the desktop"
+      },
+      {
+       "id": "gui",
+       "label": "menu-gui.js",
+       "sub": "Super+A"
+      },
+      {
+       "id": "keys",
+       "label": "menu-keys.js",
+       "sub": "Super+Space"
+      },
+      {
+       "id": "data",
+       "label": "menu-data.js",
+       "sub": "165 kB"
+      },
+      {
+       "id": "cards",
+       "label": "guide-cards.json",
+       "sub": "238 kB"
+      },
+      {
+       "id": "ref",
+       "label": "copal-command-ref.py",
+       "sub": "the guide's generator"
+      }
+     ],
+     "links": [
+      {
+       "from": "idx",
+       "to": "desk",
+       "label": "loads"
+      },
+      {
+       "from": "data",
+       "to": "gui",
+       "label": "rows, icons"
+      },
+      {
+       "from": "gui",
+       "to": "desk",
+       "label": "a launch"
+      },
+      {
+       "from": "keys",
+       "to": "desk",
+       "label": "a launch"
+      },
+      {
+       "from": "ref",
+       "to": "cards",
+       "label": "writes"
+      },
+      {
+       "from": "cards",
+       "to": "desk",
+       "label": "first window"
+      }
+     ],
+     "formulas": [
+      [
+       "B₁ = B₀ + w",
+       "first screen: the old page's loads plus welcome"
+      ],
+      [
+       "C = 18 + 9 + 11 + 17 = 55",
+       "checks on the four pages, all passing"
+      ],
+      [
+       "k = false before, k = true after",
+       "a sound check k can fail"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One check, from a click to the log",
+     "caption": "UML sequence, the innermost level: the runner serves the site, a hidden browser loads a check page, and verdicts reach the log.",
+     "lifelines": [
+      {
+       "id": "run",
+       "label": "the runner"
+      },
+      {
+       "id": "ff",
+       "label": "headless Firefox"
+      },
+      {
+       "id": "chk",
+       "label": "check script"
+      },
+      {
+       "id": "srv",
+       "label": "local server"
+      }
+     ],
+     "messages": [
+      {
+       "from": "run",
+       "to": "srv",
+       "label": "serve docs/"
+      },
+      {
+       "from": "run",
+       "to": "ff",
+       "label": "open a check page"
+      },
+      {
+       "from": "ff",
+       "to": "chk",
+       "label": "load after desk.js"
+      },
+      {
+       "from": "chk",
+       "to": "ff",
+       "label": "click, type, Back"
+      },
+      {
+       "from": "ff",
+       "to": "chk",
+       "label": "what happened",
+       "reply": true
+      },
+      {
+       "from": "chk",
+       "to": "srv",
+       "label": "GET /verdict/N/TEXT"
+      },
+      {
+       "from": "srv",
+       "to": "run",
+       "label": "a line in the log",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "C = 55, all pass",
+       "in about 40 s on the bench"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "The 55 checks, four pages of them in tools/desk-check, were run with Firefox ESR 140, headless, on the bench, the Copal guest under UTM; each verdict was read from the local server's log, and all passed in about 40 seconds. The screenshots were taken by the same runner, with fetch made synchronous and fades instant, and looked at after each phase. The size of each file the first screen or a program window loads was listed, with its compressed size where given. Each defect was written down with what caught it: a screenshot, reading the code, a failing check, or the author at review.",
+  "table": {
+   "head": [
+    "Measure",
+    "Value"
+   ],
+   "rows": [
+    [
+     "Checks on t-desk, t-desk2, t-desk3, t-desk4",
+     "18, 9, 11, 17"
+    ],
+    [
+     "All checks, headless, on the bench",
+     "55 pass, in about 40 s"
+    ],
+    [
+     "index.html",
+     "3.4 kB; 1.4 kB compressed"
+    ],
+    [
+     "desk.js + menu-gui.js + menu-keys.js",
+     "51.5 kB"
+    ],
+    [
+     "menu-data.js",
+     "165 kB; 42 kB compressed"
+    ],
+    [
+     "guide-cards.json (first program window only)",
+     "238 kB; 83 kB compressed"
+    ],
+    [
+     "Defects found: in the work, in the checks",
+     "11, 4"
+    ],
+    [
+     "Checks after the addendum",
+     "61"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Checks on each page",
+    "caption": "Test data: eighteen, nine, eleven and seventeen checks on the four pages, fifty-five in all, every one passing.",
+    "unit": "checks",
+    "bars": [
+     {
+      "label": "t-desk: the shell",
+      "value": 18
+     },
+     {
+      "label": "t-desk2: programs",
+      "value": 9
+     },
+     {
+      "label": "t-desk3: site pages",
+      "value": 11
+     },
+     {
+      "label": "t-desk4: keys, readers",
+      "value": 17
+     }
+    ],
+    "note": "All 55 pass, headless, in about 40 s."
+   },
+   {
+    "kind": "bars",
+    "title": "What each file weighs",
+    "caption": "Test data: the page itself is small; the menu data and the guide's cards are the weight, and the cards wait for a program window.",
+    "unit": "kB",
+    "bars": [
+     {
+      "label": "index.html",
+      "value": 3.4,
+      "note": "1.4 compressed"
+     },
+     {
+      "label": "desk + two menus",
+      "value": 51.5
+     },
+     {
+      "label": "menu-data.js",
+      "value": 165,
+      "note": "42 compressed"
+     },
+     {
+      "label": "guide-cards.json",
+      "value": 238,
+      "note": "83 compressed"
+     },
+     {
+      "label": "commands.html",
+      "value": 714,
+      "note": "never loaded"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the checks on each page in Section IV.C's table, and Fig. T2 a replay of the sizes in Section IV.B's table, with the compressed sizes in the notes. The report computes nothing forward from a formula; the one sum, 18 + 9 + 11 + 17 = 55, is its own count of the checks."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four aims for the front door",
+     "caption": "The four aims: the desktop as the front door, a picture beside each entry, every old address kept, and tests like a person's.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "The desktop is the door"
+      },
+      {
+       "icon": "document",
+       "label": "Picture beside entry"
+      },
+      {
+       "icon": "check",
+       "label": "Old addresses work"
+      },
+      {
+       "icon": "robot",
+       "label": "Tested like a person"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who the front door must serve",
+     "caption": "Who the site must still serve: a visitor with a mouse or keys, a phone, a screen reader, and a browser without scripts.",
+     "system": "the front door",
+     "actors": [
+      {
+       "id": "vis",
+       "label": "a visitor",
+       "side": "left"
+      },
+      {
+       "id": "phone",
+       "label": "a phone",
+       "side": "left"
+      },
+      {
+       "id": "sr",
+       "label": "a screen reader",
+       "side": "right"
+      },
+      {
+       "id": "nojs",
+       "label": "no JavaScript",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "prog",
+       "label": "Open a program"
+      },
+      {
+       "id": "page",
+       "label": "Open a site page"
+      },
+      {
+       "id": "old",
+       "label": "Follow an old address"
+      },
+      {
+       "id": "list",
+       "label": "Read every page"
+      }
+     ],
+     "links": [
+      [
+       "vis",
+       "prog"
+      ],
+      [
+       "vis",
+       "page"
+      ],
+      [
+       "vis",
+       "old"
+      ],
+      [
+       "phone",
+       "prog"
+      ],
+      [
+       "phone",
+       "page"
+      ],
+      [
+       "sr",
+       "prog"
+      ],
+      [
+       "sr",
+       "page"
+      ],
+      [
+       "nojs",
+       "old"
+      ],
+      [
+       "nojs",
+       "list"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What already existed",
+     "caption": "What already existed: the bench, the two menu simulations and their data generator, the guide's generator, and the site's pages.",
+     "system": "before the work",
+     "parts": [
+      {
+       "id": "bench",
+       "label": "the bench",
+       "sub": "Firefox ESR 140"
+      },
+      {
+       "id": "gen",
+       "label": "copal-menu-sim.py",
+       "sub": "reads the real menus"
+      },
+      {
+       "id": "sims",
+       "label": "two simulations",
+       "sub": "menu-sim.js"
+      },
+      {
+       "id": "ref",
+       "label": "copal-command-ref.py",
+       "sub": "the Terminal Guide"
+      },
+      {
+       "id": "pages",
+       "label": "the site's pages",
+       "sub": "and its stylesheet"
+      }
+     ],
+     "links": [
+      {
+       "from": "bench",
+       "to": "gen",
+       "label": "a running desktop"
+      },
+      {
+       "from": "gen",
+       "to": "sims",
+       "label": "menu data"
+      },
+      {
+       "from": "ref",
+       "to": "pages",
+       "label": "commands.html"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The plan's three decisions",
+     "caption": "The plan, written and reviewed first, with the author's three decisions: the whole site, a picture beside each entry, both menus.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Plan reviewed first"
+      },
+      {
+       "icon": "computer",
+       "label": "Desktop: the whole site"
+      },
+      {
+       "icon": "camera",
+       "label": "Picture beside entry"
+      },
+      {
+       "icon": "list",
+       "label": "Both menus, on the bar"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Five phases, each stopped for review",
+     "caption": "The method: build a phase, run its checks, look at its screenshots, and let the author decide whether it goes in.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "the plan",
+       "kind": "start"
+      },
+      {
+       "id": "build",
+       "label": "build a phase",
+       "kind": "action"
+      },
+      {
+       "id": "run",
+       "label": "run its checks",
+       "kind": "action"
+      },
+      {
+       "id": "look",
+       "label": "look at screenshots",
+       "kind": "action"
+      },
+      {
+       "id": "rep",
+       "label": "report to the author",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "goes in?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "five phases in",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "build"
+      },
+      {
+       "from": "build",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "look"
+      },
+      {
+       "from": "look",
+       "to": "rep"
+      },
+      {
+       "from": "rep",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "build",
+       "label": "change"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The method's four ideas",
+     "caption": "The method's four ideas: menus made into parts, one source for each fact, verdicts in a log, and nothing on the author's screen.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "Menus became parts"
+      },
+      {
+       "icon": "book",
+       "label": "One source a fact"
+      },
+      {
+       "icon": "server",
+       "label": "Verdicts in a log"
+      },
+      {
+       "icon": "eye",
+       "label": "Nothing on screen"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Five phases, each stopped for review",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five phases, five stops",
+     "caption": "The five phases: the shell, program windows, the site in the menus, keys and phones and readers, then the checks and this report.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "1: the shell"
+      },
+      {
+       "icon": "document",
+       "label": "2: program windows"
+      },
+      {
+       "icon": "list",
+       "label": "3: site in menus"
+      },
+      {
+       "icon": "key",
+       "label": "4: keys, phones"
+      },
+      {
+       "icon": "check",
+       "label": "5: checks, report"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The menus became parts, not pictures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "From pictures to parts",
+     "caption": "Each menu simulation drew its own fixed stage; each became a part the desktop mounts, with its behavior kept rule for rule.",
+     "panels": [
+      {
+       "icon": "film",
+       "label": "A fixed stage, scaled"
+      },
+      {
+       "icon": "gear",
+       "label": "Now a part, mounted"
+      },
+      {
+       "icon": "check",
+       "label": "Same rules kept"
+      },
+      {
+       "icon": "arrow",
+       "label": "Launch: one small item"
+      },
+      {
+       "icon": "computer",
+       "label": "The desktop opens it"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. One source for each fact",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "One source for each fact",
+     "caption": "One source for each fact: the site's pages in the generator, a program's entry in its own file, its picture in the menus' data.",
+     "system": "the site",
+     "parts": [
+      {
+       "id": "site",
+       "label": "SITE",
+       "sub": "the generator"
+      },
+      {
+       "id": "data",
+       "label": "the menus' data",
+       "sub": "picture, home page"
+      },
+      {
+       "id": "cmds",
+       "label": "docs/commands/",
+       "sub": "written entries"
+      },
+      {
+       "id": "cards",
+       "label": "guide-cards.json",
+       "sub": "checked by lint"
+      },
+      {
+       "id": "menus",
+       "label": "the menus",
+       "sub": "both"
+      },
+      {
+       "id": "win",
+       "label": "a program window"
+      }
+     ],
+     "links": [
+      {
+       "from": "site",
+       "to": "menus",
+       "label": "the pages"
+      },
+      {
+       "from": "cmds",
+       "to": "cards",
+       "label": "the generator"
+      },
+      {
+       "from": "cards",
+       "to": "win",
+       "label": "the entry"
+      },
+      {
+       "from": "data",
+       "to": "win",
+       "label": "the picture"
+      },
+      {
+       "from": "menus",
+       "to": "win",
+       "label": "a launch"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Checks that read a log, not a screen",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "A run of the checks",
+     "caption": "A run: serve the site, open each page of checks headless, click and type, report each verdict, and read the server's log.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "make desk-check",
+       "kind": "start"
+      },
+      {
+       "id": "serve",
+       "label": "serve the site",
+       "kind": "action"
+      },
+      {
+       "id": "open",
+       "label": "open a check page",
+       "kind": "action",
+       "sub": "headless"
+      },
+      {
+       "id": "drive",
+       "label": "click, type, history",
+       "kind": "action"
+      },
+      {
+       "id": "ask",
+       "label": "request a verdict",
+       "kind": "action"
+      },
+      {
+       "id": "read",
+       "label": "read the log",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "pages left?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "what passed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "serve"
+      },
+      {
+       "from": "serve",
+       "to": "open"
+      },
+      {
+       "from": "open",
+       "to": "drive"
+      },
+      {
+       "from": "drive",
+       "to": "ask"
+      },
+      {
+       "from": "ask",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "open",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "no"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the results show",
+     "caption": "What Section Four found: the site works, the first screen stays light, all fifty-five checks pass, and fifteen defects were fixed.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "The site works"
+      },
+      {
+       "icon": "disk",
+       "label": "Cards wait"
+      },
+      {
+       "icon": "check",
+       "label": "55 checks pass"
+      },
+      {
+       "icon": "bug",
+       "label": "11 in the work"
+      },
+      {
+       "icon": "bug",
+       "label": "4 in the checks"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Defects found, and where",
+     "caption": "Eleven defects were found in the work, one of them in Copal itself, and four in the checks.",
+     "unit": "found",
+     "bars": [
+      {
+       "label": "In the work",
+       "value": 11
+      },
+      {
+       "label": "In Copal itself",
+       "value": 1,
+       "note": "one of the 11"
+      },
+      {
+       "label": "In the checks",
+       "value": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The site",
+   "after": "*Fig. 5. The same address",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The five pictures",
+     "caption": "The five pictures: a first visit, two tiled windows, the site in both menus, a phone's width, and the page without scripts.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "First visit"
+      },
+      {
+       "icon": "queue",
+       "label": "Two windows, tiled"
+      },
+      {
+       "icon": "list",
+       "label": "Site in both menus"
+      },
+      {
+       "icon": "laptop",
+       "label": "At 390 px"
+      },
+      {
+       "icon": "document",
+       "label": "No JavaScript: a list"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Weight",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Compressed, as sent",
+     "caption": "What three files weigh compressed: the page itself, the menu data, and the guide's cards, which only a program window fetches.",
+     "unit": "kB",
+     "bars": [
+      {
+       "label": "index.html",
+       "value": 1.4,
+       "note": "of 3.4 kB"
+      },
+      {
+       "label": "menu-data.js",
+       "value": 42,
+       "note": "of 165 kB"
+      },
+      {
+       "label": "guide-cards.json",
+       "value": 83,
+       "note": "of 238 kB"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The checks",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What each page of checks drives",
+     "caption": "Each page of checks drives one part: the shell and history, program windows, the site's pages, and keys and screen readers.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Menus, tiling, history"
+      },
+      {
+       "icon": "document",
+       "label": "Program windows"
+      },
+      {
+       "icon": "search",
+       "label": "Site pages, search"
+      },
+      {
+       "icon": "key",
+       "label": "Shortcuts, focus"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Defects found in the work, and what caught each",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "What caught each defect",
+     "caption": "Screenshots caught seven of the eleven defects; reading the code caught two, a failing check one, and the author one.",
+     "unit": "found",
+     "bars": [
+      {
+       "label": "A screenshot",
+       "value": 7
+      },
+      {
+       "label": "Reading",
+       "value": 2
+      },
+      {
+       "label": "A failing check",
+       "value": 1
+      },
+      {
+       "label": "The author",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Defects in the checks",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four checks that misled",
+     "caption": "Four defects in the checks: two could not fail, one tested a program the menu lacks, and one hid the passes before an error.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Could not fail"
+      },
+      {
+       "icon": "cross",
+       "label": "Passed with nothing"
+      },
+      {
+       "icon": "cross",
+       "label": "A program it lacks"
+      },
+      {
+       "icon": "cross",
+       "label": "Hid earlier passes"
+      },
+      {
+       "icon": "check",
+       "label": "Each now fixed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "after": "**A check must be able to fail.**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four lessons",
+     "caption": "The discussion's four lessons: tiling and the first window, checks that can fail, the harness, and what was not tested.",
+     "panels": [
+      {
+       "icon": "queue",
+       "label": "Tiling, but welcome first"
+      },
+      {
+       "icon": "check",
+       "label": "A check must fail first"
+      },
+      {
+       "icon": "wrench",
+       "label": "The harness matters"
+      },
+      {
+       "icon": "eye",
+       "label": "What was not tested"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Writing a check that can fail",
+     "caption": "Write the check, run it before the feature works and see it fail, then build the feature and see it pass.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "write the check",
+       "kind": "start"
+      },
+      {
+       "id": "run",
+       "label": "run it first",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "did it fail?",
+       "kind": "decision"
+      },
+      {
+       "id": "fix",
+       "label": "fix the check",
+       "kind": "action"
+      },
+      {
+       "id": "build",
+       "label": "build the feature",
+       "kind": "action"
+      },
+      {
+       "id": "again",
+       "label": "run it again",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "passes, can fail",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "fix",
+       "label": "no"
+      },
+      {
+       "from": "fix",
+       "to": "run"
+      },
+      {
+       "from": "d",
+       "to": "build",
+       "label": "yes"
+      },
+      {
+       "from": "build",
+       "to": "again"
+      },
+      {
+       "from": "again",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "**Add a check**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Which procedure, after which change",
+     "caption": "After a change: rebuild the guide, or the menus' data, or add a check; then run every check again.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a change",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "what changed?",
+       "kind": "decision"
+      },
+      {
+       "id": "cmd",
+       "label": "make commands",
+       "kind": "action"
+      },
+      {
+       "id": "sim",
+       "label": "menu data",
+       "kind": "action"
+      },
+      {
+       "id": "add",
+       "label": "add a check",
+       "kind": "action"
+      },
+      {
+       "id": "run",
+       "label": "make desk-check",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "all pass",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "cmd",
+       "label": "an entry"
+      },
+      {
+       "from": "d",
+       "to": "sim",
+       "label": "menus"
+      },
+      {
+       "from": "d",
+       "to": "add",
+       "label": "a feature"
+      },
+      {
+       "from": "cmd",
+       "to": "run"
+      },
+      {
+       "from": "sim",
+       "to": "run"
+      },
+      {
+       "from": "add",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The four commands",
+     "caption": "Four commands: run the checks, make the pictures, rebuild the guide and its cards, and regenerate the menus' data.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Run the checks"
+      },
+      {
+       "icon": "camera",
+       "label": "Make the pictures"
+      },
+      {
+       "icon": "book",
+       "label": "Rebuild the guide"
+      },
+      {
+       "icon": "list",
+       "label": "Regenerate menus"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Files touched",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The files the work touched",
+     "caption": "The files the work touched: the page, the welcome window, the desktop, the two menus, the cards, the stylesheet and the checks.",
+     "system": "docs/ and tools/",
+     "parts": [
+      {
+       "id": "idx",
+       "label": "index.html",
+       "sub": "and no-script list"
+      },
+      {
+       "id": "about",
+       "label": "about.html",
+       "sub": "the welcome window"
+      },
+      {
+       "id": "desk",
+       "label": "desk.js, desk.css",
+       "sub": "the desktop"
+      },
+      {
+       "id": "menus",
+       "label": "the two menus",
+       "sub": "menu-gui, menu-keys"
+      },
+      {
+       "id": "cards",
+       "label": "guide-cards.json"
+      },
+      {
+       "id": "css",
+       "label": "site.css",
+       "sub": "html.framed"
+      },
+      {
+       "id": "chk",
+       "label": "tools/desk-check/",
+       "sub": "make desk-check"
+      }
+     ],
+     "links": [
+      {
+       "from": "idx",
+       "to": "desk",
+       "label": "loads"
+      },
+      {
+       "from": "desk",
+       "to": "menus",
+       "label": "mounts"
+      },
+      {
+       "from": "desk",
+       "to": "about",
+       "label": "frames"
+      },
+      {
+       "from": "cards",
+       "to": "desk",
+       "label": "entries"
+      },
+      {
+       "from": "chk",
+       "to": "idx",
+       "label": "drives"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Where the work went",
+     "caption": "Where the work went: the site's pages, the desktop and its menus, the guide's generator, Copal's own menu, and the checks.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "The site's pages"
+      },
+      {
+       "icon": "code",
+       "label": "Desktop and menus"
+      },
+      {
+       "icon": "book",
+       "label": "The guide's cards"
+      },
+      {
+       "icon": "gear",
+       "label": "copal-gui: three icons"
+      },
+      {
+       "icon": "check",
+       "label": "The checks"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Addendum: the page first (24 September 2026)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The first visitor's verdict",
+     "caption": "The first visitor, the author, found the whole-screen desktop too much at once, with nothing saying where to click.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "The first visitor"
+      },
+      {
+       "icon": "computer",
+       "label": "Too much at once"
+      },
+      {
+       "icon": "cross",
+       "label": "Nothing said click"
+      },
+      {
+       "icon": "document",
+       "label": "The page first"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The front page, from arrival",
+     "caption": "UML states: the page, then the menu open by itself with its cues, the cues gone at a click, and the whole screen.",
+     "states": [
+      {
+       "id": "page",
+       "label": "the page",
+       "initial": true
+      },
+      {
+       "id": "cues",
+       "label": "menu open, cues"
+      },
+      {
+       "id": "used",
+       "label": "cues gone"
+      },
+      {
+       "id": "full",
+       "label": "whole screen",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "page",
+       "to": "cues",
+       "label": "half in view"
+      },
+      {
+       "from": "cues",
+       "to": "used",
+       "label": "a click"
+      },
+      {
+       "from": "used",
+       "to": "full",
+       "label": "corner"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [],
+ "bridges": [
+  {
+   "after": "Each page of checks (`tools/desk-check/t-desk*.js`)",
+   "done": "checks report verdicts to a server's log",
+   "next": "what screenshots need, and why the site is served",
+   "icon": "camera"
+  },
+  {
+   "after": "*Fig. 2. Two windows, tiled.",
+   "done": "a first visit and two tiled windows",
+   "next": "both menus, a phone, and no JavaScript",
+   "icon": "eye"
+  },
+  {
+   "after": "**A check must be able to fail.**",
+   "done": "tiling, and checks that can fail",
+   "next": "the harness, and what was not tested",
+   "icon": "wrench"
+  },
+  {
+   "after": "**The page first, the desktop on scroll.**",
+   "done": "the page first, the desktop on scroll",
+   "next": "Ctrl+Alt only, and versioned files",
+   "icon": "key"
+  }
+ ]
+}
