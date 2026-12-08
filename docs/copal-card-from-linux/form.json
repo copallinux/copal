@@ -1,0 +1,1585 @@
+{
+ "name": "copal-card-from-linux",
+ "category": "copal",
+ "series_title": "Writing a Copal Card from Linux",
+ "one_line": "Why Copal's stick build, run on Linux for the first time, stopped and asked for the password about ten times, and how a build that keeps its own log found the cause a wrong test had dismissed.",
+ "prereqs": [
+  "copal-pc-install",
+  "copal-legacy-bios"
+ ],
+ "keywords": [
+  "make sd-pc",
+  "OpenDoas persist",
+  "FAT mount ownership",
+  "setgid bit",
+  "cp -Rp",
+  "set -e and the ERR trap",
+  "build log",
+  "GNU tar and bsdtar"
+ ],
+ "tldr": "Run on Linux for the first time, make sd-pc stopped with the stick half written and asked for the password about ten times a run. Five causes were found and fixed, the setgid folders that cp -Rp cannot copy onto FAT only once the build kept its own log; run 6 wrote a whole card in 56 s and asked for the password once.",
+ "question": "Why could make sd-pc not write a Copal card from Linux as it does from the Mac, and what did it take to find out?",
+ "summary": "make sd-pc had only ever been run on the Mac. On saskatchewan, Copal on Alpine 3.24.3, run as an ordinary user through doas onto a 28.6 GB SanDisk stick, it stopped three times with the stick partitioned but incomplete, and every run asked for the password about ten times. Runs 1 and 2 left the stick empty: the disk layer mounted the FAT partition as root, FAT stores no owners, and the build, copying as the person, was refused; it now mounts with the person's uid and gid. The passwords: OpenDoas remembers one per parent process, and every disk step was a new process; the steps now go through doas from the build's own process. Run 3 copied all 399 MB and ended about 10 s later, unexplained. Claude named the right cause, cp -Rp, then withdrew it after a test made in /tmp, whose folders carry no setgid bit. Once the build kept its own log, run 4's STOPPED line named it: every folder under ~/code carries the setgid bit, which FAT cannot store, so cp -Rp exits 1 after a complete copy and set -e ends the build; Linux now copies with cp -R. Run 5's log named two more: GNU tar spells bsdtar's --uid 0 --gid 0 as --owner=0 --group=0, and a checksum sent through doas dropped a good Ubuntu 26.04 download; only device verbs go through doas now. Command substitutions were new parents too, so the verbs that return output now run in the build's own process. Run 6 wrote the first whole Copal card from Linux in 56 s, with no STOPPED line, asking for the password once, and the card booted the 1080 Ti machine and installed Ubuntu 24.04 over the network.",
+ "passes": [
+  {
+   "text": "A Mac knew how to fill a little memory stick with everything a new computer needs to start Copal. This time a different computer, one running Linux, tried to fill the stick, and it kept getting stuck. First, the stick's drawer was locked so that only the boss could put things in, and the helper doing the copying was not the boss. Then the computer kept asking for the secret word, again and again, about ten times. Then it copied everything, stopped, and said nothing about why. Someone guessed the right reason, but tried the guess in the wrong place, and decided it was wrong. So the computer was taught to keep a diary of everything it did. The diary showed exactly where it stopped. After a few more fixes, it filled a whole stick and asked for the secret word just once.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Filling the stick from Linux",
+     "caption": "The big picture: the Mac could fill the stick; Linux got stuck three times, until the computer kept a diary that showed where.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "The Mac fills the stick"
+      },
+      {
+       "icon": "terminal",
+       "label": "Now a Linux computer tries"
+      },
+      {
+       "icon": "cross",
+       "label": "Stuck, three times"
+      },
+      {
+       "icon": "book",
+       "label": "It keeps a diary"
+      },
+      {
+       "icon": "usb",
+       "label": "A whole stick"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The secret word, ten times, then once",
+     "caption": "A second picture: each step was a new helper, so each asked for the secret word; one helper for every step asks once.",
+     "panels": [
+      {
+       "icon": "key",
+       "label": "Asked about ten times"
+      },
+      {
+       "icon": "people",
+       "label": "Each step a new helper"
+      },
+      {
+       "icon": "person",
+       "label": "One helper for every step"
+      },
+      {
+       "icon": "check",
+       "label": "Asked just once"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Copal's stick build, make sd-pc, writes a USB stick that installs Copal on a PC. It had only ever run on a Mac. Paul ran it on saskatchewan, a Linux machine, as an ordinary user who gets root through doas, while the Mac watched over SSH. In order, the build partitions the stick, mounts its FAT partition, copies the payload, writes its own files, and checks them. Runs 1 and 2 stopped at the copy, because the partition had been mounted as root. Run 3 copied everything, then stopped without a word. Every run asked for the password about ten times. Claude named the cause, the copy command, then wrongly withdrew it after a test in the wrong folder. So the build began to keep its own log, and on the next run its STOPPED line named the command. Run 5's log named two more causes; run 6 wrote a whole card.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the stick build, and for what",
+     "caption": "UML use cases, the outside: Paul, the Mac, doas and the stick, and what each does in a write from Linux.",
+     "system": "make sd-pc on saskatchewan",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac, over SSH",
+       "side": "left"
+      },
+      {
+       "id": "doas",
+       "label": "doas",
+       "side": "right"
+      },
+      {
+       "id": "stick",
+       "label": "the stick, sde",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "write",
+       "label": "Write a Copal stick"
+      },
+      {
+       "id": "pass",
+       "label": "Type the password"
+      },
+      {
+       "id": "watch",
+       "label": "Watch every 10 s"
+      },
+      {
+       "id": "root",
+       "label": "Run disk steps as root"
+      },
+      {
+       "id": "keep",
+       "label": "Remember the password"
+      },
+      {
+       "id": "hold",
+       "label": "Hold the FAT payload"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "write"
+      ],
+      [
+       "paul",
+       "pass"
+      ],
+      [
+       "mac",
+       "watch"
+      ],
+      [
+       "doas",
+       "root"
+      ],
+      [
+       "doas",
+       "keep"
+      ],
+      [
+       "stick",
+       "hold"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "A run of the build, and what a stop now does",
+     "caption": "UML activity, one level in: partition, mount, copy, write; a failure now leaves a stopped line in the log, and a new run.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "make sd-pc",
+       "kind": "start"
+      },
+      {
+       "id": "part",
+       "label": "Partition the stick",
+       "kind": "action"
+      },
+      {
+       "id": "mount",
+       "label": "Mount the FAT partition",
+       "kind": "action",
+       "sub": "uid=, gid= now"
+      },
+      {
+       "id": "copy",
+       "label": "Copy the payload",
+       "kind": "action",
+       "sub": "cp -R on Linux"
+      },
+      {
+       "id": "own",
+       "label": "Write its own files",
+       "kind": "action",
+       "sub": "answers, overlay"
+      },
+      {
+       "id": "d",
+       "label": "A command failed?",
+       "kind": "decision"
+      },
+      {
+       "id": "stop",
+       "label": "STOPPED line in the log",
+       "kind": "action"
+      },
+      {
+       "id": "ver",
+       "label": "Check and verify",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "A whole card",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "part"
+      },
+      {
+       "from": "part",
+       "to": "mount"
+      },
+      {
+       "from": "mount",
+       "to": "copy"
+      },
+      {
+       "from": "copy",
+       "to": "own"
+      },
+      {
+       "from": "own",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ver",
+       "label": "no"
+      },
+      {
+       "from": "d",
+       "to": "stop",
+       "label": "yes"
+      },
+      {
+       "from": "stop",
+       "to": "part",
+       "label": "fix, run again"
+      },
+      {
+       "from": "ver",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "FAT stores no owners, so the partition doas mounted with no options was root's, and the build, as uid 1000, was refused; it now mounts with the person's uid and gid as options. OpenDoas files a remembered password under k = (p, s, c, t₀, u), where p is the parent's PID, s its session, c its terminal, t₀ its start time and u the user, and asks again unless a record with that k is younger than T = 300 s. A build is asked P = n times, where n is the number of distinct keys among its doas calls: one per sh, one per command substitution; from the build's own process, n = 1. A folder of mode 2755 carries the setgid bit, 2000 in octal; FAT stores no mode, so cp -p exits e = 1 after copying every file, and set -e ends the build when e ≠ 0 at the top level, which the ERR trap names.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts of a write from Linux",
+     "caption": "UML components, two levels in: the build's one process, doas with the disk layer as root, the copy, the log, and the stick's FAT.",
+     "system": "a write from Linux, as fixed",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "one process, one PID"
+      },
+      {
+       "id": "doas",
+       "label": "copal-disk.sh",
+       "sub": "via doas, as root"
+      },
+      {
+       "id": "cp",
+       "label": "cp -R",
+       "sub": "on Linux"
+      },
+      {
+       "id": "log",
+       "label": "the build log",
+       "sub": "one per run"
+      },
+      {
+       "id": "fat",
+       "label": "the stick's FAT",
+       "sub": "mounted uid=1000"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "doas",
+       "label": "device verbs"
+      },
+      {
+       "from": "prep",
+       "to": "cp",
+       "label": "the payload"
+      },
+      {
+       "from": "prep",
+       "to": "log",
+       "label": "all it prints"
+      },
+      {
+       "from": "doas",
+       "to": "fat",
+       "label": "uid=, gid="
+      },
+      {
+       "from": "cp",
+       "to": "fat",
+       "label": "no modes"
+      }
+     ],
+     "formulas": [
+      [
+       "k = (p, s, c, t0, u)",
+       "doas's key: parent PID, session, tty, start, user"
+      ],
+      [
+       "P = n, while each gap < T = 300 s",
+       "prompts = distinct keys among the doas calls"
+      ],
+      [
+       "2755 = 2000 + 755, in octal",
+       "setgid plus rwxr-xr-x: FAT stores neither"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Why $(...) asked again, and disk_to",
+     "caption": "UML sequence, the innermost level: a command substitution is a new parent, so doas asks again; disk_to keeps the build's own process.",
+     "lifelines": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh"
+      },
+      {
+       "id": "sub",
+       "label": "$(...) subshell"
+      },
+      {
+       "id": "doas",
+       "label": "doas"
+      },
+      {
+       "id": "disk",
+       "label": "copal-disk.sh"
+      }
+     ],
+     "messages": [
+      {
+       "from": "prep",
+       "to": "doas",
+       "label": "partition: a device verb"
+      },
+      {
+       "from": "doas",
+       "to": "prep",
+       "label": "password, remembered",
+       "reply": true
+      },
+      {
+       "from": "prep",
+       "to": "sub",
+       "label": "VAR=$(disk mount)"
+      },
+      {
+       "from": "sub",
+       "to": "doas",
+       "label": "doas: a new parent"
+      },
+      {
+       "from": "doas",
+       "to": "sub",
+       "label": "password again",
+       "reply": true
+      },
+      {
+       "from": "prep",
+       "to": "doas",
+       "label": "disk_to VAR mount"
+      },
+      {
+       "from": "doas",
+       "to": "disk",
+       "label": "mount, as root"
+      },
+      {
+       "from": "disk",
+       "to": "prep",
+       "label": "output by a temporary file",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "ask unless same k and Δt < 300 s",
+       "when doas asks for the password again"
+      ],
+      [
+       "stop if e ≠ 0 and BASH_SUBSHELL = 0",
+       "set -e ends the build; the ERR trap names it"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was run on saskatchewan, Copal on Alpine 3.24.3, as the user user in wheel, onto one SanDisk Ultra USB 3.0 stick of 28.6 GB, sde, at the commits named as the fixes landed. For runs 1 to 3 the Mac watched over SSH every 10 s: pgrep, /proc/mounts, df and the cache folder. From run 4 the build kept its own log, and each stop was read from its STOPPED line. The causes were then reproduced on the mounted stick: a folder of mode 2755 copied with cp -Rp and with cp -R, both tars' archives listed, the Ubuntu 26.04 files downloaded again by hand and checked against the pins. On the Mac, a full ./copal build pc --auto checked the log, and a test script checked the ERR trap.",
+  "table": {
+   "head": [
+    "Run",
+    "Time",
+    "What was seen",
+    "Cause"
+   ],
+   "rows": [
+    [
+     "1",
+     "about 15:40",
+     "the stick partitioned, sde1 mounted at ~/.copal/mnt/sde1, empty",
+     "1"
+    ],
+    [
+     "2",
+     "15:44:39 to 15:46:09",
+     "the same, again",
+     "1"
+    ],
+    [
+     "3",
+     "15:50:17 to 15:52:17, at 36dece9",
+     "the payload copied in full (399 MB, mounted uid=1000); ended about 10 s after the copy",
+     "unexplained, then 3"
+    ],
+    [
+     "4",
+     "not given",
+     "the log's STOPPED line: line 2067, exit 1, at the payload copy with cp -Rp",
+     "3"
+    ],
+    [
+     "5",
+     "not given",
+     "tar: unrecognized option '--uid'; Ubuntu 26.04 netboot did not download or did not match its pinned sums",
+     "4 and 5"
+    ],
+    [
+     "6",
+     "16:46, 56 s, at cc2bee3",
+     "a whole card: no STOPPED, no MISSING, no error; the password asked once",
+     "none"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Passwords asked in a run",
+    "caption": "Test data: about ten passwords in each of the first three runs; once in run 6, with every device verb sent from the build's own process.",
+    "unit": "asked",
+    "bars": [
+     {
+      "label": "Runs 1 to 3, each",
+      "value": 10,
+      "note": "about ten"
+     },
+     {
+      "label": "Run 6",
+      "value": 1,
+      "note": "once"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "What reached the stick in the first three runs",
+    "caption": "Test data: runs 1 and 2 left the mounted partition empty; run 3 copied the whole payload, then ended about ten seconds later.",
+    "unit": "MB",
+    "bars": [
+     {
+      "label": "Run 1",
+      "value": 0,
+      "note": "empty: mounted by root"
+     },
+     {
+      "label": "Run 2",
+      "value": 0,
+      "note": "empty: the same, again"
+     },
+     {
+      "label": "Run 3",
+      "value": 399,
+      "note": "EFI, apks, boot, in full"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation: both are a replay of the measured numbers in the runs table above (Section III) and Section VI-C, the passwords as the report gives them and the megabytes as run 3 left them. The report states no model to run forward; the one rule it gives, that doas asks again when the parent process changes or more than persist's five minutes pass between device verbs, is drawn in Figs. P5 and P6, not simulated."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Write the stick from Linux",
+     "caption": "Section I's aim: write a Copal PC stick from a Linux machine, as the Mac does, and record where Linux differs.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "The Mac writes the stick"
+      },
+      {
+       "icon": "server",
+       "label": "Now from saskatchewan"
+      },
+      {
+       "icon": "usb",
+       "label": "The same Copal stick"
+      },
+      {
+       "icon": "document",
+       "label": "Record where Linux differs"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The materials: host, stick, checkout, watcher",
+     "caption": "UML components of the materials: the checkout, the Linux host and its doas, the stick, and the Mac watching over SSH every ten seconds.",
+     "parts": [
+      {
+       "id": "code",
+       "label": "the Copal checkout",
+       "sub": "f87d68e on"
+      },
+      {
+       "id": "host",
+       "label": "saskatchewan",
+       "sub": "Alpine 3.24.3"
+      },
+      {
+       "id": "doas",
+       "label": "doas",
+       "sub": "persist :wheel"
+      },
+      {
+       "id": "stick",
+       "label": "SanDisk Ultra",
+       "sub": "28.6 GB, sde"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "sub": "every 10 s"
+      }
+     ],
+     "links": [
+      {
+       "from": "code",
+       "to": "host",
+       "label": "make sd-pc"
+      },
+      {
+       "from": "host",
+       "to": "doas",
+       "label": "steps"
+      },
+      {
+       "from": "doas",
+       "to": "stick",
+       "label": "mount"
+      },
+      {
+       "from": "mac",
+       "to": "host",
+       "label": "SSH"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Watching from the Mac, every 10 s",
+     "caption": "What the Mac read over SSH every ten seconds: the processes running, the mounts, the space used and the cache folder.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "The Mac, over SSH"
+      },
+      {
+       "icon": "search",
+       "label": "pgrep: what runs"
+      },
+      {
+       "icon": "list",
+       "label": "/proc/mounts: who mounted"
+      },
+      {
+       "icon": "chart",
+       "label": "df: space used"
+      },
+      {
+       "icon": "box",
+       "label": "The cache folder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. The runs",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three runs, three stops",
+     "caption": "The big picture of Section III: two runs left the stick empty, one copied everything and stopped, and each asked about ten times.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Run 1, about 15:40: empty"
+      },
+      {
+       "icon": "cross",
+       "label": "Run 2, 15:44: empty again"
+      },
+      {
+       "icon": "disk",
+       "label": "Run 3, 15:50: 399 MB, then stop"
+      },
+      {
+       "icon": "key",
+       "label": "Each run: about ten passwords"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Where the stick was left",
+     "caption": "UML states of Section III's runs: runs 1 and 2 stopped mounted and empty; run 3 copied all 399 megabytes, then stopped.",
+     "states": [
+      {
+       "id": "part",
+       "label": "Partitioned",
+       "initial": true
+      },
+      {
+       "id": "empty",
+       "label": "Mounted, empty"
+      },
+      {
+       "id": "full",
+       "label": "Payload copied, 399 MB"
+      },
+      {
+       "id": "stop",
+       "label": "Stopped",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "part",
+       "to": "empty",
+       "label": "runs 1, 2"
+      },
+      {
+       "from": "empty",
+       "to": "stop",
+       "label": "refused: cause 1"
+      },
+      {
+       "from": "part",
+       "to": "full",
+       "label": "run 3, uid=1000"
+      },
+      {
+       "from": "full",
+       "to": "stop",
+       "label": "about 10 s later"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Causes found",
+   "after": "**1. The FAT partition belonged to root.**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Cause 1: the FAT partition was root's",
+     "caption": "UML sequence of cause 1: the disk layer mounted the FAT partition as root, so the build, copying as the person, was refused.",
+     "lifelines": [
+      {
+       "id": "build",
+       "label": "the build, as user"
+      },
+      {
+       "id": "disk",
+       "label": "linux_mount"
+      },
+      {
+       "id": "doas",
+       "label": "doas mount"
+      },
+      {
+       "id": "fat",
+       "label": "sde1, FAT"
+      }
+     ],
+     "messages": [
+      {
+       "from": "build",
+       "to": "disk",
+       "label": "mount the stick"
+      },
+      {
+       "from": "disk",
+       "to": "doas",
+       "label": "mount /dev/sde1, no options"
+      },
+      {
+       "from": "doas",
+       "to": "fat",
+       "label": "mounted as root"
+      },
+      {
+       "from": "build",
+       "to": "fat",
+       "label": "copy the payload"
+      },
+      {
+       "from": "fat",
+       "to": "build",
+       "label": "Permission denied",
+       "reply": true
+      },
+      {
+       "from": "disk",
+       "to": "doas",
+       "label": "fix: uid=, gid= of the person"
+      },
+      {
+       "from": "fat",
+       "to": "build",
+       "label": "uid=1000: writable",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Causes found",
+   "after": "**2. The password, about ten times.**",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "Cause 2: a password per parent process",
+     "caption": "UML states of doas persist: a password is remembered for one parent process, so each new shell for a disk step asked again.",
+     "states": [
+      {
+       "id": "none",
+       "label": "No record",
+       "initial": true
+      },
+      {
+       "id": "ask",
+       "label": "Asking for the password"
+      },
+      {
+       "id": "kept",
+       "label": "Remembered for this parent"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "none",
+       "to": "ask",
+       "label": "doas"
+      },
+      {
+       "from": "ask",
+       "to": "kept",
+       "label": "password right"
+      },
+      {
+       "from": "kept",
+       "to": "kept",
+       "label": "same parent"
+      },
+      {
+       "from": "kept",
+       "to": "ask",
+       "label": "a new parent process"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. The third stop: setgid folders and `cp -Rp`",
+   "after": "After a full copy the build reaches, in order:",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "What the build does after the copy",
+     "caption": "UML activity of what follows the copy: metadata removed, a step gate, then the answer file, never written; the stop lay here.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A full copy, 399 MB",
+       "kind": "start"
+      },
+      {
+       "id": "meta",
+       "label": "Remove macOS metadata",
+       "kind": "action",
+       "sub": "each with || true"
+      },
+      {
+       "id": "gate",
+       "label": "Step gate: Enter",
+       "kind": "action",
+       "sub": "read from /dev/tty"
+      },
+      {
+       "id": "ans",
+       "label": "Write answers.txt",
+       "kind": "action",
+       "sub": "the answer file"
+      },
+      {
+       "id": "e",
+       "label": "Never written",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "meta"
+      },
+      {
+       "from": "meta",
+       "to": "gate"
+      },
+      {
+       "from": "gate",
+       "to": "ans"
+      },
+      {
+       "from": "ans",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. The third stop: setgid folders and `cp -Rp`",
+   "after": "Only folders, every one of them.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Cause 3: setgid folders and cp -Rp",
+     "caption": "UML components of the third cause: the setgid bit rides on every payload folder, FAT refuses it, and set -e ends the build.",
+     "parts": [
+      {
+       "id": "code",
+       "label": "~/code",
+       "sub": "drwxr-sr-x: setgid"
+      },
+      {
+       "id": "pay",
+       "label": "the cached payload",
+       "sub": "every folder setgid"
+      },
+      {
+       "id": "cp",
+       "label": "cp -Rp",
+       "sub": "files, then folder modes"
+      },
+      {
+       "id": "fat",
+       "label": "FAT on the stick",
+       "sub": "stores no modes"
+      },
+      {
+       "id": "sete",
+       "label": "set -e",
+       "sub": "ends the build"
+      }
+     ],
+     "links": [
+      {
+       "from": "code",
+       "to": "pay",
+       "label": "inherited"
+      },
+      {
+       "from": "pay",
+       "to": "cp",
+       "label": "copied"
+      },
+      {
+       "from": "cp",
+       "to": "fat",
+       "label": "setgid refused"
+      },
+      {
+       "from": "cp",
+       "to": "sete",
+       "label": "exit 1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. The build keeps its own log (`copal-prep.sh`, `Makefile`)",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The build's own log",
+     "caption": "UML components of the build's log: each run's output in its own file, a link to the newest, two traps, and a make target.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "all it prints"
+      },
+      {
+       "id": "err",
+       "label": "ERR trap",
+       "sub": "top level only"
+      },
+      {
+       "id": "exit",
+       "label": "exit trap",
+       "sub": "Log: <path>"
+      },
+      {
+       "id": "log",
+       "label": "the run's log",
+       "sub": "one per run"
+      },
+      {
+       "id": "last",
+       "label": "the newest link",
+       "sub": "copal-prep-last.log"
+      },
+      {
+       "id": "make",
+       "label": "make lastlog",
+       "sub": "N=40 by default"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "log",
+       "label": "every line"
+      },
+      {
+       "from": "err",
+       "to": "log",
+       "label": "STOPPED"
+      },
+      {
+       "from": "exit",
+       "to": "log",
+       "label": "the path"
+      },
+      {
+       "from": "log",
+       "to": "last",
+       "label": "newest"
+      },
+      {
+       "from": "last",
+       "to": "make",
+       "label": "N lines"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The ERR trap: when a failure names itself",
+     "caption": "UML states of the ERR trap: a failure inside a command substitution stays silent; one at the top level is named and ends it.",
+     "states": [
+      {
+       "id": "run",
+       "label": "Running",
+       "initial": true
+      },
+      {
+       "id": "sub",
+       "label": "Failed inside $(...)"
+      },
+      {
+       "id": "top",
+       "label": "Failed at the top level"
+      },
+      {
+       "id": "named",
+       "label": "STOPPED line written"
+      },
+      {
+       "id": "end",
+       "label": "Build ended",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "run",
+       "to": "sub",
+       "label": "a subshell"
+      },
+      {
+       "from": "sub",
+       "to": "run",
+       "label": "silent"
+      },
+      {
+       "from": "run",
+       "to": "top",
+       "label": "BASH_SUBSHELL = 0"
+      },
+      {
+       "from": "top",
+       "to": "named",
+       "label": "ERR trap"
+      },
+      {
+       "from": "named",
+       "to": "end",
+       "label": "set -e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-A. Run 5: two more, found by the log",
+   "after": "**4. `--uid 0 --gid 0` is bsdtar's.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Cause 4: the overlay's owner, for either tar",
+     "caption": "UML activity of the fix for cause 4: the build asks tar its version and spells the owner options to suit it.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Pack the starter overlay",
+       "kind": "start"
+      },
+      {
+       "id": "ask",
+       "label": "Ask tar --version",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "GNU tar?",
+       "kind": "decision"
+      },
+      {
+       "id": "gnu",
+       "label": "--owner=0",
+       "kind": "action",
+       "sub": "GNU tar"
+      },
+      {
+       "id": "bsd",
+       "label": "--uid 0",
+       "kind": "action",
+       "sub": "bsdtar"
+      },
+      {
+       "id": "chk",
+       "label": "etc/motd owned by root",
+       "kind": "action",
+       "sub": "root, or 0/0"
+      },
+      {
+       "id": "e",
+       "label": "Overlay written",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "ask"
+      },
+      {
+       "from": "ask",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "gnu",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "bsd",
+       "label": "no"
+      },
+      {
+       "from": "gnu",
+       "to": "chk"
+      },
+      {
+       "from": "bsd",
+       "to": "chk"
+      },
+      {
+       "from": "chk",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-A. Run 5: two more, found by the log",
+   "after": "**5. A good download dropped by its check.**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Cause 5: a good download dropped by its check",
+     "caption": "UML sequence of cause 5: the checksum went through doas, an unanswered prompt failed it, and now it runs as the person.",
+     "lifelines": [
+      {
+       "id": "prep",
+       "label": "the build"
+      },
+      {
+       "id": "doas",
+       "label": "doas"
+      },
+      {
+       "id": "sum",
+       "label": "checksum verb"
+      },
+      {
+       "id": "paul",
+       "label": "Paul's terminal"
+      }
+     ],
+     "messages": [
+      {
+       "from": "prep",
+       "to": "doas",
+       "label": "checksum, through doas"
+      },
+      {
+       "from": "doas",
+       "to": "paul",
+       "label": "password prompt"
+      },
+      {
+       "from": "doas",
+       "to": "prep",
+       "label": "unanswered: check failed",
+       "reply": true
+      },
+      {
+       "from": "prep",
+       "to": "sum",
+       "label": "now as the person"
+      },
+      {
+       "from": "sum",
+       "to": "prep",
+       "label": "26.04 sums checked",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-B. More passwords than ever: `$(...)` is a new parent",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "More passwords than ever",
+     "caption": "Section VI-B: a command substitution is a subshell, so its doas has a new parent and a new key, and asks again.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "The build: one PID"
+      },
+      {
+       "icon": "code",
+       "label": "VAR=$(disk mount)"
+      },
+      {
+       "icon": "people",
+       "label": "A subshell: a new PID"
+      },
+      {
+       "icon": "key",
+       "label": "A new key in /run/doas"
+      },
+      {
+       "icon": "lock",
+       "label": "The password again"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-B. More passwords than ever: `$(...)` is a new parent",
+   "after": "- **Only device verbs through `doas`**",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "disk_to: root's output in the build's process",
+     "caption": "UML components of the two changes: only device verbs go through doas, from the build's own process, output back by a temporary file.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "the build",
+       "sub": "one PID"
+      },
+      {
+       "id": "to",
+       "label": "disk_to",
+       "sub": "VAR VERB"
+      },
+      {
+       "id": "doas",
+       "label": "doas",
+       "sub": "the verb, as root"
+      },
+      {
+       "id": "tmp",
+       "label": "a temporary file",
+       "sub": "the verb's output"
+      },
+      {
+       "id": "var",
+       "label": "VAR",
+       "sub": "in the build's PID"
+      },
+      {
+       "id": "user",
+       "label": "sums, listing, probe",
+       "sub": "as the person"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "to",
+       "label": "mount, attach"
+      },
+      {
+       "from": "to",
+       "to": "doas",
+       "label": "same parent"
+      },
+      {
+       "from": "doas",
+       "to": "tmp"
+      },
+      {
+       "from": "tmp",
+       "to": "var"
+      },
+      {
+       "from": "prep",
+       "to": "user",
+       "label": "no doas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI-C. Run 6: a whole card",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Run 6: the first whole card from Linux",
+     "caption": "Run 6, the big picture: a whole card from Linux in fifty-six seconds, no error, one password, and it booted the 1080 Ti machine.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "16:46, 56 s"
+      },
+      {
+       "icon": "check",
+       "label": "Every download: sums checked"
+      },
+      {
+       "icon": "document",
+       "label": "No STOPPED, no error"
+      },
+      {
+       "icon": "key",
+       "label": "The password once"
+      },
+      {
+       "icon": "gpu",
+       "label": "Boots the 1080 Ti machine"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "The whole card, from its log",
+     "caption": "UML components of the whole card, from its log: three netboot downloads checked, the overlay, the menu and the legacy BIOS boot code.",
+     "system": "run 6's card, sde",
+     "parts": [
+      {
+       "id": "xyz",
+       "label": "netboot.xyz 3.0.3",
+       "sub": "sums checked"
+      },
+      {
+       "id": "u26",
+       "label": "Ubuntu 26.04 netboot",
+       "sub": "sums checked"
+      },
+      {
+       "id": "u24",
+       "label": "Ubuntu 24.04 netboot",
+       "sub": "sums checked"
+      },
+      {
+       "id": "ovl",
+       "label": "starter overlay",
+       "sub": "written"
+      },
+      {
+       "id": "grub",
+       "label": "grub.cfg",
+       "sub": "both kernels"
+      },
+      {
+       "id": "bios",
+       "label": "legacy BIOS",
+       "sub": "sector 0, p1 active"
+      },
+      {
+       "id": "safe",
+       "label": "safe to remove",
+       "sub": "/dev/sde"
+      }
+     ],
+     "links": [
+      {
+       "from": "xyz",
+       "to": "grub"
+      },
+      {
+       "from": "u26",
+       "to": "grub"
+      },
+      {
+       "from": "u24",
+       "to": "grub"
+      },
+      {
+       "from": "ovl",
+       "to": "safe"
+      },
+      {
+       "from": "grub",
+       "to": "bios",
+       "label": "verified"
+      },
+      {
+       "from": "bios",
+       "to": "safe",
+       "label": "core.img"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Next",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Next: boot the card, count the passwords",
+     "caption": "Section VII's next steps: boot the card on the 1080 Ti machine to install Ubuntu, and count the passwords of a write from Linux.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "Boot the card"
+      },
+      {
+       "icon": "gpu",
+       "label": "The 1080 Ti machine"
+      },
+      {
+       "icon": "globe",
+       "label": "Install Ubuntu 24.04 LTS Server"
+      },
+      {
+       "icon": "key",
+       "label": "Count the passwords"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Discussion",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "What the Mac could not show",
+     "caption": "UML use cases of the difference: what the Mac does, and what saskatchewan did, with a FAT mount, a remembered password and folder modes.",
+     "system": "macOS and Linux, side by side",
+     "actors": [
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "side": "left"
+      },
+      {
+       "id": "sk",
+       "label": "saskatchewan",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "m1",
+       "label": "Mount FAT as the person"
+      },
+      {
+       "id": "m2",
+       "label": "sudo: per terminal"
+      },
+      {
+       "id": "m3",
+       "label": "Folders without setgid"
+      },
+      {
+       "id": "l1",
+       "label": "Mount FAT as root"
+      },
+      {
+       "id": "l2",
+       "label": "doas: per parent"
+      },
+      {
+       "id": "l3",
+       "label": "setgid folders in ~/code"
+      }
+     ],
+     "links": [
+      [
+       "mac",
+       "m1"
+      ],
+      [
+       "mac",
+       "m2"
+      ],
+      [
+       "mac",
+       "m3"
+      ],
+      [
+       "sk",
+       "l1"
+      ],
+      [
+       "sk",
+       "l2"
+      ],
+      [
+       "sk",
+       "l3"
+      ]
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Two lessons from the third cause",
+     "caption": "The two lessons of the third cause: test a cause before calling it found, and a test that disproves must reproduce the failure's conditions.",
+     "panels": [
+      {
+       "icon": "speaker",
+       "label": "A cause said aloud"
+      },
+      {
+       "icon": "check",
+       "label": "Test it before 'found'"
+      },
+      {
+       "icon": "target",
+       "label": "Reproduce the conditions"
+      },
+      {
+       "icon": "cross",
+       "label": "/tmp is not ~/code"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "bridges": [
+  {
+   "after": "*Fix* (`cb1a363`, `8016993`): mount with",
+   "done": "the first cause, a partition owned by root",
+   "next": "the second, about ten passwords",
+   "icon": "key"
+  },
+  {
+   "after": "**A right cause, a wrong test.**",
+   "done": "a right cause, wrongly withdrawn",
+   "next": "the fourth run's log",
+   "icon": "document"
+  },
+  {
+   "after": "*Fix:* on Linux the payload is copied",
+   "done": "the third cause, found and fixed",
+   "next": "a warning, and why it took a log",
+   "icon": "search"
+  },
+  {
+   "after": "The step gates read `/dev/tty`, not standard input",
+   "done": "what the build's log keeps",
+   "next": "the log and its trap, checked",
+   "icon": "check"
+  },
+  {
+   "after": "**4. `--uid 0 --gid 0` is bsdtar's.**",
+   "done": "GNU tar's spelling of the owner",
+   "next": "a good download, dropped by its check",
+   "icon": "globe"
+  },
+  {
+   "after": "After `36dece9` Paul typed the password more often",
+   "done": "a subshell is a new parent",
+   "next": "two changes, for one password",
+   "icon": "key"
+  }
+ ],
+ "corrections": [
+  {
+   "find": "failed command that ends it.",
+   "note": "The abstract counts the first three runs. The body numbers five causes: after the third (Section V), a fourth and a fifth, GNU tar's owner options and a checksum sent through doas, which the log named in run 5 (Section VI-A); the build stopped in runs 4 and 5 as well, and run 6 wrote a whole card (Section VI-C)."
+  },
+  {
+   "find": "That is the evidence of all three runs.",
+   "note": "Section III's table gives runs 1 and 2 to cause 1: the partition mounted by root and left empty, nothing copied. Of its three runs, only run 3 copied the payload in full and then stopped, as this cause does."
+  },
+  {
+   "find": "confirm the password count of a Linux write.",
+   "note": "Section VI-C reports both done: run 6 asked for the password once, and its card booted the 1080 Ti machine and installed Ubuntu 24.04 over the network."
+  }
+ ],
+ "update": "Later work used the card this report made. On 28 October, orrery's *A CUDA Node for the Fleet* records calber, the 1080 Ti machine, installed with Ubuntu 24.04.5 LTS by \"Install Ubuntu 24.04 LTS Server (network)\" from a Copal stick written on saskatchewan: the boot Section VII asked for. It draws this report's lesson from the other side: there, a step that printed nothing for five minutes was downloading at 7.7 MB a second. On 4 November, orrery's *An Old Server, Warm Again* booted Copal on a Supermicro X8DT3-LN4F, whose firmware is legacy BIOS only, from a stick make sd-pc wrote with GRUB's boot code in sector 0; it does not say on which machine the stick was written. No later report counts the passwords of another write from Linux."
+}
