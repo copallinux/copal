@@ -1,0 +1,2139 @@
+{
+ "name": "copal-pc-install",
+ "category": "copal",
+ "series_title": "Copal on a Real PC, Nine Attempts",
+ "one_line": "How a Copal USB stick that worked under UTM met two real PCs, and what each of nine attempts found and fixed, from Secure Boot to the graphics driver.",
+ "prereqs": [
+  "copal-lab",
+  "copal-integration"
+ ],
+ "keywords": [
+  "Secure Boot",
+  "UEFI",
+  "initramfs",
+  "sd_mod",
+  "lbu commit",
+  "disk choice",
+  "NVK",
+  "Hyprland"
+ ],
+ "tldr": "On its first real PCs, Copal's USB stick was refused by Secure Boot, because its GRUB is unsigned; could not see itself, because Alpine's netboot initramfs (347 modules) has no sd_mod; and saved its settings to /media/sda1 while it was mounted at /media/usb. Secure Boot was turned off, the other faults were fixed in the installer, and on a second PC the whole install finished in 20 minutes 43 seconds, with the desktop on an RTX 4060 Ti once NVK, Mesa's Vulkan driver, was added.",
+ "question": "Why did a Copal stick that installs cleanly under UTM fail on real PCs, and what did each fault need before a full install reached the desktop?",
+ "summary": "Copal's x86_64 path had only run under UTM on an Apple Silicon Mac. A stick written by make sd-pc, a 63.3 GB Mushkin, was booted on a 64-bit Intel PC in attempts 1 to 6 and on an MSI Aegis RS with an RTX 4060 Ti in attempts 7 and 8; attempts 0 and 2 failed on the Mac, on a checkout of the wrong repository and on a df line the writer could not parse. Secure Boot refused the stick because Alpine's GRUB carries no signature (its certificate table has size 0); the firmware's db held 4 keys in 304 bytes, 4 × 76, which fits four image hashes and no certificate, and Secure Boot was turned off. Alpine's netboot initramfs has 347 modules and no sd_mod, ahci or nvme, so the stick stayed a SCSI device and never became /dev/sda; Copal now takes initramfs-lts and modloop-lts from Alpine's standard ISO, 374 modules beside a byte-identical kernel, and refuses to write a stick whose initramfs lacks usb-storage, sd_mod and vfat. Stage 1 died at lbu commit because LBU_MEDIA was sda1 while Alpine had mounted the stick at /media/usb, and an empty exit status hid the cause as \"Illegal number\"; why the status was empty is still unexplained. A network check that passed on the stick's own repository now asks a remote mirror. On the second PC the new disk choice put root on an NVMe drive and left Windows read-only, and the install finished in 20 minutes 43 seconds; Hyprland then aborted in a loop, because nouveau draws OpenGL through zink on NVK and stage 17 installed no hardware Vulkan driver. After apk add mesa-vulkan-nouveau the desktop ran on the GPU at 3440 by 1440 and 100 Hz, and stage 17 now picks the Vulkan driver by the card's PCI vendor. Attempt 8 put root on the stick by a default; the list now has none, and a removable-disk screen stands before any erase, not yet run on hardware.",
+ "passes": [
+  {
+   "text": "Copal is a set of programs that makes a computer into a friendly desktop. Until now it had only been tried inside a pretend computer, one that runs as a program on the Mac. This time it went onto a little USB stick and into real computers, and real ones are pickier. The first one's guard at the door would not let in a program with no signature, so the guard was told to step aside. Then the computer could not see the stick it had started from, because a small helper it needed was missing; now Copal brings that helper along. Then it put its notes in the wrong drawer. On a second computer everything installed, but the picture would not start until the graphics card's own helper was added. Each fix went into Copal, so the next stick will not trip the same way.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A Copal stick meets a real PC",
+     "caption": "The big picture: a stick from the Mac goes into a real PC, which turns it away and cannot see it, until each fault is fixed.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "A stick from the Mac"
+      },
+      {
+       "icon": "computer",
+       "label": "A real PC"
+      },
+      {
+       "icon": "lock",
+       "label": "The guard says no"
+      },
+      {
+       "icon": "search",
+       "label": "Cannot see the stick"
+      },
+      {
+       "icon": "check",
+       "label": "Fixed, one by one"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Pretend computer, then real ones",
+     "caption": "A second picture: what passed in the pretend computer met new faults in real ones, and each fix went back into Copal.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Pretend PC: all fine"
+      },
+      {
+       "icon": "computer",
+       "label": "Real PC: new faults"
+      },
+      {
+       "icon": "wrench",
+       "label": "Each fix into Copal"
+      },
+      {
+       "icon": "gpu",
+       "label": "Desktop on a real card"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Three parties do the work: the Mac writes the stick with make sd-pc; the PC's firmware starts it; and Copal's installer, a series of numbered stages, sets the machine up, with the operator at the keyboard and the Mac reading logs from the stick, and later over SSH. A stick boots in steps. The firmware runs GRUB; GRUB loads Linux and a small starter system, the initramfs, which must find the stick as a disk and mount it. Then stage 1 saves the settings to the stick, stage 3 installs Copal onto a disk, and stage 17 sets up the graphics. Each step failed once on real hardware: Secure Boot refused the unsigned GRUB, the initramfs had no disk driver, stage 1 saved under the wrong name, stage 3 trusted a network check that passed with no network, and stage 17 had no Vulkan driver for the card. UTM could show none of them: its firmware, disk and graphics are all virtual.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the stick, and for what",
+     "caption": "UML use cases, the outside: the operator, the Mac, the PC's firmware and the Mac's SSH session, and what each does with the stick.",
+     "system": "Copal's PC stick and installer",
+     "actors": [
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "left"
+      },
+      {
+       "id": "fw",
+       "label": "the PC's firmware",
+       "side": "right"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "side": "right"
+      },
+      {
+       "id": "ssh",
+       "label": "the Mac, over SSH",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "sb",
+       "label": "Turn Secure Boot off"
+      },
+      {
+       "id": "stages",
+       "label": "Answer the stages"
+      },
+      {
+       "id": "disk",
+       "label": "Choose the root disk"
+      },
+      {
+       "id": "boot",
+       "label": "Boot the stick"
+      },
+      {
+       "id": "write",
+       "label": "Write the stick"
+      },
+      {
+       "id": "logs",
+       "label": "Read the logs"
+      }
+     ],
+     "links": [
+      [
+       "mac",
+       "write"
+      ],
+      [
+       "op",
+       "sb"
+      ],
+      [
+       "op",
+       "stages"
+      ],
+      [
+       "op",
+       "disk"
+      ],
+      [
+       "fw",
+       "boot"
+      ],
+      [
+       "ssh",
+       "logs"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From power on to the desktop",
+     "caption": "UML activity, one level in: the boot and the install, start to end, with the disk driver as the one decision.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Power on",
+       "kind": "start"
+      },
+      {
+       "id": "fw",
+       "label": "Firmware runs GRUB",
+       "kind": "action",
+       "sub": "Secure Boot off"
+      },
+      {
+       "id": "k",
+       "label": "Kernel and initramfs",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Disk driver in it?",
+       "kind": "decision"
+      },
+      {
+       "id": "std",
+       "label": "Standard ISO's initramfs",
+       "kind": "action"
+      },
+      {
+       "id": "sda",
+       "label": "Stick is a disk",
+       "kind": "action"
+      },
+      {
+       "id": "s1",
+       "label": "Stage 1 saves settings",
+       "kind": "action"
+      },
+      {
+       "id": "s3",
+       "label": "Stages 3 to 17",
+       "kind": "action",
+       "sub": "root disk, graphics"
+      },
+      {
+       "id": "e",
+       "label": "The desktop",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "fw"
+      },
+      {
+       "from": "fw",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "sda",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "std",
+       "label": "no"
+      },
+      {
+       "from": "std",
+       "to": "sda"
+      },
+      {
+       "from": "sda",
+       "to": "s1"
+      },
+      {
+       "from": "s1",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The firmware's db held S = n × (h + g + d) = 4 × (28 + 16 + 32) = 304 bytes, where n is the number of entries, h an EFI signature list's header, g its owner GUID and d one SHA-256 digest, all in bytes: four image hashes and no certificate. With no Platform Key the firmware is in Setup Mode and does not enforce. The netboot initramfs waited Δt = 8.260053 − 2.246700 ≈ 6.01 s for a disk that only sd_mod could make; the standard one has 374 modules against 347, beside a byte-identical kernel, and a pc stick is now written only if its module list M contains usb-storage, sd_mod and vfat. Stage 1 now sets LBU_MEDIA = m, where m is the directory under /media at which the boot medium is mounted, usb on a USB boot, not its device name. Stage 17 maps each card's PCI vendor v to a driver: 0x10de to mesa-vulkan-nouveau, 0x8086 to mesa-vulkan-intel, 0x1002 to mesa-vulkan-ati.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What goes onto the stick, and from where",
+     "caption": "UML components, two levels in: three Alpine downloads and the Mac's build become the stick the PC boots, with the pass's formulas.",
+     "system": "the stick and its sources",
+     "parts": [
+      {
+       "id": "nb",
+       "label": "netboot tarball",
+       "sub": "kernel 6.18.35-0-lts"
+      },
+      {
+       "id": "virt",
+       "label": "virt ISO",
+       "sub": "GRUB, bootx64.efi"
+      },
+      {
+       "id": "std",
+       "label": "standard ISO",
+       "sub": "initramfs, modloop"
+      },
+      {
+       "id": "mac",
+       "label": "make sd-pc",
+       "sub": "on the Mac"
+      },
+      {
+       "id": "stick",
+       "label": "the stick",
+       "sub": "COPALBOOT, p2"
+      },
+      {
+       "id": "fw",
+       "label": "PC firmware",
+       "sub": "AMI Aptio, UEFI"
+      },
+      {
+       "id": "init",
+       "label": "the installer",
+       "sub": "stages 1 to 17"
+      }
+     ],
+     "links": [
+      {
+       "from": "nb",
+       "to": "mac",
+       "label": "kernel"
+      },
+      {
+       "from": "virt",
+       "to": "mac",
+       "label": "GRUB"
+      },
+      {
+       "from": "std",
+       "to": "mac",
+       "label": "initramfs"
+      },
+      {
+       "from": "mac",
+       "to": "stick",
+       "label": "writes"
+      },
+      {
+       "from": "stick",
+       "to": "fw",
+       "label": "GRUB"
+      },
+      {
+       "from": "stick",
+       "to": "init",
+       "label": "runs"
+      }
+     ],
+     "formulas": [
+      [
+       "S = 4 × (28 + 16 + 32) = 304 B",
+       "the db: four hash entries, no certificate"
+      ],
+      [
+       "Δt = 8.260053 − 2.246700 ≈ 6.01 s",
+       "the wait for a disk that never came"
+      ],
+      [
+       "374 − 347 = 27 modules",
+       "the standard initramfs over netboot's"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Stage 1's save, message by message",
+     "caption": "UML sequence, the innermost level: the stick mounted as usb, the save looking under sda1, the lost status, and the fix.",
+     "lifelines": [
+      {
+       "id": "init",
+       "label": "Alpine's init"
+      },
+      {
+       "id": "s1",
+       "label": "stage 1"
+      },
+      {
+       "id": "lbu",
+       "label": "lbu"
+      },
+      {
+       "id": "wr",
+       "label": "the wrapper"
+      },
+      {
+       "id": "con",
+       "label": "the console"
+      }
+     ],
+     "messages": [
+      {
+       "from": "init",
+       "to": "s1",
+       "label": "stick at /media/usb"
+      },
+      {
+       "from": "s1",
+       "to": "lbu",
+       "label": "commit to sda1"
+      },
+      {
+       "from": "lbu",
+       "to": "s1",
+       "label": "/media/sda1 fails",
+       "reply": true
+      },
+      {
+       "from": "s1",
+       "to": "wr",
+       "label": "die; text kept in RAM"
+      },
+      {
+       "from": "wr",
+       "to": "con",
+       "label": "exit: Illegal number"
+      },
+      {
+       "from": "s1",
+       "to": "lbu",
+       "label": "fixed: commit to usb"
+      },
+      {
+       "from": "lbu",
+       "to": "s1",
+       "label": "apkovl saved",
+       "reply": true
+      },
+      {
+       "from": "wr",
+       "to": "con",
+       "label": "no status: exit 1"
+      }
+     ],
+     "formulas": [
+      [
+       "LBU_MEDIA = m, medium at /media/m",
+       "m is usb on a USB boot, vda1 in a VM"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Each attempt was read from what it left: the screen, photographed; the stick, brought back to the Mac; and, from attempt 7, the machine itself over SSH. The GRUB binary's certificate table was read from the cached BOOTX64.EFI, and the firmware's Key Management page was photographed. The netboot and standard initramfs files were unpacked on the Mac, their .ko files counted and their kernels compared byte for byte. The console's kernel timestamps were transcribed from a photo. Stage 1's failure was read from Alpine's own init and lbu and from the stick's copal.log; attempt 6 from the stick's copal.log, apkovl, copal-auto and copal-timings; attempt 7 from hyprland.log, the crash report and the installed packages. The disk choice and the removable-disk screen were run against sample data and a fake /sys; the disk choice also ran once on real disks, in attempt 7.",
+  "table": {
+   "head": [
+    "Measurement",
+    "Value",
+    "Section"
+   ],
+   "rows": [
+    [
+     "GRUB, BOOTX64.EFI",
+     "847,872 bytes, PE32+, certificate table size 0",
+     "III-B"
+    ],
+    [
+     "Firmware db",
+     "4 keys in 304 bytes; one hash entry is 28 + 16 + 32 = 76 bytes",
+     "III-B"
+    ],
+    [
+     "Stick detected, then mount failed",
+     "2.246700 s, then 8.260053 s",
+     "III-D"
+    ],
+    [
+     ".ko files in initramfs-lts",
+     "netboot 347, standard 374; kernels identical",
+     "III-D"
+    ],
+    [
+     "copal-disk.sh self-test",
+     "59 checks pass, macOS backend",
+     "III-D"
+    ],
+    [
+     "Attempt 7 install",
+     "20m 43s, build ecec76f0",
+     "III-I"
+    ],
+    [
+     "Hyprland restarts",
+     "every seven seconds; 35 runtime directories in six minutes",
+     "III-I"
+    ],
+    [
+     "Desktop after NVK",
+     "zink on NVK, DP-3 at 3440x1440@99.98Hz",
+     "III-I"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Kernel modules in each initramfs",
+    "caption": "Test data: the kernel modules in Alpine's netboot initramfs and in its standard one; only the standard has the disk drivers.",
+    "unit": ".ko files",
+    "bars": [
+     {
+      "label": "netboot",
+      "value": 347,
+      "note": "no sd_mod, ahci, nvme"
+     },
+     {
+      "label": "standard",
+      "value": 374,
+      "note": "sd_mod, ahci, nvme"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The first PC's disks, as Windows showed them",
+    "caption": "Test data: the seven disks of the first PC in its Windows view, Disk 0 holding Windows and six empty data volumes.",
+    "unit": "GB",
+    "bars": [
+     {
+      "label": "Disk 0",
+      "value": 1863,
+      "note": "Windows"
+     },
+     {
+      "label": "Volume 1",
+      "value": 119
+     },
+     {
+      "label": "Volume 2",
+      "value": 1907
+     },
+     {
+      "label": "Volume 3",
+      "value": 119
+     },
+     {
+      "label": "Volume 4",
+      "value": 1863
+     },
+     {
+      "label": "Volume 5",
+      "value": 931
+     },
+     {
+      "label": "Volume 6",
+      "value": 3726
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the module counts in the table above, and Fig. T2 a replay of the disk sizes in Section III-H. The report's own computed figures are the db's size, 4 × (28 + 16 + 32) = 304 bytes, which matches the firmware's reading exactly, and the time the initramfs waited, 8.260053 − 2.246700 ≈ 6.01 seconds, which the report calls six seconds."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three aims for a real PC",
+     "caption": "The big picture of Section I: write a stick on the Mac, boot a real PC, install to a desktop, and note what UTM never showed.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "Write the stick on the Mac"
+      },
+      {
+       "icon": "computer",
+       "label": "Boot real Intel hardware"
+      },
+      {
+       "icon": "check",
+       "label": "Install to a desktop"
+      },
+      {
+       "icon": "list",
+       "label": "Record what UTM hid"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The objective as a flow",
+     "caption": "UML activity of the objective: write, boot, run the stages, and record each place where real hardware differs from UTM.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "On the Mac",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "Write the stick",
+       "kind": "action",
+       "sub": "make sd-pc"
+      },
+      {
+       "id": "b",
+       "label": "Boot a real PC",
+       "kind": "action",
+       "sub": "64-bit Intel, UEFI"
+      },
+      {
+       "id": "st",
+       "label": "Run the stages",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Note what differs",
+       "kind": "action",
+       "sub": "from UTM"
+      },
+      {
+       "id": "e",
+       "label": "A desktop",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What went into the stick",
+     "caption": "UML components of the materials: three Alpine downloads become one stick, written on the Mac and booted on the PC.",
+     "system": "the materials",
+     "parts": [
+      {
+       "id": "nb",
+       "label": "netboot tarball",
+       "sub": "kernel 6.18.35-0-lts"
+      },
+      {
+       "id": "virt",
+       "label": "virt ISO",
+       "sub": "GRUB, PE32+"
+      },
+      {
+       "id": "std",
+       "label": "standard ISO",
+       "sub": "from attempt 4"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac",
+       "sub": "make sd-pc"
+      },
+      {
+       "id": "stick",
+       "label": "Mushkin stick",
+       "sub": "63.3 GB"
+      },
+      {
+       "id": "pc",
+       "label": "the PC",
+       "sub": "AMI Aptio, UEFI"
+      }
+     ],
+     "links": [
+      {
+       "from": "nb",
+       "to": "mac",
+       "label": "kernel"
+      },
+      {
+       "from": "virt",
+       "to": "mac",
+       "label": "GRUB"
+      },
+      {
+       "from": "std",
+       "to": "mac",
+       "label": "initramfs"
+      },
+      {
+       "from": "mac",
+       "to": "stick",
+       "label": "writes"
+      },
+      {
+       "from": "stick",
+       "to": "pc",
+       "label": "boots"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "One writer, one stick, two PCs",
+     "caption": "The machines: the Mac that writes, the stick, the first PC with seven disks, and the second with an RTX 4060 Ti.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Writer: an Apple Silicon Mac"
+      },
+      {
+       "icon": "usb",
+       "label": "Mushkin stick, 63.3 GB"
+      },
+      {
+       "icon": "computer",
+       "label": "PC 1: Intel, seven disks"
+      },
+      {
+       "icon": "gpu",
+       "label": "PC 2: MSI, RTX 4060 Ti"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. The hunt, attempt by attempt",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "How far each attempt got",
+     "caption": "UML states of the hunt: each fix let the next attempt get one step further, from the Mac to the desktop.",
+     "states": [
+      {
+       "id": "mac",
+       "label": "On the Mac",
+       "initial": true
+      },
+      {
+       "id": "fw",
+       "label": "PC firmware"
+      },
+      {
+       "id": "ird",
+       "label": "The initramfs"
+      },
+      {
+       "id": "s1",
+       "label": "Stage 1"
+      },
+      {
+       "id": "s3",
+       "label": "Stage 3"
+      },
+      {
+       "id": "desk",
+       "label": "The desktop",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "mac",
+       "to": "fw"
+      },
+      {
+       "from": "fw",
+       "to": "ird"
+      },
+      {
+       "from": "ird",
+       "to": "s1"
+      },
+      {
+       "from": "s1",
+       "to": "s3"
+      },
+      {
+       "from": "s3",
+       "to": "desk"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Nine attempts, two PCs",
+     "caption": "The big picture of Section III: nine attempts, two on the Mac, two at the boot, three in the stages, two on a second PC.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "0, 2: on the Mac"
+      },
+      {
+       "icon": "lock",
+       "label": "1, 3: the boot"
+      },
+      {
+       "icon": "gear",
+       "label": "4, 5, 6: the stages"
+      },
+      {
+       "icon": "gpu",
+       "label": "7, 8: a second PC"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Attempt 0 — `make sd-pc`: \"no make target\"",
+   "after": "**Cause.** The checkout had copal-tm's code",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Attempt 0: the wrong repository",
+     "caption": "UML sequence of attempt 0: a pull replaced Copal with copal-tm; the reflog and the moved repository brought it back.",
+     "lifelines": [
+      {
+       "id": "op",
+       "label": "the operator"
+      },
+      {
+       "id": "co",
+       "label": "the checkout"
+      },
+      {
+       "id": "or",
+       "label": "origin"
+      },
+      {
+       "id": "gh",
+       "label": "copallinux/copal"
+      }
+     ],
+     "messages": [
+      {
+       "from": "op",
+       "to": "co",
+       "label": "git pull"
+      },
+      {
+       "from": "or",
+       "to": "co",
+       "label": "copal-tm's history"
+      },
+      {
+       "from": "co",
+       "to": "op",
+       "label": "make: no rule",
+       "reply": true
+      },
+      {
+       "from": "op",
+       "to": "co",
+       "label": "reset from the reflog"
+      },
+      {
+       "from": "co",
+       "to": "gh",
+       "label": "origin repointed"
+      },
+      {
+       "from": "gh",
+       "to": "co",
+       "label": "119 newer commits",
+       "reply": true
+      },
+      {
+       "from": "co",
+       "to": "op",
+       "label": "main fast-forwarded",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Attempt 1 — first boot: Secure Boot violation",
+   "after": "The consequence is not obvious from the menus.",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "Secure Boot on this firmware",
+     "caption": "UML states of the firmware: enforcing in User Mode, not enforcing in Setup Mode with no Platform Key, and off, the route taken.",
+     "states": [
+      {
+       "id": "user",
+       "label": "User Mode: enforcing",
+       "initial": true
+      },
+      {
+       "id": "ref",
+       "label": "Copal's GRUB refused"
+      },
+      {
+       "id": "setup",
+       "label": "Setup Mode: no PK"
+      },
+      {
+       "id": "off",
+       "label": "Secure Boot off",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "user",
+       "to": "ref"
+      },
+      {
+       "from": "ref",
+       "to": "setup"
+      },
+      {
+       "from": "setup",
+       "to": "user",
+       "label": "Restore Factory Keys"
+      },
+      {
+       "from": "setup",
+       "to": "off"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Attempt 2 — rewriting the stick: the writer cannot find its own mount",
+   "after": "**Cause.** `macos_mount` in `tools/copal-disk.sh`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Attempt 2: the mount point from df",
+     "caption": "UML activity of attempt 2: the mount point read from df came back as the whole line, so the writer stopped; diskutil gives it whole.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Format the stick",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Read the mount from df",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Regex matches?",
+       "kind": "decision"
+      },
+      {
+       "id": "bad",
+       "label": "Whole line as mount",
+       "kind": "action"
+      },
+      {
+       "id": "stop",
+       "label": "Mount check fails",
+       "kind": "action"
+      },
+      {
+       "id": "fix",
+       "label": "Fix: diskutil info",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Mount point found",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "bad",
+       "label": "no"
+      },
+      {
+       "from": "bad",
+       "to": "stop"
+      },
+      {
+       "from": "stop",
+       "to": "fix",
+       "label": "the fix"
+      },
+      {
+       "from": "fix",
+       "to": "e"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Attempt 3 — Secure Boot off: `Mounting boot media: failed`",
+   "after": "**What is missing is one line.**",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From the USB port to a disk",
+     "caption": "UML components of attempt 3: every driver up to the SCSI core was there; without sd_mod there was no disk, so nothing to mount.",
+     "system": "the netboot initramfs",
+     "parts": [
+      {
+       "id": "x",
+       "label": "xHCI",
+       "sub": "xhci-hcd, xhci-pci"
+      },
+      {
+       "id": "us",
+       "label": "usb-storage",
+       "sub": "the stick as USB"
+      },
+      {
+       "id": "scsi",
+       "label": "SCSI core",
+       "sub": "scsi_mod"
+      },
+      {
+       "id": "sd",
+       "label": "sd_mod",
+       "sub": "missing in netboot"
+      },
+      {
+       "id": "dev",
+       "label": "/dev/sda1",
+       "sub": "never made"
+      },
+      {
+       "id": "m",
+       "label": "boot media",
+       "sub": "never mounted"
+      }
+     ],
+     "links": [
+      {
+       "from": "x",
+       "to": "us"
+      },
+      {
+       "from": "us",
+       "to": "scsi"
+      },
+      {
+       "from": "scsi",
+       "to": "sd"
+      },
+      {
+       "from": "sd",
+       "to": "dev"
+      },
+      {
+       "from": "dev",
+       "to": "m"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Attempt 4 — the stick boots; stage 1 dies at the commit",
+   "after": "`Illegal number:` with nothing after it means",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Attempt 4: the save to the wrong place",
+     "caption": "UML sequence of attempt 4: Alpine moved the stick to its usb name, the save looked under the device's name, and the status was lost.",
+     "lifelines": [
+      {
+       "id": "init",
+       "label": "Alpine's init"
+      },
+      {
+       "id": "s1",
+       "label": "stage 1"
+      },
+      {
+       "id": "lbu",
+       "label": "lbu"
+      },
+      {
+       "id": "wr",
+       "label": "the wrapper"
+      },
+      {
+       "id": "con",
+       "label": "the console"
+      }
+     ],
+     "messages": [
+      {
+       "from": "init",
+       "to": "s1",
+       "label": "stick at /media/usb"
+      },
+      {
+       "from": "s1",
+       "to": "lbu",
+       "label": "commit, medium sda1"
+      },
+      {
+       "from": "lbu",
+       "to": "s1",
+       "label": "/media/sda1 fails",
+       "reply": true
+      },
+      {
+       "from": "s1",
+       "to": "wr",
+       "label": "die; text in a RAM file"
+      },
+      {
+       "from": "wr",
+       "to": "con",
+       "label": "exit: Illegal number"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Attempt 5 — past stage 1, into the desktop",
+   "after": "Alpine is built on musl, not glibc",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Attempt 5: Brave on Alpine",
+     "caption": "UML activity of attempt 5: Brave's own installer is tried first and judged by its result; on Alpine it falls back to the Flatpak.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Browser: Brave",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Run Brave's script",
+       "kind": "action",
+       "sub": "size, sha256 logged"
+      },
+      {
+       "id": "d",
+       "label": "A brave command?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Use Brave's build",
+       "kind": "action"
+      },
+      {
+       "id": "fp",
+       "label": "Flatpak from Flathub",
+       "kind": "action",
+       "sub": "its own glibc"
+      },
+      {
+       "id": "e",
+       "label": "Brave installed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "fp",
+       "label": "no: musl"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "fp",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Attempt 6 — a machine with five drives and no network",
+   "after": "**Fix.** `require_network` takes each",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Attempt 6: a network check that means it",
+     "caption": "UML activity of attempt 6 as fixed: stage 3 formats nothing until a remote mirror answers; before, the stick's own repository was enough.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 3 begins",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Each remote line",
+       "kind": "action",
+       "sub": "http or https"
+      },
+      {
+       "id": "b",
+       "label": "Ask for APKINDEX",
+       "kind": "action",
+       "sub": "15-second timeout"
+      },
+      {
+       "id": "d",
+       "label": "A mirror answers?",
+       "kind": "decision"
+      },
+      {
+       "id": "f",
+       "label": "Fix the network",
+       "kind": "action",
+       "sub": "setup-apkrepos -1"
+      },
+      {
+       "id": "up",
+       "label": "apk update",
+       "kind": "action"
+      },
+      {
+       "id": "fmt",
+       "label": "Format, setup-disk",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Installed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "up",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      },
+      {
+       "from": "f",
+       "to": "a",
+       "label": "retry"
+      },
+      {
+       "from": "up",
+       "to": "fmt"
+      },
+      {
+       "from": "fmt",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. Design — root on one of the PC's own disks",
+   "after": "**As built.** New helpers in",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Stage 3's disk choice",
+     "caption": "UML activity of the design: survey, order, ask, confirm by name, lay out the disk, copy the boot files, then swap and the rest.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 3",
+       "kind": "start"
+      },
+      {
+       "id": "sv",
+       "label": "Survey the disks",
+       "kind": "action",
+       "sub": "blkid -p"
+      },
+      {
+       "id": "od",
+       "label": "Order: NVMe first",
+       "kind": "action"
+      },
+      {
+       "id": "ask",
+       "label": "Ask at the terminal",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Name typed back?",
+       "kind": "decision"
+      },
+      {
+       "id": "lay",
+       "label": "GPT: EFI and root",
+       "kind": "action"
+      },
+      {
+       "id": "boot",
+       "label": "Copy the boot files",
+       "kind": "action",
+       "sub": "firmware entry first"
+      },
+      {
+       "id": "sw",
+       "label": "Swap, other volumes",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Installed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "sv"
+      },
+      {
+       "from": "sv",
+       "to": "od"
+      },
+      {
+       "from": "od",
+       "to": "ask"
+      },
+      {
+       "from": "ask",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "lay",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "ask",
+       "label": "no"
+      },
+      {
+       "from": "lay",
+       "to": "boot"
+      },
+      {
+       "from": "boot",
+       "to": "sw"
+      },
+      {
+       "from": "sw",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "I. Attempt 7 — a different computer",
+   "after": "**Cause.** Since Mesa 25.1, nouveau",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Why Hyprland had no screen",
+     "caption": "UML components of attempt 7: on this card OpenGL runs through zink on NVK, and NVK was the one part not installed.",
+     "system": "the graphics stack",
+     "parts": [
+      {
+       "id": "hy",
+       "label": "Hyprland",
+       "sub": "v0.54.3"
+      },
+      {
+       "id": "aq",
+       "label": "Aquamarine",
+       "sub": "the renderer"
+      },
+      {
+       "id": "egl",
+       "label": "EGL",
+       "sub": "Mesa 26.1.6"
+      },
+      {
+       "id": "zink",
+       "label": "zink",
+       "sub": "OpenGL on Vulkan"
+      },
+      {
+       "id": "nvk",
+       "label": "NVK",
+       "sub": "not installed"
+      },
+      {
+       "id": "nv",
+       "label": "nouveau",
+       "sub": "kernel driver"
+      },
+      {
+       "id": "card",
+       "label": "RTX 4060 Ti",
+       "sub": "AD106"
+      }
+     ],
+     "links": [
+      {
+       "from": "hy",
+       "to": "aq"
+      },
+      {
+       "from": "aq",
+       "to": "egl",
+       "label": "eglInitialize"
+      },
+      {
+       "from": "egl",
+       "to": "zink",
+       "label": "OpenGL"
+      },
+      {
+       "from": "zink",
+       "to": "nvk",
+       "label": "Vulkan"
+      },
+      {
+       "from": "nvk",
+       "to": "nv"
+      },
+      {
+       "from": "nv",
+       "to": "card"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "J. Attempt 8 — the install went onto the stick",
+   "after": "**Fix.** Enter no longer has a default",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Attempt 8 as fixed: no default disk",
+     "caption": "UML activity of attempt 8 as fixed: Enter chooses nothing, and a stick or USB root must be named at the keyboard before any erase.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Root on which disk?",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "What was typed?",
+       "kind": "decision"
+      },
+      {
+       "id": "re",
+       "label": "Enter: ask again",
+       "kind": "action"
+      },
+      {
+       "id": "gate",
+       "label": "Removable-disk screen",
+       "kind": "action"
+      },
+      {
+       "id": "d2",
+       "label": "Name typed back?",
+       "kind": "decision"
+      },
+      {
+       "id": "go",
+       "label": "Erase and install",
+       "kind": "action"
+      },
+      {
+       "id": "stop",
+       "label": "Stop, nothing erased",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Stage 3 ends",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "re",
+       "label": "Enter"
+      },
+      {
+       "from": "re",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "gate",
+       "label": "stick or USB"
+      },
+      {
+       "from": "d",
+       "to": "go",
+       "label": "internal disk"
+      },
+      {
+       "from": "gate",
+       "to": "d2"
+      },
+      {
+       "from": "d2",
+       "to": "go",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "stop",
+       "label": "no"
+      },
+      {
+       "from": "go",
+       "to": "e"
+      },
+      {
+       "from": "stop",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results so far",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The milestones in the table",
+     "caption": "The milestones in Table IV: the stick first booted in attempt 4, stage 1 saved in attempt 6, and attempt 7 reached the desktop.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "4: the stick boots"
+      },
+      {
+       "icon": "disk",
+       "label": "6: stage 1 saved"
+      },
+      {
+       "icon": "check",
+       "label": "7: full install"
+      },
+      {
+       "icon": "gpu",
+       "label": "7: desktop on the GPU"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Where the nine attempts ended",
+     "caption": "Results: of nine attempts, two ended on the Mac, two at the boot, three in the install stages and two at the desktop.",
+     "unit": "attempts",
+     "bars": [
+      {
+       "label": "The Mac",
+       "value": 2,
+       "note": "0 and 2"
+      },
+      {
+       "label": "The boot",
+       "value": 2,
+       "note": "1 and 3"
+      },
+      {
+       "label": "The stages",
+       "value": 3,
+       "note": "4, 6 and 8"
+      },
+      {
+       "label": "The desktop",
+       "value": 2,
+       "note": "5 and 7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three questions in the discussion",
+     "caption": "The big picture of Section V: the way past Secure Boot, whether the drive needs formatting, and what the emulator could never show.",
+     "panels": [
+      {
+       "icon": "lock",
+       "label": "Which way past Secure Boot?"
+      },
+      {
+       "icon": "disk",
+       "label": "Format the drive?"
+      },
+      {
+       "icon": "search",
+       "label": "What UTM cannot catch"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who does what in a PC install",
+     "caption": "UML use cases of the discussion: the operator, the firmware and the build, and what each does in a PC install.",
+     "system": "a Copal PC install",
+     "actors": [
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "left"
+      },
+      {
+       "id": "fw",
+       "label": "the firmware",
+       "side": "right"
+      },
+      {
+       "id": "build",
+       "label": "the build",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "off",
+       "label": "Turn Secure Boot off"
+      },
+      {
+       "id": "keep",
+       "label": "Keep the internal drive"
+      },
+      {
+       "id": "restore",
+       "label": "Restore Factory Keys later"
+      },
+      {
+       "id": "boot",
+       "label": "Run the unsigned GRUB"
+      },
+      {
+       "id": "check",
+       "label": "Check the initramfs"
+      }
+     ],
+     "links": [
+      [
+       "op",
+       "off"
+      ],
+      [
+       "op",
+       "keep"
+      ],
+      [
+       "op",
+       "restore"
+      ],
+      [
+       "fw",
+       "boot"
+      ],
+      [
+       "build",
+       "check"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Three ways past Secure Boot",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three routes past Secure Boot",
+     "caption": "The three routes past Secure Boot: off and left off works; back on stops the stick; enrolling a hash is untested.",
+     "panels": [
+      {
+       "icon": "power",
+       "label": "1: off, left off: works"
+      },
+      {
+       "icon": "cross",
+       "label": "2: back on: stick stops"
+      },
+      {
+       "icon": "search",
+       "label": "3: enroll a hash: untested"
+      },
+      {
+       "icon": "check",
+       "label": "Here: route 1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The internal drive does not need formatting",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "No need to format the drive",
+     "caption": "As first designed, the install wrote only to the stick, so the PC's internal drive needed no formatting.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "Plan: format the drive"
+      },
+      {
+       "icon": "usb",
+       "label": "Stage 3 formats the stick"
+      },
+      {
+       "icon": "shield",
+       "label": "No stage writes the drive"
+      },
+      {
+       "icon": "check",
+       "label": "Back up; no format"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What UTM could not have caught",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the emulator proves, and what it cannot",
+     "caption": "UML components of this subsection: the emulator proves the installer's logic, the real PC its boot path, and a build check guards fault 4.",
+     "system": "where each fault can be seen",
+     "parts": [
+      {
+       "id": "utm",
+       "label": "UTM machine",
+       "sub": "virtio disk, no SB"
+      },
+      {
+       "id": "logic",
+       "label": "installer logic",
+       "sub": "proved in UTM"
+      },
+      {
+       "id": "pc",
+       "label": "real PC",
+       "sub": "USB, Secure Boot"
+      },
+      {
+       "id": "path",
+       "label": "boot path",
+       "sub": "met on real PCs"
+      },
+      {
+       "id": "chk",
+       "label": "build check",
+       "sub": "three modules"
+      }
+     ],
+     "links": [
+      {
+       "from": "utm",
+       "to": "logic",
+       "label": "proves"
+      },
+      {
+       "from": "pc",
+       "to": "path",
+       "label": "tests"
+      },
+      {
+       "from": "chk",
+       "to": "path",
+       "label": "guards"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Open items",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who the open items are for",
+     "caption": "UML use cases of the open items: what the operator still does at the PC, and what the installer should still learn.",
+     "system": "the open items",
+     "actors": [
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "left"
+      },
+      {
+       "id": "inst",
+       "label": "the installer",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "boot",
+       "label": "Rewrite and boot the stick"
+      },
+      {
+       "id": "rec",
+       "label": "Record make and model"
+      },
+      {
+       "id": "keys",
+       "label": "Restore Factory Keys"
+      },
+      {
+       "id": "brave",
+       "label": "Skip Brave's script"
+      },
+      {
+       "id": "loop",
+       "label": "Stop the restart loop"
+      },
+      {
+       "id": "label",
+       "label": "Clean volume labels"
+      }
+     ],
+     "links": [
+      [
+       "op",
+       "boot"
+      ],
+      [
+       "op",
+       "rec"
+      ],
+      [
+       "op",
+       "keys"
+      ],
+      [
+       "inst",
+       "brave"
+      ],
+      [
+       "inst",
+       "loop"
+      ],
+      [
+       "inst",
+       "label"
+      ]
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What is left to do",
+     "caption": "The rest of Section VI: commit the work, prove a fresh install needs no manual step, and perhaps sign the boot later.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Commit the changes"
+      },
+      {
+       "icon": "usb",
+       "label": "Fresh stick, no manual step"
+      },
+      {
+       "icon": "key",
+       "label": "Optional: a signed UKI"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Conclusion, so far",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two faults at the boot boundary",
+     "caption": "The conclusion: an emulator that shares no hardware, two faults at the boot boundary, a setting for one and Alpine's own file for the other.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Emulator: no real hardware"
+      },
+      {
+       "icon": "lock",
+       "label": "Unsigned GRUB: a setting"
+      },
+      {
+       "icon": "box",
+       "label": "No disk driver: standard file"
+      },
+      {
+       "icon": "shield",
+       "label": "Build check: never again"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The boot boundary, in time",
+     "caption": "UML sequence of the boot boundary: firmware to GRUB to kernel to initramfs to stick, where both of the first faults sat.",
+     "lifelines": [
+      {
+       "id": "fw",
+       "label": "firmware"
+      },
+      {
+       "id": "grub",
+       "label": "GRUB"
+      },
+      {
+       "id": "k",
+       "label": "kernel"
+      },
+      {
+       "id": "ird",
+       "label": "initramfs"
+      },
+      {
+       "id": "stick",
+       "label": "the stick"
+      }
+     ],
+     "messages": [
+      {
+       "from": "fw",
+       "to": "grub",
+       "label": "run, Secure Boot off"
+      },
+      {
+       "from": "grub",
+       "to": "k",
+       "label": "load vmlinuz-lts"
+      },
+      {
+       "from": "k",
+       "to": "ird",
+       "label": "unpack initramfs-lts"
+      },
+      {
+       "from": "ird",
+       "to": "stick",
+       "label": "sd_mod: a disk"
+      },
+      {
+       "from": "stick",
+       "to": "ird",
+       "label": "mounted",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "Six faults have been found so far, two of them on the Mac:",
+   "note": "Section III records at least two more faults than the six listed here: the network check that passed with no network (attempt 6, Section III-G) and the disk list whose default was the stick (attempt 8, Section III-J), both fixed. Fault 6 in this list is attempt 7's."
+  },
+  {
+   "find": "so `sda`–`sde` are other disks.",
+   "note": "The heading of Section III-G and Table IV call this a five-drive machine, from sda to sde, while Section II and Section III-H, from the operator's Windows screenshot, give the PC of attempts 1 to 6 seven disks: Disk 0 and six data volumes. The report does not reconcile the two counts."
+  },
+  {
+   "find": "because one of these disks is 3.7 TB.",
+   "note": "Windows' Disk Management counts in binary units, as the matches in Section III-I show (a 2 TB drive is its 1863 GB): its 3726 GB disk is 3726 GiB, which is 3.64 TiB or about 4.0 TB (3726 × 1.0737 ≈ 4,001 GB), the Crucial P3 4 TB, not 3.7 TB in either unit. The choice of GPT is unaffected."
+  },
+  {
+   "find": "first PC's Disk Management view (III-G).",
+   "note": "The Disk Management view, the operator's Windows screenshot, is described in Section III-H, not III-G."
+  },
+  {
+   "find": "directories in six minutes.",
+   "note": "At one restart every seven seconds, six minutes hold about 51 restarts (360 ÷ 7 ≈ 51.4); 35 in six minutes is one about every 10.3 seconds (360 ÷ 35). The two figures do not agree, and the report does not say which is approximate."
+  },
+  {
+   "find": "and the finished system is the stick.",
+   "note": "Section III-H, later in this report, changed this: stage 3 can now put root on one of the PC's own disks, once its name is typed back, and in attempt 7 root went onto an NVMe drive. This section describes the install before that design."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "**Fix.** The Copal history (233 commits",
+   "done": "the Copal history restored",
+   "next": "a wrong claim, then corrected",
+   "icon": "loop"
+  },
+  {
+   "after": "`docs/copal-handbook.md` already says Secure Boot",
+   "done": "the unsigned GRUB, refused",
+   "next": "what the firmware's own pages show",
+   "icon": "camera"
+  },
+  {
+   "after": "- **With no PK, Secure Boot is not enforcing.**",
+   "done": "the keys the firmware holds now",
+   "next": "what restoring them would do",
+   "icon": "key"
+  },
+  {
+   "after": "**What is missing is one line.**",
+   "done": "a stick seen, but never a disk",
+   "next": "why sd_mod is missing",
+   "icon": "search"
+  },
+  {
+   "after": "This is a deliberate choice by Alpine",
+   "done": "why netboot has no disk driver",
+   "next": "a misreading, then the fixes",
+   "icon": "wrench"
+  },
+  {
+   "after": "The kernels are byte-identical, so the standard",
+   "done": "the standard initramfs, taken as a pair",
+   "next": "the build step that fetches it",
+   "icon": "box"
+  },
+  {
+   "after": "The 32-bit `pc32` payload has the same gap",
+   "done": "the fix, for 64 and 32 bits",
+   "next": "an older fault found on the way",
+   "icon": "bug"
+  },
+  {
+   "after": "`Illegal number:` with nothing after it means",
+   "done": "an empty status hid the fault",
+   "next": "two faults, and two oddities",
+   "icon": "search"
+  },
+  {
+   "after": "**Asked for at the PC, then overtaken.**",
+   "done": "the PC's answers, overtaken",
+   "next": "the diagnosis, from Alpine's code",
+   "icon": "code"
+  },
+  {
+   "after": "The progress screen's output is not in `copal.log`.",
+   "done": "what the stick's own files say",
+   "next": "a network check that passed wrongly",
+   "icon": "network"
+  },
+  {
+   "after": "**Why.** Until now a Copal PC was the stick",
+   "done": "why root should leave the stick",
+   "next": "four decisions, then the design",
+   "icon": "disk"
+  },
+  {
+   "after": "1. **Survey.** Each whole disk in",
+   "done": "the eight steps as built",
+   "next": "what was checked so far",
+   "icon": "check"
+  },
+  {
+   "after": "**The disk choice worked (III-H, first run on real disks).**",
+   "done": "the disk choice, on real disks",
+   "next": "a desktop that would not start",
+   "icon": "gpu"
+  },
+  {
+   "after": "The crash report (`~/.cache/hyprland/",
+   "done": "what SSH showed: no renderer",
+   "next": "the cause: no Vulkan driver",
+   "icon": "gpu"
+  },
+  {
+   "after": "**Cause.** Stage 3's disk list had a default",
+   "done": "how root landed on the stick",
+   "next": "a picker with no default",
+   "icon": "usb"
+  },
+  {
+   "after": "**Route 2 is the one to be careful of.**",
+   "done": "why route 2 fails",
+   "next": "route 3, plausible but untested",
+   "icon": "key"
+  }
+ ],
+ "update": "Later reports carried this one forward. On 27 October, *Legacy BIOS from a Mac* made one PC stick boot both ways, with GRUB's BIOS boot code in sector 0, installed a legacy-BIOS PC to its own disk, and found why four machines in a row were called saskatchewan, the hostname of attempt 4: the name was fixed on the stick when it was written. That day *Writing a Card from Linux* ran make sd-pc on saskatchewan itself, and *Two Machines Called Saskatchewan* names it the census machine at 192.168.8.235, the address of attempt 7's PC. On 4 November, orrery's *An Old Server, Warm Again* booted Copal from such a stick on a board with no UEFI. On 8 November, *Every Part's Firmware* found saskatchewan's MSI board on BIOS B.D3, with BDA available. On 4 December, *Alpine CUDA Mode* blocked nouveau on saskatchewan and ran its RTX 4060 Ti under NVIDIA's open module and CUDA 12.9; while that mode is on, the screen is text only, so attempt 7's desktop on NVK is set aside there. No later report records attempt 8's removable-disk screen run on hardware, or the first PC's factory keys restored."
+}
