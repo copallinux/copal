@@ -1,0 +1,2248 @@
+{
+ "name": "copal-visual-debugging",
+ "category": "copal",
+ "series_title": "Debugging the Guest Desktop Visually",
+ "one_line": "How a Copal guest under UTM was debugged from inside by measuring its own screenshots: a color-management pass that drew bars black, a bar module that spun a CPU, and a patchy window left to the host.",
+ "prereqs": [
+  "copal-lab"
+ ],
+ "keywords": [
+  "Hyprland",
+  "llvmpipe",
+  "virgl",
+  "waybar",
+  "color management",
+  "grim",
+  "ImageMagick",
+  "UTM"
+ ],
+ "tldr": "Two of three faults on a Copal guest under UTM were found by measuring the compositor's own screenshots and fixed without a restart: Hyprland's color-management pass drew translucent bars black on llvmpipe (1 color in the bar strip, 610 with the pass off), and waybar's custom/menu module spun at 100 % of a CPU (0 % made static). The guest draws in software because Alpine's Mesa has no virgl driver; the patchy host window was left open.",
+ "question": "Why did a Copal guest under UTM show black rectangles, a bar at 100 % of a CPU and a host window that refreshed only in patches, and how can each be found from inside the guest?",
+ "summary": "A Copal aarch64 guest (Alpine 3.24.1, Hyprland 0.54.3, Mesa 26.1.6) under UTM on an Apple Silicon Mac showed three faults at its first desktop login. Each was located from inside the guest: grim asked Hyprland for the frame it composes, ImageMagick counted the colors in it, and two reads of /proc/PID/stat gave each process's CPU. Every frame is drawn on the CPU by llvmpipe: the host offers virgl, but Alpine builds Mesa without the virgl driver on every architecture, so Hyprland sat at 100–130 % CPU with a busy terminal and at 3 % with it off-screen. The black bar was Hyprland's color-management pass: the bar strip held 1 color, black, with it on and 610 with it off. The spinning bar was waybar's custom/menu module, exec with \"interval\": \"once\": 100 % of a CPU in every bisected pair that held it, 0 % as a static format. Both fixes went into the user's own files without a restart; after them, waybar used 0 % and Hyprland about 55 %. The patchy host window never showed in a grim capture, so its fault lies after the compositor; it was left open, with a five-step procedure and a probe to run after every restart. Two later sections add a clipboard relay between the Mac and the guest, since folded into copal-clip, and terminal colors for each theme at alpha 0.9, at a cost under 1 % of a core.",
+ "passes": [
+  {
+   "text": "Think of a computer living inside another computer, like a dollhouse inside a real house. The little computer's screen had three problems. The strip across the top, where its buttons should be, was just black. One small program kept running in circles, never resting, and tired the computer out. And the big computer's window showed the little screen only in patches. We could not look at that window, so we asked the little computer to take a photo of what it was drawing, and we counted the colors in the photo: only one color means a black block. Two of the problems were inside the little computer, and we fixed them by turning off one switch and making one program simpler. The third is outside, in the big computer, and is still being tested.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three faults on one guest desktop",
+     "caption": "The big picture: a Copal guest inside a Mac shows three faults; two are fixed inside it, and one is still open.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "A computer inside a Mac"
+      },
+      {
+       "icon": "cross",
+       "label": "Black blocks on top"
+      },
+      {
+       "icon": "cpu",
+       "label": "A bar spinning a CPU"
+      },
+      {
+       "icon": "film",
+       "label": "A window drawn in patches"
+      },
+      {
+       "icon": "check",
+       "label": "Two fixed, one open"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Seeing from inside",
+     "caption": "A second picture: the guest photographs its own screen, counts the colors, and keeps only the change the counting proved.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "Ask for a screenshot"
+      },
+      {
+       "icon": "search",
+       "label": "Count its colors"
+      },
+      {
+       "icon": "flag",
+       "label": "One color: a block"
+      },
+      {
+       "icon": "gear",
+       "label": "Flip a switch, measure"
+      },
+      {
+       "icon": "check",
+       "label": "Keep what was proved"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The guest is Copal, an Alpine Linux machine running in UTM on an Apple Silicon Mac. Hyprland, its compositor, gathers every window and bar into one frame and hands it to the host; waybar draws the top bar; Mesa's llvmpipe paints every pixel on the CPU, because Alpine's Mesa has no driver for virgl, the host's offer of 3D. The agent worked over a text channel and could not see the Mac's window, so it asked Hyprland for screenshots with grim and measured them with ImageMagick. Anything wrong in a screenshot is the guest's fault; anything the host shows that the screenshot does not is the host's. Each guess was tested by flipping one setting live, measuring, and flipping it back. Two faults were the guest's: the color-management pass blacked out the bar, and one waybar module spun a CPU. Both were fixed in the user's own files. The patchy window is the host's, left to a procedure.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the guest's desktop, and for what",
+     "caption": "UML use cases, the outside: the agent captures, measures, toggles and probes from inside; the user watches the host window and changes its card.",
+     "system": "the Copal guest desktop",
+     "actors": [
+      {
+       "id": "agent",
+       "label": "the agent",
+       "side": "left"
+      },
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "cap",
+       "label": "Capture the composed frame"
+      },
+      {
+       "id": "meas",
+       "label": "Measure pixels and CPU"
+      },
+      {
+       "id": "tog",
+       "label": "Toggle, measure, revert"
+      },
+      {
+       "id": "probe",
+       "label": "Probe after a restart"
+      },
+      {
+       "id": "watch",
+       "label": "Watch the host window"
+      },
+      {
+       "id": "card",
+       "label": "Change the display card"
+      }
+     ],
+     "links": [
+      [
+       "agent",
+       "cap"
+      ],
+      [
+       "agent",
+       "meas"
+      ],
+      [
+       "agent",
+       "tog"
+      ],
+      [
+       "agent",
+       "probe"
+      ],
+      [
+       "user",
+       "watch"
+      ],
+      [
+       "user",
+       "card"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a fault seen to a fix kept",
+     "caption": "UML activity, one level in: capture, then ask whether the fault is in the capture; a guest fault is measured, toggled and kept, a host fault goes to a procedure.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Fault seen",
+       "kind": "start"
+      },
+      {
+       "id": "c",
+       "label": "Capture",
+       "kind": "action",
+       "sub": "grim"
+      },
+      {
+       "id": "d",
+       "label": "In the capture?",
+       "kind": "decision"
+      },
+      {
+       "id": "m",
+       "label": "Measure",
+       "kind": "action",
+       "sub": "magick, /proc"
+      },
+      {
+       "id": "t",
+       "label": "Toggle, revert",
+       "kind": "action",
+       "sub": "hyprctl keyword"
+      },
+      {
+       "id": "p",
+       "label": "Persist the proof",
+       "kind": "action",
+       "sub": "local.conf"
+      },
+      {
+       "id": "h",
+       "label": "Host procedure",
+       "kind": "action",
+       "sub": "five steps"
+      },
+      {
+       "id": "r",
+       "label": "Record",
+       "kind": "action",
+       "sub": "the probe"
+      },
+      {
+       "id": "e",
+       "label": "Logged",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "label": "yes: guest"
+      },
+      {
+       "from": "d",
+       "to": "h",
+       "label": "no: host"
+      },
+      {
+       "from": "m",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "r"
+      },
+      {
+       "from": "h",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The virtio-gpu device offers bit 0, VIRGL, and bit 1, EDID, but not bits 3 and 4, RESOURCE_BLOB and CONTEXT_INIT; Alpine's Mesa builds no virgl driver, so EGL falls back to llvmpipe. U = (b − a) ÷ 3 percent, where U is a process's share of one CPU and a and b are its utime plus stime, in hundredths of a second, read 3 s apart. A region is a flat block when k = 1, where k is ImageMagick's count of colors: the bar strip gave k = 1 with render:cm_enabled at 1 and k = 610 at 0. A premultiplied buffer stores S = α × C, where S is the stored value, C a color channel and α the alpha: the terminal's pale gray, 234 a channel, at α = 0.2 is stored as 46. A frame's budget is t = 1000 ÷ f milliseconds, where f is the refresh rate: 13.3 ms at 75 Hz.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts, from the bar to the Mac's window",
+     "caption": "UML components, two levels in: the bar, the compositor, Mesa, the kernel driver and the host, with the tools that measured them.",
+     "parts": [
+      {
+       "id": "bar",
+       "label": "waybar",
+       "sub": "custom/menu"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "cm pass on"
+      },
+      {
+       "id": "mesa",
+       "label": "Mesa",
+       "sub": "llvmpipe, no virgl"
+      },
+      {
+       "id": "kern",
+       "label": "virtio_gpu",
+       "sub": "/dev/dri/card0"
+      },
+      {
+       "id": "host",
+       "label": "UTM on the Mac",
+       "sub": "offers VIRGL"
+      },
+      {
+       "id": "grim",
+       "label": "grim, magick",
+       "sub": "colors in a region"
+      },
+      {
+       "id": "proc",
+       "label": "/proc/PID/stat",
+       "sub": "fields 14 and 15"
+      }
+     ],
+     "links": [
+      {
+       "from": "bar",
+       "to": "hypr",
+       "label": "layer"
+      },
+      {
+       "from": "hypr",
+       "to": "mesa",
+       "label": "EGL on GBM"
+      },
+      {
+       "from": "mesa",
+       "to": "kern",
+       "label": "frames on the CPU"
+      },
+      {
+       "from": "kern",
+       "to": "host",
+       "label": "damage"
+      },
+      {
+       "from": "hypr",
+       "to": "grim",
+       "label": "frame"
+      },
+      {
+       "from": "hypr",
+       "to": "proc",
+       "label": "its CPU ticks"
+      }
+     ],
+     "formulas": [
+      [
+       "U = (b − a) ÷ 3 %",
+       "CPU over 3 s; a, b: utime + stime in ticks"
+      ],
+      [
+       "k = 1 → a flat block",
+       "k: the distinct colors in a region"
+      ],
+      [
+       "S = α × C",
+       "premultiplied: stored value, alpha, channel"
+      ]
+     ],
+     "system": "the Copal guest"
+    },
+    {
+     "kind": "sequence",
+     "title": "One live toggle, measured",
+     "caption": "UML sequence, the innermost level: one guess tested in seconds, by toggling the pass, capturing the bar strip, counting its colors and reverting.",
+     "lifelines": [
+      {
+       "id": "agent",
+       "label": "the agent"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "grim",
+       "label": "grim"
+      },
+      {
+       "id": "magick",
+       "label": "magick"
+      }
+     ],
+     "messages": [
+      {
+       "from": "agent",
+       "to": "hypr",
+       "label": "cm_enabled 0"
+      },
+      {
+       "from": "agent",
+       "to": "grim",
+       "label": "capture the bar strip"
+      },
+      {
+       "from": "grim",
+       "to": "hypr",
+       "label": "ask for the frame"
+      },
+      {
+       "from": "hypr",
+       "to": "grim",
+       "label": "the composed frame",
+       "reply": true
+      },
+      {
+       "from": "agent",
+       "to": "magick",
+       "label": "count the colors"
+      },
+      {
+       "from": "magick",
+       "to": "agent",
+       "label": "k = 610",
+       "reply": true
+      },
+      {
+       "from": "agent",
+       "to": "hypr",
+       "label": "cm_enabled 1: revert"
+      }
+     ],
+     "formulas": [
+      [
+       "t = 1000 ÷ f",
+       "a frame's budget in ms; f the refresh rate"
+      ],
+      [
+       "k = 1 at cm 1; k = 610 at cm 0",
+       "the bar strip's colors, measured"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Every number was measured inside the guest, on the live desktop, on 2 September 2026. Colors in a region were counted by ImageMagick, how many and which one dominates, in grim's captures of the bar strip, the top 1280 by 26 pixels, and of the clock. A process's CPU was read from utime plus stime in /proc/PID/stat, twice, 3 s apart (6 s in Section XI), in ticks of 100 a second. waybar was bisected with one-module and two-module configs made from the real one, three seconds each; each Hyprland option was toggled live, measured and reverted. The probe's summary lines at 09:52, 10:08 and 10:14 are the restart log.",
+  "table": {
+   "head": [
+    "What was measured",
+    "First",
+    "Second"
+   ],
+   "rows": [
+    [
+     "Colors in the bar strip: cm on, then cm off",
+     "1, #000000",
+     "610, #181818"
+    ],
+    [
+     "waybar, main bar: as shipped, then static menu",
+     "100 %",
+     "0 %"
+    ],
+    [
+     "Hyprland, terminal busy: before, then after the fixes",
+     "100–130 %",
+     "~55 %"
+    ],
+    [
+     "Hyprland: terminal busy, then off-screen",
+     "100–130 %",
+     "3 %"
+    ],
+    [
+     "Hyprland: damage tracking 2, then 0",
+     "53 %",
+     "198 %"
+    ],
+    [
+     "Hyprland, cm off: blur on, then off",
+     "53 %",
+     "69 %, within noise"
+    ],
+    [
+     "Hyprland ticks in 6 s: foot alpha 1.0, then 0.8",
+     "4",
+     "0"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Colors in the bar strip, four live toggles",
+    "caption": "Test data: colors in the bar strip at each live toggle; with the color-management pass on, one color, black.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "cm on, blur on",
+      "value": 1,
+      "note": "#000000"
+     },
+     {
+      "label": "cm on, blur off",
+      "value": 1,
+      "note": "#000000"
+     },
+     {
+      "label": "cm off, blur on",
+      "value": 610,
+      "note": "#181818"
+     },
+     {
+      "label": "cm off, blur off",
+      "value": 607,
+      "note": "#181818"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "CPU of the bar and the compositor",
+    "caption": "Test data: CPU of the main bar and of Hyprland in each condition measured; whole frames cost almost four times the damaged ones.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "waybar, as shipped",
+      "value": 100
+     },
+     {
+      "label": "waybar, static menu",
+      "value": 0
+     },
+     {
+      "label": "Hyprland, whole frames",
+      "value": 198,
+      "note": "damage tracking 0"
+     },
+     {
+      "label": "Hyprland, damage 2",
+      "value": 53
+     },
+     {
+      "label": "Hyprland, after fixes",
+      "value": 55,
+      "note": "about 55 %"
+     },
+     {
+      "label": "Hyprland, off-screen",
+      "value": 3
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the color counts in Section IV.B's table of live toggles, and Fig. T2 a replay of the CPU figures of Sections IV.C, IV.D and IV.E. The report's own computed figures are each process's CPU, U = (b − a) ÷ 3 percent over three seconds (Pass 3), and a frame's budget, t = 1000 ÷ f: 13.3 ms at 75 Hz and 16.7 ms at 60 Hz."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five objectives",
+     "caption": "The big picture of Section I: see the desktop from inside, explain the black blocks, cut the idle cost, weigh the GPU, and leave a check.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "See what the compositor sees"
+      },
+      {
+       "icon": "cross",
+       "label": "Explain the black blocks"
+      },
+      {
+       "icon": "cpu",
+       "label": "Cut the idle cost"
+      },
+      {
+       "icon": "gpu",
+       "label": "Can the GPU do better?"
+      },
+      {
+       "icon": "list",
+       "label": "A check after restarts"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Seeing without trusting the host window",
+     "caption": "UML use cases of the objective: a person and an agent over a text channel both see the desktop through the guest's own frames.",
+     "system": "the guest's own frames",
+     "actors": [
+      {
+       "id": "person",
+       "label": "a person",
+       "side": "left"
+      },
+      {
+       "id": "agent",
+       "label": "an agent over text",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "see",
+       "label": "See the desktop"
+      },
+      {
+       "id": "fix",
+       "label": "Explain and fix"
+      },
+      {
+       "id": "confirm",
+       "label": "Confirm after a restart"
+      }
+     ],
+     "links": [
+      [
+       "person",
+       "see"
+      ],
+      [
+       "agent",
+       "see"
+      ],
+      [
+       "agent",
+       "fix"
+      ],
+      [
+       "person",
+       "confirm"
+      ],
+      [
+       "agent",
+       "confirm"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The stack, from the bar to the Mac",
+     "caption": "UML components of Section II: the bar and the terminal hand their surfaces to Hyprland, which draws through llvmpipe to the virtual card UTM shows.",
+     "parts": [
+      {
+       "id": "bar",
+       "label": "waybar 0.15.0",
+       "sub": "two instances"
+      },
+      {
+       "id": "foot",
+       "label": "foot",
+       "sub": "alpha 0.2"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "1280x800@75"
+      },
+      {
+       "id": "mesa",
+       "label": "Mesa 26.1.6",
+       "sub": "llvmpipe"
+      },
+      {
+       "id": "utm",
+       "label": "UTM's card",
+       "sub": "virtio-gpu-pci"
+      }
+     ],
+     "links": [
+      {
+       "from": "bar",
+       "to": "hypr",
+       "label": "layer"
+      },
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "window"
+      },
+      {
+       "from": "hypr",
+       "to": "mesa"
+      },
+      {
+       "from": "mesa",
+       "to": "utm"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The capture tools",
+     "caption": "The tools of Section II: grim and slurp capture, hyprctl lists the surfaces, ImageMagick measures, and copal-shot is bound to a key.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "grim: the frame"
+      },
+      {
+       "icon": "target",
+       "label": "slurp: a region"
+      },
+      {
+       "icon": "terminal",
+       "label": "hyprctl: layers, clients"
+      },
+      {
+       "icon": "chart",
+       "label": "magick: the colors"
+      },
+      {
+       "icon": "key",
+       "label": "copal-shot: one key"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The method, start to end",
+     "caption": "UML activity of Section III: see from inside, measure, and toggle or bisect until a cause is isolated; only then write to disk.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A fault",
+       "kind": "start"
+      },
+      {
+       "id": "cap",
+       "label": "See from inside",
+       "kind": "action",
+       "sub": "grim, hyprctl"
+      },
+      {
+       "id": "meas",
+       "label": "Measure",
+       "kind": "action",
+       "sub": "magick, /proc"
+      },
+      {
+       "id": "dec",
+       "label": "Cause isolated?",
+       "kind": "decision"
+      },
+      {
+       "id": "tog",
+       "label": "Toggle or bisect",
+       "kind": "action",
+       "sub": "hyprctl, configs"
+      },
+      {
+       "id": "per",
+       "label": "Persist",
+       "kind": "action",
+       "sub": "the user's files"
+      },
+      {
+       "id": "e",
+       "label": "Fixed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "cap"
+      },
+      {
+       "from": "cap",
+       "to": "meas"
+      },
+      {
+       "from": "meas",
+       "to": "dec"
+      },
+      {
+       "from": "dec",
+       "to": "tog",
+       "label": "no"
+      },
+      {
+       "from": "tog",
+       "to": "meas",
+       "label": "again"
+      },
+      {
+       "from": "dec",
+       "to": "per",
+       "label": "yes"
+      },
+      {
+       "from": "per",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "A guess, from toggle to disk",
+     "caption": "UML states of a guess in Section III: toggled, measured and reverted until a cause is isolated, and only then written to disk.",
+     "states": [
+      {
+       "id": "guess",
+       "label": "Guessed",
+       "initial": true
+      },
+      {
+       "id": "tog",
+       "label": "Toggled live"
+      },
+      {
+       "id": "meas",
+       "label": "Measured"
+      },
+      {
+       "id": "rev",
+       "label": "Reverted"
+      },
+      {
+       "id": "iso",
+       "label": "Cause isolated"
+      },
+      {
+       "id": "disk",
+       "label": "In the user's files",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "guess",
+       "to": "tog"
+      },
+      {
+       "from": "tog",
+       "to": "meas"
+      },
+      {
+       "from": "meas",
+       "to": "rev",
+       "label": "no change"
+      },
+      {
+       "from": "rev",
+       "to": "guess",
+       "label": "next guess"
+      },
+      {
+       "from": "meas",
+       "to": "iso",
+       "label": "the fault moves"
+      },
+      {
+       "from": "iso",
+       "to": "disk",
+       "label": "persist"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Seeing the screen from inside",
+   "after": "Because the grim frame is what",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Guest fault or host fault",
+     "caption": "Section III.A's division: a fault in grim's frame is the guest's; one the host shows and grim does not is the host's.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "grim: what the guest sends"
+      },
+      {
+       "icon": "cross",
+       "label": "Wrong in grim: guest"
+      },
+      {
+       "icon": "laptop",
+       "label": "Host shows, grim does not"
+      },
+      {
+       "icon": "network",
+       "label": "Host: scanout, transfer"
+      },
+      {
+       "icon": "check",
+       "label": "That division is the method"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Measuring cost without `top`",
+   "after": "cpu3 $(pgrep -x Hyprland)",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "CPU from two reads of /proc",
+     "caption": "UML activity of Section III.B: read a process's CPU ticks, wait three seconds, read again, and the difference over three is its percent.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A process",
+       "kind": "start"
+      },
+      {
+       "id": "r1",
+       "label": "Read its stat",
+       "kind": "action",
+       "sub": "a = utime + stime"
+      },
+      {
+       "id": "w",
+       "label": "Wait 3 s",
+       "kind": "action"
+      },
+      {
+       "id": "r2",
+       "label": "Read again",
+       "kind": "action",
+       "sub": "b"
+      },
+      {
+       "id": "c",
+       "label": "Divide by 3",
+       "kind": "action",
+       "sub": "(b − a) ÷ 3"
+      },
+      {
+       "id": "e",
+       "label": "Percent of a CPU",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r1"
+      },
+      {
+       "from": "r1",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "r2"
+      },
+      {
+       "from": "r2",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "e"
+      }
+     ],
+     "formulas": [
+      [
+       "U = (b − a) ÷ 3 %",
+       "a, b: fields 14 + 15, in ticks of 1/100 s"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Toggling live, bisecting, then persisting",
+   "after": "waybar was bisected by generating",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Bisecting waybar",
+     "caption": "Section III.C's bisection: configs of one and two modules made from the real one, each measured for three seconds, until one module spins.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "The real config"
+      },
+      {
+       "icon": "box",
+       "label": "One module at a time"
+      },
+      {
+       "icon": "box",
+       "label": "Two at a time"
+      },
+      {
+       "icon": "clock",
+       "label": "Three seconds each"
+      },
+      {
+       "icon": "target",
+       "label": "The one that spins"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four results",
+     "caption": "The big picture of Section IV: the renderer is software, the black bars and the spinning bar are fixed, and the patchy window is open.",
+     "panels": [
+      {
+       "icon": "gpu",
+       "label": "Software renderer: no virgl"
+      },
+      {
+       "icon": "cross",
+       "label": "Black bars: the cm pass"
+      },
+      {
+       "icon": "cpu",
+       "label": "Spinning bar: custom/menu"
+      },
+      {
+       "icon": "network",
+       "label": "Patchy window: host side"
+      },
+      {
+       "icon": "chart",
+       "label": "Costs after the fixes"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Where each fault ended",
+     "caption": "UML states of Section IV's faults: those seen in grim were the guest's and fixed live; the one grim never showed is the host's, still open.",
+     "states": [
+      {
+       "id": "seen",
+       "label": "Seen",
+       "initial": true
+      },
+      {
+       "id": "guest",
+       "label": "Guest fault"
+      },
+      {
+       "id": "host",
+       "label": "Host fault"
+      },
+      {
+       "id": "fixed",
+       "label": "Fixed live",
+       "final": true
+      },
+      {
+       "id": "open",
+       "label": "Open, under test",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "seen",
+       "to": "guest",
+       "label": "in grim"
+      },
+      {
+       "from": "seen",
+       "to": "host",
+       "label": "not in grim"
+      },
+      {
+       "from": "guest",
+       "to": "fixed",
+       "label": "persist"
+      },
+      {
+       "from": "host",
+       "to": "open",
+       "label": "procedure"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The renderer is software, and why",
+   "after": "`virgl` is in no architecture's list",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Why the renderer is software",
+     "caption": "UML components of Section IV.A: the host offers virgl, Alpine's Mesa builds only a stub for it, and every frame falls to llvmpipe on the CPU.",
+     "parts": [
+      {
+       "id": "host",
+       "label": "UTM's card",
+       "sub": "VIRGL offered"
+      },
+      {
+       "id": "apk",
+       "label": "Alpine's APKBUILD",
+       "sub": "no virgl in any list"
+      },
+      {
+       "id": "stub",
+       "label": "virtio_gpu_dri.so",
+       "sub": "a stub: driver missing"
+      },
+      {
+       "id": "llvm",
+       "label": "llvmpipe",
+       "sub": "on the CPU"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "llvmpipe threads"
+      }
+     ],
+     "links": [
+      {
+       "from": "host",
+       "to": "stub",
+       "label": "offers 3D"
+      },
+      {
+       "from": "apk",
+       "to": "stub",
+       "label": "builds only a stub"
+      },
+      {
+       "from": "stub",
+       "to": "llvm",
+       "label": "falls back"
+      },
+      {
+       "from": "llvm",
+       "to": "hypr",
+       "label": "rasterizes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Black rectangles: Hyprland color management on llvmpipe",
+   "after": "Interpretation: Hyprland 0.54 enables",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the pass blacked out",
+     "caption": "UML components of Section IV.B: on llvmpipe the color-management pass returns zero RGB for alpha layer-shell surfaces and leaves an opaque toplevel alone.",
+     "parts": [
+      {
+       "id": "cm",
+       "label": "cm pass",
+       "sub": "cm_enabled = 1"
+      },
+      {
+       "id": "llvm",
+       "label": "llvmpipe"
+      },
+      {
+       "id": "bar",
+       "label": "the bar",
+       "sub": "layer-shell, alpha"
+      },
+      {
+       "id": "clock",
+       "label": "the clock",
+       "sub": "layer-shell, alpha"
+      },
+      {
+       "id": "mako",
+       "label": "notifications",
+       "sub": "layer-shell, alpha"
+      },
+      {
+       "id": "nemo",
+       "label": "nemo",
+       "sub": "opaque toplevel"
+      }
+     ],
+     "links": [
+      {
+       "from": "cm",
+       "to": "llvm",
+       "label": "renders on"
+      },
+      {
+       "from": "llvm",
+       "to": "bar",
+       "label": "zero RGB"
+      },
+      {
+       "from": "llvm",
+       "to": "clock",
+       "label": "zero RGB"
+      },
+      {
+       "from": "llvm",
+       "to": "mako",
+       "label": "zero RGB"
+      },
+      {
+       "from": "llvm",
+       "to": "nemo",
+       "label": "colors kept"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The bar at 100 % CPU: `custom/menu`",
+   "after": "A custom module with `exec` and",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Why custom/menu never rests",
+     "caption": "UML sequence of Section IV.C: each title change sends an IPC event, and a module with exec and interval once re-arms and runs again, without pause.",
+     "lifelines": [
+      {
+       "id": "foot",
+       "label": "terminal title"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland IPC"
+      },
+      {
+       "id": "bar",
+       "label": "waybar"
+      },
+      {
+       "id": "menu",
+       "label": "custom/menu"
+      }
+     ],
+     "messages": [
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "title changes"
+      },
+      {
+       "from": "hypr",
+       "to": "bar",
+       "label": "IPC event"
+      },
+      {
+       "from": "bar",
+       "to": "menu",
+       "label": "re-arm"
+      },
+      {
+       "from": "menu",
+       "to": "bar",
+       "label": "exec runs",
+       "reply": true
+      },
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "title changes again"
+      },
+      {
+       "from": "hypr",
+       "to": "bar",
+       "label": "IPC event"
+      },
+      {
+       "from": "bar",
+       "to": "menu",
+       "label": "re-arm"
+      },
+      {
+       "from": "menu",
+       "to": "bar",
+       "label": "exec runs again",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Partial refresh of the host window — open",
+   "after": "Procedure §VI.B settles which.",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Where the partial refresh can be",
+     "caption": "UML sequence of Section IV.D: grim's frames are whole, so the fault lies after the compositor, in the transfer to the host or in UTM's presentation.",
+     "lifelines": [
+      {
+       "id": "grim",
+       "label": "grim"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "kern",
+       "label": "virtio-gpu"
+      },
+      {
+       "id": "win",
+       "label": "UTM's window"
+      }
+     ],
+     "messages": [
+      {
+       "from": "grim",
+       "to": "hypr",
+       "label": "ask for the frame"
+      },
+      {
+       "from": "hypr",
+       "to": "grim",
+       "label": "whole, every capture",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "kern",
+       "label": "changed rectangles only"
+      },
+      {
+       "from": "kern",
+       "to": "win",
+       "label": "transfer, then present"
+      }
+     ],
+     "note": "The window shows patches; grim never did. The fault is after Hyprland."
+    }
+   ]
+  },
+  {
+   "heading": "E. Costs, after the two fixes",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Costs, before and after the fixes",
+     "caption": "Section IV.E's costs: the main bar falls from 100 to 0 percent, and Hyprland with a busy terminal from 100 to 130 percent to about 55.",
+     "unit": "% CPU",
+     "bars": [
+      {
+       "label": "waybar, before",
+       "value": 100
+      },
+      {
+       "label": "waybar, after",
+       "value": 0
+      },
+      {
+       "label": "Hyprland busy, before",
+       "value": 100,
+       "note": "100–130 %"
+      },
+      {
+       "label": "Hyprland busy, after",
+       "value": 55,
+       "note": "about 55 %"
+      },
+      {
+       "label": "Hyprland, off-screen",
+       "value": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two faults, kept apart",
+     "caption": "Section V's lesson: the black blocks were the compositor's and the patchy window the host's; measured pixels kept the two faults apart.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Black blocks: compositor"
+      },
+      {
+       "icon": "film",
+       "label": "Patchy window: host"
+      },
+      {
+       "icon": "camera",
+       "label": "grim told them apart"
+      },
+      {
+       "icon": "check",
+       "label": "Each fix judged alone"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "after": "1. **Live with llvmpipe**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Three routes past the missing driver",
+     "caption": "UML activity of Section V: three routes from the missing virgl driver: live with llvmpipe, build Mesa with virgl, or ask UTM for another card.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "No virgl driver",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Which route?",
+       "kind": "decision"
+      },
+      {
+       "id": "r1",
+       "label": "Live with llvmpipe",
+       "kind": "action",
+       "sub": "correct at 1280x800"
+      },
+      {
+       "id": "r2",
+       "label": "Build Mesa with virgl",
+       "kind": "action",
+       "sub": "~/opt/mesa-virgl"
+      },
+      {
+       "id": "r3",
+       "label": "Another display card",
+       "kind": "action",
+       "sub": "none for aarch64"
+      },
+      {
+       "id": "e",
+       "label": "A GPU, or not",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "r1",
+       "label": "today"
+      },
+      {
+       "from": "d",
+       "to": "r2"
+      },
+      {
+       "from": "d",
+       "to": "r3",
+       "label": "GL or not"
+      },
+      {
+       "from": "r1",
+       "to": "e"
+      },
+      {
+       "from": "r2",
+       "to": "e"
+      },
+      {
+       "from": "r3",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three procedures",
+     "caption": "The big picture of Section VI: the debugging loop, the steps that settle the partial refresh, and the check after every restart.",
+     "panels": [
+      {
+       "icon": "loop",
+       "label": "The loop: capture to record"
+      },
+      {
+       "icon": "network",
+       "label": "Settle the host fault"
+      },
+      {
+       "icon": "check",
+       "label": "Confirm every restart"
+      },
+      {
+       "icon": "person",
+       "label": "A person's check remains"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who runs which step",
+     "caption": "UML use cases of Section VI: what is done in the guest, what on the Mac, and the one check only a person at the window can make.",
+     "system": "the procedures",
+     "actors": [
+      {
+       "id": "guest",
+       "label": "in the guest",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "on the Mac",
+       "side": "right"
+      },
+      {
+       "id": "human",
+       "label": "a person",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "loop",
+       "label": "Capture, measure, toggle"
+      },
+      {
+       "id": "dmg",
+       "label": "Whole frames for a test"
+      },
+      {
+       "id": "card",
+       "label": "Change the display card"
+      },
+      {
+       "id": "dyn",
+       "label": "Turn off dynamic resolution"
+      },
+      {
+       "id": "probe",
+       "label": "Run the probe"
+      },
+      {
+       "id": "watch",
+       "label": "Watch the window refresh"
+      }
+     ],
+     "links": [
+      [
+       "guest",
+       "loop"
+      ],
+      [
+       "guest",
+       "dmg"
+      ],
+      [
+       "guest",
+       "probe"
+      ],
+      [
+       "mac",
+       "card"
+      ],
+      [
+       "mac",
+       "dyn"
+      ],
+      [
+       "human",
+       "watch"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Debugging visually — the loop",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The loop, as states",
+     "caption": "UML states of the loop in Section VI.A: capture, look, measure and toggle until a measurement proves a change, then persist it and record.",
+     "states": [
+      {
+       "id": "cap",
+       "label": "Capture",
+       "initial": true
+      },
+      {
+       "id": "look",
+       "label": "Look"
+      },
+      {
+       "id": "meas",
+       "label": "Measure"
+      },
+      {
+       "id": "tog",
+       "label": "Toggle"
+      },
+      {
+       "id": "per",
+       "label": "Persist"
+      },
+      {
+       "id": "rec",
+       "label": "Record",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "cap",
+       "to": "look"
+      },
+      {
+       "from": "look",
+       "to": "meas"
+      },
+      {
+       "from": "meas",
+       "to": "tog"
+      },
+      {
+       "from": "tog",
+       "to": "cap",
+       "label": "recapture"
+      },
+      {
+       "from": "tog",
+       "to": "per",
+       "label": "proved"
+      },
+      {
+       "from": "per",
+       "to": "rec"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Settling the partial-refresh fault",
+   "after": "If step 1 fixes it and steps",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five steps, in order",
+     "caption": "Section VI.B's five steps, run in order and stopped at the first that changes the host window: one in the guest, three on the Mac, one in the guest.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "1. Guest: whole frames"
+      },
+      {
+       "icon": "laptop",
+       "label": "2. Mac: virtio-ramfb"
+      },
+      {
+       "icon": "laptop",
+       "label": "3. Mac: the GL card"
+      },
+      {
+       "icon": "laptop",
+       "label": "4. Mac: no dynamic resolution"
+      },
+      {
+       "icon": "clock",
+       "label": "5. Guest: a 60 Hz mode"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Integration test — confirming a restart",
+   "after": "| check | pass condition | why |",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the probe leaves behind",
+     "caption": "UML components of Section VI.C: the probe runs six checks, saves its report, appends one line to the log, and exits with the number that failed.",
+     "parts": [
+      {
+       "id": "probe",
+       "label": "copal-gfx-probe.sh",
+       "sub": "with a label"
+      },
+      {
+       "id": "checks",
+       "label": "six checks",
+       "sub": "renderer to screenshot"
+      },
+      {
+       "id": "rep",
+       "label": "~/copal-gfx/",
+       "sub": "report, shot, strip"
+      },
+      {
+       "id": "log",
+       "label": "log.txt",
+       "sub": "one summary line"
+      },
+      {
+       "id": "exit",
+       "label": "exit status",
+       "sub": "failed checks"
+      }
+     ],
+     "links": [
+      {
+       "from": "probe",
+       "to": "checks",
+       "label": "runs"
+      },
+      {
+       "from": "probe",
+       "to": "rep",
+       "label": "saves"
+      },
+      {
+       "from": "probe",
+       "to": "log",
+       "label": "appends"
+      },
+      {
+       "from": "checks",
+       "to": "exit",
+       "label": "counts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. The probe",
+   "after": "== verdict: 0 failed check(s)",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The probe's sections, in order",
+     "caption": "UML activity of Section VII: the probe reads the card, the renderer, Hyprland's settings, two processes' CPU and a screenshot, then gives a verdict.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Run with a label",
+       "kind": "start"
+      },
+      {
+       "id": "v",
+       "label": "virtio-gpu",
+       "kind": "action",
+       "sub": "feature bits"
+      },
+      {
+       "id": "r",
+       "label": "Renderer",
+       "kind": "action",
+       "sub": "EGL on GBM"
+      },
+      {
+       "id": "h",
+       "label": "Hyprland settings",
+       "kind": "action",
+       "sub": "cm, cursor"
+      },
+      {
+       "id": "c",
+       "label": "CPU over 3 s",
+       "kind": "action",
+       "sub": "Hyprland, waybar"
+      },
+      {
+       "id": "sc",
+       "label": "Screenshot",
+       "kind": "action",
+       "sub": "bar strip colors"
+      },
+      {
+       "id": "e",
+       "label": "Verdict",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "sc"
+      },
+      {
+       "from": "sc",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The sample run, after the fixes",
+     "caption": "The sample run of Section VII, after the fixes: one warning for software rendering, four passes shown, and no failed check.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "WARN: llvmpipe"
+      },
+      {
+       "icon": "check",
+       "label": "PASS: cm off"
+      },
+      {
+       "icon": "check",
+       "label": "PASS: software cursor"
+      },
+      {
+       "icon": "check",
+       "label": "PASS: waybar idle"
+      },
+      {
+       "icon": "check",
+       "label": "PASS: bar has content"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Restart log",
+   "after": "| when | change before this run |",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Colors in the bar strip, run by run",
+     "caption": "Section VIII's three runs: the bar strip held one color at first login, then 609 and 632 once the pass was off.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "09:52, first login",
+       "value": 1
+      },
+      {
+       "label": "10:08, two fixes",
+       "value": 609
+      },
+      {
+       "label": "10:14, probe fixed",
+       "value": 632
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The guest across three runs",
+     "caption": "UML states of Section VIII: first login with a black bar, then the two fixes, then the probe's own fixes, with the host window still to be confirmed.",
+     "states": [
+      {
+       "id": "first",
+       "label": "First login: black bar",
+       "initial": true
+      },
+      {
+       "id": "fix",
+       "label": "cm off, menu static"
+      },
+      {
+       "id": "probe",
+       "label": "Probe fixed, foot opaque"
+      },
+      {
+       "id": "host",
+       "label": "Host window: unconfirmed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "first",
+       "to": "fix",
+       "label": "10:08"
+      },
+      {
+       "from": "fix",
+       "to": "probe",
+       "label": "10:14"
+      },
+      {
+       "from": "probe",
+       "to": "host"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Clipboard with the host",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The clipboard path, Mac to Wayland",
+     "caption": "UML components of Section IX: the Mac's clipboard crosses SPICE to the session's X11 agent, and the relay carries text between the X and Wayland clipboards.",
+     "parts": [
+      {
+       "id": "mac",
+       "label": "the Mac's clipboard"
+      },
+      {
+       "id": "spice",
+       "label": "SPICE",
+       "sub": "UTM's virtio port"
+      },
+      {
+       "id": "vdd",
+       "label": "spice-vdagentd",
+       "sub": "root daemon, OpenRC"
+      },
+      {
+       "id": "vda",
+       "label": "spice-vdagent",
+       "sub": "per session, X11 only"
+      },
+      {
+       "id": "x",
+       "label": "X clipboard",
+       "sub": "Xwayland :0"
+      },
+      {
+       "id": "relay",
+       "label": "copal-vmclip",
+       "sub": "every 0.3 s"
+      },
+      {
+       "id": "wl",
+       "label": "Wayland clipboard",
+       "sub": "wl-copy, wl-paste"
+      }
+     ],
+     "links": [
+      {
+       "from": "mac",
+       "to": "spice"
+      },
+      {
+       "from": "spice",
+       "to": "vdd"
+      },
+      {
+       "from": "vdd",
+       "to": "vda"
+      },
+      {
+       "from": "vda",
+       "to": "x"
+      },
+      {
+       "from": "x",
+       "to": "relay",
+       "label": "both ways"
+      },
+      {
+       "from": "relay",
+       "to": "wl",
+       "label": "both ways"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Clipboard with the host",
+   "after": "`tools/copal-vmclip.sh` — installed as",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "A copy crosses, and never echoes",
+     "caption": "UML sequence of Section IX: text copied on either side is placed on the other within 0.3 seconds, and remembered so it never echoes back.",
+     "lifelines": [
+      {
+       "id": "wl",
+       "label": "Wayland"
+      },
+      {
+       "id": "relay",
+       "label": "copal-vmclip"
+      },
+      {
+       "id": "x",
+       "label": "X clipboard"
+      },
+      {
+       "id": "mac",
+       "label": "the Mac"
+      }
+     ],
+     "messages": [
+      {
+       "from": "wl",
+       "to": "relay",
+       "label": "new text"
+      },
+      {
+       "from": "relay",
+       "to": "x",
+       "label": "place it, remember it"
+      },
+      {
+       "from": "x",
+       "to": "mac",
+       "label": "over SPICE"
+      },
+      {
+       "from": "mac",
+       "to": "x",
+       "label": "a copy on the Mac"
+      },
+      {
+       "from": "x",
+       "to": "relay",
+       "label": "new text"
+      },
+      {
+       "from": "relay",
+       "to": "wl",
+       "label": "place it, remember it"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Files touched in this session",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What this session changed",
+     "caption": "Section X's files: three of the user's config files changed, the probe is new, and the evidence pictures sit beside the report.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "local.conf: cm off"
+      },
+      {
+       "icon": "document",
+       "label": "waybar: static menu"
+      },
+      {
+       "icon": "document",
+       "label": "foot.ini: alpha 1.0"
+      },
+      {
+       "icon": "code",
+       "label": "The probe: new"
+      },
+      {
+       "icon": "camera",
+       "label": "The evidence pictures"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Files touched in this session",
+   "after": "All three config files are the user-owned",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Which files stage 17 rewrites",
+     "caption": "UML components of Section X: stage 17 regenerates the bar's and the terminal's configs until the installer carries the fixes, and leaves the user's own Hyprland file alone.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "the installer"
+      },
+      {
+       "id": "s17",
+       "label": "stage 17"
+      },
+      {
+       "id": "waybar",
+       "label": "waybar config",
+       "sub": "regenerated"
+      },
+      {
+       "id": "foot",
+       "label": "foot.ini",
+       "sub": "regenerated"
+      },
+      {
+       "id": "local",
+       "label": "local.conf",
+       "sub": "survives by design"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "s17",
+       "label": "runs"
+      },
+      {
+       "from": "s17",
+       "to": "waybar",
+       "label": "rewrites"
+      },
+      {
+       "from": "s17",
+       "to": "foot",
+       "label": "rewrites"
+      },
+      {
+       "from": "s17",
+       "to": "local",
+       "label": "leaves alone"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XI. The terminal in the desktop's theme (2 Sep 2026, evening)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "From glass to the theme's own terminal",
+     "caption": "The big picture of Section XI: the glass terminal was unreadable, the stop-gaps lost the theme, and each theme now gets its own legible palette.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "Glass: text over wallpaper"
+      },
+      {
+       "icon": "cross",
+       "label": "Stop-gaps lost the theme"
+      },
+      {
+       "icon": "gear",
+       "label": "Each theme's own hues"
+      },
+      {
+       "icon": "check",
+       "label": "Legible at 4.5:1"
+      },
+      {
+       "icon": "chart",
+       "label": "Alpha 0.9: noise"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XI. The terminal in the desktop's theme (2 Sep 2026, evening)",
+   "after": "Noise, all of it",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Hyprland's ticks in six seconds, by alpha",
+     "caption": "Section XI's cost: Hyprland's CPU ticks in six seconds at each alpha, all under one percent of a core, so alpha 0.9 costs nothing measurable.",
+     "unit": "ticks",
+     "bars": [
+      {
+       "label": "alpha 1.0",
+       "value": 4
+      },
+      {
+       "label": "alpha 0.9",
+       "value": 4
+      },
+      {
+       "label": "alpha 1.0, repeat",
+       "value": 2
+      },
+      {
+       "label": "alpha 0.8",
+       "value": 0
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [],
+ "bridges": [
+  {
+   "after": "`virgl` is in no architecture's list",
+   "done": "Alpine's Mesa has no virgl driver",
+   "next": "what software rendering costs",
+   "icon": "cpu"
+  },
+  {
+   "after": "Interpretation: Hyprland 0.54 enables",
+   "done": "the pass blacks out translucent layers",
+   "next": "a side effect on the terminal",
+   "icon": "eye"
+  },
+  {
+   "after": "A custom module with `exec` and",
+   "done": "why custom/menu re-arms itself",
+   "next": "that fix alone leaves the bar black",
+   "icon": "loop"
+  },
+  {
+   "after": "Two separate bugs produced one symptom",
+   "done": "two faults kept apart by measuring",
+   "next": "three routes past the missing driver",
+   "icon": "gpu"
+  },
+  {
+   "after": "| check | pass condition | why |",
+   "done": "the probe's six checks",
+   "next": "the check only a person can make",
+   "icon": "person"
+  },
+  {
+   "after": "Measured: with the client running",
+   "done": "X and Wayland clipboards stay apart",
+   "next": "a relay that carries text both ways",
+   "icon": "loop"
+  },
+  {
+   "after": "**What the theme actually specifies.**",
+   "done": "each theme is one glass tint",
+   "next": "a palette made from the theme's hues",
+   "icon": "gear"
+  },
+  {
+   "after": "Noise, all of it",
+   "done": "alpha 0.9 costs nothing measurable",
+   "next": "two new terminals, photographed",
+   "icon": "camera"
+  }
+ ],
+ "update": "Later reports changed parts of this story. On 30 November, *The Display That Does Not Finish Drawing* saw the same unfinished screen on a bare-metal Super Micro server, which rules out UTM as the sole cause of Section IV.D's partial refresh: the common factor is the software renderer feeding a dumb-buffer kernel driver, with the compositor's frame scheduling on top. The same day, *Giving Hyprland the Host's GPU on Alpine* took Section V's route 2: Mesa 26.1.6 was built with virgl in about nine minutes, and Hyprland, which asks for GLES 3.2, accepted ANGLE's 3.0 and drew correctly, so the open risk did not come true; render time fell from 22.4 to 2.8 ms and backward frames from 71 to 0. *Putting virgl Into the Installer* moved that build into copal-prep.sh. Whether render:cm_enabled can go back on under virgl is still an open test in both. On 5 December, *Typing That Runs Backwards on a Server's Console* traced the out-of-order frames to Hyprland itself, which before 0.57 judges its renderer by the kernel driver's name, and found that Copal's hyprland.conf, which now turns render:cm_enabled off when Hyprland's log names llvmpipe, leaves it on on bare metal, where no such line is written."
+}
