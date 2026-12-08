@@ -1,0 +1,641 @@
+[
+ {
+  "after": "Copal Linux, Alpine 3.24.3 aarch64 guest under UTM",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The bench, read, not changed",
+    "caption": "The bench is an Alpine guest under UTM on a Mac, read in one terminal as a user, with one reading through doas.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "A Mac"
+     },
+     {
+      "icon": "server",
+      "label": "UTM guest:\nAlpine 3.24.3"
+     },
+     {
+      "icon": "terminal",
+      "label": "One terminal, no root"
+     },
+     {
+      "icon": "key",
+      "label": "sshd -T via doas"
+     },
+     {
+      "icon": "check",
+      "label": "Nothing changed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The question was whether PHP needed its security update",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three runtimes, three answers",
+    "caption": "PHP is already patched, Node is not, and Python's main fix came in through the certificate bundle.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "PHP: already patched"
+     },
+     {
+      "icon": "clock",
+      "label": "Node: not patched"
+     },
+     {
+      "icon": "shield",
+      "label": "Python: CA fix in"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The gap, and the risk",
+    "caption": "The gap is the process; only sshd listens; sixteen daemons sit switched off with no firewall; iiod crashes.",
+    "panels": [
+     {
+      "icon": "loop",
+      "label": "Index daily, no upgrade"
+     },
+     {
+      "icon": "lock",
+      "label": "Only sshd listens"
+     },
+     {
+      "icon": "box",
+      "label": "16 daemons off"
+     },
+     {
+      "icon": "bug",
+      "label": "iiod crashing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Support windows, from [5]",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How long each line is supported",
+    "caption": "PHP 8.3 to the end of 2027, Node 24 to April 2028, Node 26 LTS from 28 October, Python 3.14 to October 2030.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "PHP 8.3:\nto Dec 2027"
+     },
+     {
+      "icon": "clock",
+      "label": "Node 24:\nto Apr 2028"
+     },
+     {
+      "icon": "star",
+      "label": "Node 26 LTS:\n28 Oct 2026"
+     },
+     {
+      "icon": "clock",
+      "label": "Python 3.14:\nto Oct 2030"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Xdebug itself is configured well",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Xdebug, asked and local",
+    "caption": "Xdebug connects only when a request asks for it, and only to this machine.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "Xdebug in php83"
+     },
+     {
+      "icon": "target",
+      "label": "Starts on a trigger"
+     },
+     {
+      "icon": "house",
+      "label": "Connects only here"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What this means in practice: nothing on the bench serves PHP",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nothing served, so the code is the risk",
+    "caption": "With no web server, PHP's exposure is the code it runs: one runtime kept current, composer audit, and a drop-in ready.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No php-fpm, no server"
+     },
+     {
+      "icon": "box",
+      "label": "Composer's packages"
+     },
+     {
+      "icon": "search",
+      "label": "composer audit"
+     },
+     {
+      "icon": "document",
+      "label": "php.ini drop-in, ready"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What already holds: npm's global prefix is per user",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "npm, per user",
+    "caption": "Global npm installs go to the user's own prefix, so they never run as root; the only one is Claude Code.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "npm -g as the user"
+     },
+     {
+      "icon": "box",
+      "label": "One global: Claude Code"
+     },
+     {
+      "icon": "check",
+      "label": "Nothing else system-wide"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What is missing: the workshop's project builder runs",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A build that never reports",
+    "caption": "The project builder runs npm ci with no audit; an npm audit afterwards, as a report, restores the warning without failing the build.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "npm ci --no-audit"
+     },
+     {
+      "icon": "eye",
+      "label": "Vulnerabilities unreported"
+     },
+     {
+      "icon": "search",
+      "label": "Then npm audit"
+     },
+     {
+      "icon": "check",
+      "label": "Build still passes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Python is managed: Alpine marks",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The one package apk cannot see",
+    "caption": "A plain pip install is refused, but stage 14 forces pyadi-iio into the system; it should go in a venv, like KiKit.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "pip install refused"
+     },
+     {
+      "icon": "box",
+      "label": "pyadi-iio 0.0.21"
+     },
+     {
+      "icon": "eye",
+      "label": "apk cannot see it"
+     },
+     {
+      "icon": "shield",
+      "label": "Into a venv, like KiKit"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What holds.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What sshd already refuses",
+    "caption": "No root login, keys only, one allowed user, no forwarding, and a post-quantum key exchange first.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No root login"
+     },
+     {
+      "icon": "key",
+      "label": "Keys only"
+     },
+     {
+      "icon": "person",
+      "label": "One allowed user"
+     },
+     {
+      "icon": "lock",
+      "label": "Post-quantum key exchange"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What to tighten.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Tries per connection",
+    "caption": "MaxAuthTries is 6 now; the report suggests 3.",
+    "unit": "tries",
+    "bars": [
+     {
+      "label": "Now",
+      "value": 6
+     },
+     {
+      "label": "Suggested",
+      "value": 3
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Seconds to log in",
+    "caption": "LoginGraceTime is 120 seconds now; the report suggests 30.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "Now",
+      "value": 120
+     },
+     {
+      "label": "Suggested",
+      "value": 30
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Listening:** TCP 22 on IPv4 and IPv6",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One listener",
+    "caption": "The only listener is TCP port 22, on IPv4 and IPv6.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "TCP 22, IPv4 and IPv6"
+     },
+     {
+      "icon": "cross",
+      "label": "Nothing else"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Enabled at boot (default runlevel):**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Thirteen at boot",
+    "caption": "Thirteen services start in the default runlevel, iiod and bluetooth among them.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "13 services at boot"
+     },
+     {
+      "icon": "bug",
+      "label": "iiod among them"
+     },
+     {
+      "icon": "wave",
+      "label": "bluetooth on a VM"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**iiod is enabled and crashed.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "iiod with nothing to serve",
+    "caption": "iiod is enabled on a VM with no IIO hardware: it crashes at every boot, and if it stayed up it would listen on all interfaces.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "No IIO hardware"
+     },
+     {
+      "icon": "bug",
+      "label": "Crashes every boot"
+     },
+     {
+      "icon": "network",
+      "label": "Would listen: 30431"
+     },
+     {
+      "icon": "lock",
+      "label": "No authentication"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two small leftovers",
+    "caption": "bluetooth does nothing on a VM, and radbeeper.bak is a leftover owned by no package.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "bluetooth: does nothing"
+     },
+     {
+      "icon": "document",
+      "label": "radbeeper.bak: delete"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On language runtimes, \"harden PHP, Node and Python\"",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Hardening the dependency tools",
+    "caption": "None of the runtimes serves anything, so hardening means the dependency tools: one PHP, audits, pip only in venvs.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Runs the author's code"
+     },
+     {
+      "icon": "box",
+      "label": "Dependencies: the risk"
+     },
+     {
+      "icon": "search",
+      "label": "composer, npm audit"
+     },
+     {
+      "icon": "shield",
+      "label": "pip only in venvs"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Most of the risk is in what is installed and switched off",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A lesson for the catalog",
+    "caption": "The daemons proved their rows; a row that installs a listener should say so, and the store should offer the firewall.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "16 daemons: proof done"
+     },
+     {
+      "icon": "flag",
+      "label": "Row says: listener"
+     },
+     {
+      "icon": "shield",
+      "label": "Store offers firewall"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`doas apk update && doas apk upgrade --available`: brings",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Update, first",
+    "caption": "Upgrade Node first, read Lynis's warnings, check what the daily job runs, and have it announce what is pending.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Upgrade: Node 24.22.1"
+     },
+     {
+      "icon": "document",
+      "label": "Read Lynis warnings"
+     },
+     {
+      "icon": "clock",
+      "label": "Check the 09:00 job"
+     },
+     {
+      "icon": "mail",
+      "label": "Announce pending fixes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**repo**: move the Languages row to one runtime",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One PHP",
+    "caption": "Move the row to PHP 8.5 alone, remove php83, write the drop-in, and audit every Composer project.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Row: php85 only"
+     },
+     {
+      "icon": "cross",
+      "label": "Remove php83"
+     },
+     {
+      "icon": "document",
+      "label": "90_copal.ini drop-in"
+     },
+     {
+      "icon": "search",
+      "label": "composer audit"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**repo**: after `npm ci --no-audit` in `build_npm`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Node's two steps",
+    "caption": "Report npm audit after every npm ci, and decide before 2027 whether to follow Node 26.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "npm audit after ci"
+     },
+     {
+      "icon": "clock",
+      "label": "Node 26: decide before 2027"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`doas python3 -m pip uninstall --break-system-packages pyadi-iio`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "pyadi-iio into a venv",
+    "caption": "Uninstall pyadi-iio from the system, and install it in a venv the way KiKit is.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Uninstall from system"
+     },
+     {
+      "icon": "box",
+      "label": "Reinstall in a venv"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**repo**: add these lines to the managed block",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Six lines, then check",
+    "caption": "Add six lines to the managed block, check sshd's effective settings again, and decide on sftp.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Six lines added"
+     },
+     {
+      "icon": "check",
+      "label": "sshd -T against IV-E"
+     },
+     {
+      "icon": "scale",
+      "label": "sftp: drop or record"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`doas rc-update del iiod default` on the bench",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Services, last",
+    "caption": "Take iiod and bluetooth out of the runlevel, delete the leftover, turn on the firewall, and remove the sweep daemons.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "iiod, bluetooth off"
+     },
+     {
+      "icon": "cross",
+      "label": "Delete radbeeper.bak"
+     },
+     {
+      "icon": "shield",
+      "label": "ufw: deny incoming"
+     },
+     {
+      "icon": "box",
+      "label": "Remove sweep daemons"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Keep: sshd, chronyd, crond",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What stays",
+    "caption": "The base services stay; ufw is enabled; fail2ban stays stopped; the clients the author uses stay, without their daemons at boot.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Base services stay"
+     },
+     {
+      "icon": "shield",
+      "label": "ufw: enable it"
+     },
+     {
+      "icon": "person",
+      "label": "Clients the author uses"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Where `apk del` refuses because another package",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A refusal keeps the row",
+    "caption": "When another package depends on the target, apk names it and the row is kept; nothing here has been removed.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "apk del refused"
+     },
+     {
+      "icon": "document",
+      "label": "Names the dependent"
+     },
+     {
+      "icon": "check",
+      "label": "Row kept"
+     }
+    ]
+   }
+  ]
+ }
+]
