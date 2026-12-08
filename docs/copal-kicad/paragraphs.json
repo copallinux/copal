@@ -1,0 +1,271 @@
+[
+ {
+  "after": "A minimal schematic carrying one",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Old names in a new KiCad",
+    "caption": "The tables and every footprint name their paths with KICAD9 names, while KiCad 10 defines KICAD10 names.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Tables: KICAD9"
+     },
+     {
+      "icon": "box",
+      "label": "Footprints: KICAD9"
+     },
+     {
+      "icon": "cpu",
+      "label": "KiCad 10: KICAD10"
+     },
+     {
+      "icon": "lock",
+      "label": "Throwaway config"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**C. Plugins without the dialog.** Read the",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Learning what the dialog does",
+    "caption": "The index, a handful of zips, the strings in KiCad's binary and its cache folder's name told what the dialog writes.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Read the index"
+     },
+     {
+      "icon": "box",
+      "label": "Fetch a few zips"
+     },
+     {
+      "icon": "search",
+      "label": "Strings in the binary"
+     },
+     {
+      "icon": "code",
+      "label": "Write kicad-addon"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Checking it two ways",
+    "caption": "The result was checked by KiCad's own loader, and by opening the editors and screenshotting them.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "LoadPlugins()"
+     },
+     {
+      "icon": "computer",
+      "label": "Open the editors"
+     },
+     {
+      "icon": "camera",
+      "label": "Screenshot: grim"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**D. Templates.** Read `kicad-templates`' own",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read the build, copy the layout",
+    "caption": "The templates' own CMakeLists.txt says where everything goes, and the install reproduces it.",
+    "panels": [
+     {
+      "icon": "book",
+      "label": "kicad-templates"
+     },
+     {
+      "icon": "document",
+      "label": "Read CMakeLists.txt"
+     },
+     {
+      "icon": "box",
+      "label": "Same layout here"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "So: **the schematic and PCB editors have",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each editor, as shipped",
+    "caption": "Libraries for the schematic and PCB editors; one template; no sheets; a dangling design-block table; no demos or plugins.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Schematic, PCB: libraries"
+     },
+     {
+      "icon": "document",
+      "label": "One template"
+     },
+     {
+      "icon": "cross",
+      "label": "Sheet editor: nothing"
+     },
+     {
+      "icon": "pin",
+      "label": "Design blocks: dangling"
+     },
+     {
+      "icon": "cross",
+      "label": "No demos, no plugins"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Upstream's design blocks",
+    "caption": "Upstream's design-block repository held only category folders with .gitkeep files, so an empty table is accurate.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Upstream repository"
+     },
+     {
+      "icon": "document",
+      "label": "Only .gitkeep files"
+     },
+     {
+      "icon": "check",
+      "label": "Empty is accurate"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The model resolver has no nickname fallback",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The 3D-model test settles it",
+    "caption": "The model resolver has no fallback, so KiCad 10 defines the KICAD9 names itself, and rewriting the tables would gain nothing.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "No fallback here"
+     },
+     {
+      "icon": "check",
+      "label": "KiCad 10 knows KICAD9"
+     },
+     {
+      "icon": "scale",
+      "label": "The skew: cosmetic"
+     },
+     {
+      "icon": "cross",
+      "label": "No rewrite"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Editors opened on the live desktop with",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The editors, with the plugins in",
+    "caption": "With the plugin set installed, the editors opened on the live desktop with no error dialog.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Editors on the desktop"
+     },
+     {
+      "icon": "check",
+      "label": "No error dialog"
+     },
+     {
+      "icon": "flag",
+      "label": "Banner: KiCad 8 file"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Limits.** The record format is inferred",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The record format, inferred",
+    "caption": "The record format comes from strings in the binary and one cache folder's name, not from source, and the dialog was not opened.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Strings in the binary"
+     },
+     {
+      "icon": "disk",
+      "label": "One cache folder"
+     },
+     {
+      "icon": "cross",
+      "label": "Dialog not opened"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two plugins need more",
+    "caption": "Freerouting needs Java, which the stage installs; KiKit needs a Python distribution, so it is in the guide instead.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "Freerouting: Java"
+     },
+     {
+      "icon": "check",
+      "label": "Stage installs the JRE"
+     },
+     {
+      "icon": "book",
+      "label": "KiKit: in the guide"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "kicad-addon api on",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The plugin set, by hand",
+    "caption": "Three commands, as the account that runs KiCad: turn the API on, install the default set, and list what is there.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "api on"
+     },
+     {
+      "icon": "list",
+      "label": "defaults"
+     },
+     {
+      "icon": "search",
+      "label": "list"
+     }
+    ]
+   }
+  ]
+ }
+]

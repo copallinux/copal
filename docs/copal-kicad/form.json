@@ -1,0 +1,1489 @@
+{
+ "name": "copal-kicad",
+ "category": "copal",
+ "series_title": "Making Alpine's KiCad Usable",
+ "one_line": "What a stock Alpine KiCad 10 lacks, why its library's old path names are not a fault, and how a script installs plugins exactly as KiCad's own dialog does.",
+ "prereqs": [
+  "copal-lab",
+  "copal-visual-debugging"
+ ],
+ "keywords": [
+  "KiCad 10",
+  "Alpine Linux",
+  "Plugin and Content Manager",
+  "library tables",
+  "strace",
+  "drawing sheets",
+  "unattended install",
+  "Python import"
+ ],
+ "tldr": "Alpine's KiCad 10.0.3 arrives with one project template, no drawing sheets, no demos and no plugins; Copal's stage 14 now installs 20 project templates, 36 drawing sheets, the demos and a plugin set, and the library's KICAD9 path names, which looked like a fault, resolve under KiCad 10.",
+ "question": "What does a stock Alpine KiCad 10 lack, and how can a fresh Copal machine be given it unattended, plugins included, when the only installer for plugins is a dialog?",
+ "summary": "On a Copal aarch64 guest under UTM, with Alpine 3.24.1, a fresh KiCad 10.0.3 opened with one project template, no drawing sheet anywhere on the filesystem, no demos, no plugins, and a design-block table pointing at a file no package ships. The library package is 9.0.7 and writes its paths with KICAD9 names. Two headless tests settled whether that matters: under strace, the symbol lookup opened the Device library even with a bogus variable, because of a nickname fallback, so a STEP export decided it: the model path as shipped gave a 49 KB file with a clean log, the same as KICAD10, while a bogus variable gave 8 KB and \"Could not add 3D model for R1\". KiCad 10 defines the KICAD9 names itself; the skew is cosmetic and the tables were left alone. Stage 14 now installs kicad-templates 10.0.6 (20 project templates and 36 drawing sheets, 5.7 MB), the demo package (91 MB), an empty design-block table and seeded global tables, and kicad-addon does the Plugin and Content Manager's work from a script, writing the record the dialog reads. Its first version named package directories with dots, which Python cannot import; KiCad's own loader caught it, and with underscores it found all six plugin classes. Of the index's 124 packages, 100 declare a version for KiCad 10.0.",
+ "passes": [
+  {
+   "text": "KiCad is a program for drawing electronic circuits and the boards they are built on. On a new Copal computer it came like a box of pens with no paper: no blank sheets with borders, no example drawings to copy, and no add-on tools. So we looked inside, one drawer at a time, to see exactly what was missing, and taught the computer's setup to put it all in by itself. One thing looked broken: the box of parts was labeled for the older program. Instead of guessing, we made the program try the old labels, and it read them just fine, so they were left alone. And the add-on tools first went into folders with names the program could not open; asking the program itself to open them is what caught it. (Figs. P1 and P2.)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "KiCad on a new Copal computer",
+     "caption": "Story, the outermost level: KiCad came with pens but no paper; the setup now adds what was missing, and the old labels still work.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Pens, but no paper"
+      },
+      {
+       "icon": "search",
+       "label": "Look in every drawer"
+      },
+      {
+       "icon": "wrench",
+       "label": "The setup adds it"
+      },
+      {
+       "icon": "check",
+       "label": "Old labels still work"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Before and after the setup",
+     "caption": "Story, a second side: before, one template and nothing else; after, templates, sheets, demos and add-ons, put in by the setup alone.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Before: one template"
+      },
+      {
+       "icon": "cross",
+       "label": "No sheets, no add-ons"
+      },
+      {
+       "icon": "gear",
+       "label": "The setup runs alone"
+      },
+      {
+       "icon": "star",
+       "label": "After: all in place"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Copal is a Linux built on Alpine, and Alpine's KiCad 10 package is the editors and little else. On a Copal test machine, a virtual one on a Mac, each editor was checked from the inside: the schematic and circuit-board editors had their parts libraries; the project manager had one template; the drawing-sheet editor had nothing to open; there were no demos and no plugins; and the design-block list pointed at a file that does not exist. The libraries are a release behind the program and name their folders the old way, so two tests made KiCad itself show whether that mattered: it did not. Plugins are normally installed through a dialog, the Plugin and Content Manager, which no script can drive, so a small program, kicad-addon, now does what the dialog does and records it where the dialog looks. Copal's installer, in its stage 14, does all of it unattended. (Figs. P3 and P4.)",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses KiCad on a Copal machine",
+     "caption": "UML use cases, the outermost level: the KiCad user, stage 14, kicad-addon and the dialog, and what each does with KiCad.",
+     "system": "KiCad 10 on Copal",
+     "actors": [
+      {
+       "id": "user",
+       "label": "KiCad user",
+       "side": "left"
+      },
+      {
+       "id": "stage",
+       "label": "stage 14",
+       "side": "right"
+      },
+      {
+       "id": "addon",
+       "label": "kicad-addon",
+       "side": "right"
+      },
+      {
+       "id": "pcm",
+       "label": "PCM dialog",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "tmpl",
+       "label": "Start from a template"
+      },
+      {
+       "id": "sheet",
+       "label": "Open a drawing sheet"
+      },
+      {
+       "id": "demo",
+       "label": "Open a demo"
+      },
+      {
+       "id": "plug",
+       "label": "Run a plugin"
+      },
+      {
+       "id": "inst",
+       "label": "Install a package"
+      },
+      {
+       "id": "upd",
+       "label": "Update or remove"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "tmpl"
+      ],
+      [
+       "user",
+       "sheet"
+      ],
+      [
+       "user",
+       "demo"
+      ],
+      [
+       "user",
+       "plug"
+      ],
+      [
+       "stage",
+       "inst"
+      ],
+      [
+       "addon",
+       "inst"
+      ],
+      [
+       "pcm",
+       "inst"
+      ],
+      [
+       "pcm",
+       "upd"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a bare install to a usable one",
+     "caption": "UML activity, one level in: take the inventory, test the old names, install what is missing, and run KiCad's loader until it finds the plugins.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Bare KiCad 10.0.3",
+       "kind": "start"
+      },
+      {
+       "id": "inv",
+       "label": "Inventory each editor",
+       "kind": "action",
+       "sub": "apk info -L"
+      },
+      {
+       "id": "names",
+       "label": "Test the KICAD9 names",
+       "kind": "action",
+       "sub": "strace, STEP export"
+      },
+      {
+       "id": "tmpl",
+       "label": "Templates, sheets, demos",
+       "kind": "action",
+       "sub": "kicad_configure"
+      },
+      {
+       "id": "addon",
+       "label": "Install the plugin set",
+       "kind": "action",
+       "sub": "kicad-addon"
+      },
+      {
+       "id": "ok",
+       "label": "Loader finds them?",
+       "kind": "decision"
+      },
+      {
+       "id": "fix",
+       "label": "Dots to underscores",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Usable, unattended",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "inv"
+      },
+      {
+       "from": "inv",
+       "to": "names"
+      },
+      {
+       "from": "names",
+       "to": "tmpl"
+      },
+      {
+       "from": "tmpl",
+       "to": "addon"
+      },
+      {
+       "from": "addon",
+       "to": "ok"
+      },
+      {
+       "from": "ok",
+       "to": "fix",
+       "label": "no"
+      },
+      {
+       "from": "fix",
+       "to": "addon"
+      },
+      {
+       "from": "ok",
+       "to": "e",
+       "label": "yes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Two tests settled the version skew, both headless under a throwaway XDG_CONFIG_HOME. Under strace, kicad-cli sch erc opened the Device library with the stock KICAD9 table, a KICAD10 copy and even a bogus variable, so a nickname fallback hides the answer; the 3D-model resolver has none. A one-resistor board exported to STEP gave S₁ = S₂ = 49 KB with a clean log and S₃ = 8 KB with \"Could not add 3D model for R1\", where S₁, S₂ and S₃ are the file's sizes with the model path written with KICAD9, KICAD10 and the bogus name: KiCad 10 defines the KICAD9 names itself. For plugins, the repository id r is the first 16 hex digits of the SHA-256 of u, where u is the repository's URL; a package unpacks into d, its identifier i with every dot replaced by an underscore, because pcbnew.LoadPlugins() hands d to importlib.import_module(), and to Python a dot is a package path. (Figs. P5 and P6.)",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Stage 14's parts, and what each hands the next",
+     "caption": "UML components, two levels in: the stage 14 step, the templates release, kicad-addon, the record the dialog reads, the plugin folder and KiCad's loader.",
+     "system": "stage 14, the KiCad step",
+     "parts": [
+      {
+       "id": "conf",
+       "label": "kicad_configure",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "tmpl",
+       "label": "kicad-templates",
+       "sub": "10.0.6, GitLab"
+      },
+      {
+       "id": "dir",
+       "label": "template folder",
+       "sub": "20 projects, 36 sheets"
+      },
+      {
+       "id": "addon",
+       "label": "kicad-addon",
+       "sub": "as the dialog does"
+      },
+      {
+       "id": "rec",
+       "label": "the record",
+       "sub": "the dialog reads it"
+      },
+      {
+       "id": "plug",
+       "label": "3rdparty plugins",
+       "sub": "d, without dots"
+      },
+      {
+       "id": "load",
+       "label": "LoadPlugins()",
+       "sub": "KiCad's own loader"
+      }
+     ],
+     "links": [
+      {
+       "from": "conf",
+       "to": "tmpl",
+       "label": "fetch"
+      },
+      {
+       "from": "tmpl",
+       "to": "dir",
+       "label": "flat copy"
+      },
+      {
+       "from": "conf",
+       "to": "addon",
+       "label": "defaults"
+      },
+      {
+       "from": "addon",
+       "to": "rec",
+       "label": "record"
+      },
+      {
+       "from": "addon",
+       "to": "plug",
+       "label": "unpack"
+      },
+      {
+       "from": "plug",
+       "to": "load",
+       "label": "import"
+      }
+     ],
+     "formulas": [
+      [
+       "r = first 16 hex digits of SHA-256(u)",
+       "repository id; u is the repository's URL"
+      ],
+      [
+       "d = i, every \".\" replaced by \"_\"",
+       "a package's folder; i is its identifier"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The 3D-model test, one export at a time",
+     "caption": "UML sequence, the innermost level: three STEP exports of one resistor; the resolver finds the KICAD9 and KICAD10 paths, and not the bogus one.",
+     "lifelines": [
+      {
+       "id": "py",
+       "label": "pcbnew module"
+      },
+      {
+       "id": "board",
+       "label": "the board"
+      },
+      {
+       "id": "cli",
+       "label": "kicad-cli"
+      },
+      {
+       "id": "res",
+       "label": "model resolver"
+      }
+     ],
+     "messages": [
+      {
+       "from": "py",
+       "to": "board",
+       "label": "one 0603 resistor"
+      },
+      {
+       "from": "cli",
+       "to": "board",
+       "label": "read"
+      },
+      {
+       "from": "cli",
+       "to": "res",
+       "label": "KICAD9 path"
+      },
+      {
+       "from": "res",
+       "to": "cli",
+       "label": "found",
+       "reply": true
+      },
+      {
+       "from": "cli",
+       "to": "res",
+       "label": "KICAD10 path"
+      },
+      {
+       "from": "res",
+       "to": "cli",
+       "label": "found",
+       "reply": true
+      },
+      {
+       "from": "cli",
+       "to": "res",
+       "label": "bogus path"
+      },
+      {
+       "from": "res",
+       "to": "cli",
+       "label": "not found",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "S₁ = S₂ = 49 KB, S₃ = 8 KB",
+       "STEP sizes: KICAD9, KICAD10, bogus"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was measured on the Copal aarch64 guest under UTM (Alpine 3.24.1, 4 vCPU, 5.9 GB), headless, each run under a throwaway XDG_CONFIG_HOME so the user's own configuration was never touched. The inventory listed /usr/share/kicad, counted what each package owns with apk info -L, read the user's KiCad configuration after a first run, and searched the whole filesystem for drawing sheets. The symbol test ran kicad-cli sch erc under strace on a schematic of one resistor with no cached symbols, four times, once with each global table, and asked whether the Device library was opened. The 3D-model test exported a board of one resistor, written by the pcbnew Python module, to STEP three times, and read the file's size and the log. The plugin set was checked by calling pcbnew.LoadPlugins() with a wx.App on the live display, and by opening the editors and screenshotting them with grim.",
+  "table": {
+   "head": [
+    "Measurement",
+    "Result"
+   ],
+   "rows": [
+    [
+     "Symbol libraries, stock",
+     "225 .kicad_sym"
+    ],
+    [
+     "Footprints, stock",
+     "15,571 files in .pretty directories"
+    ],
+    [
+     "3D models, stock",
+     "7,306 STEP models"
+    ],
+    [
+     "Templates and drawing sheets, stock",
+     "one template; no .kicad_wks anywhere"
+    ],
+    [
+     "From kicad-templates 10.0.6",
+     "20 project templates, 36 drawing sheets, 5.7 MB"
+    ],
+    [
+     "STEP export: KICAD9, KICAD10, bogus",
+     "49 KB; 49 KB; 8 KB"
+    ],
+    [
+     "Plugin index",
+     "124 packages; 100 declare a version for 10.0"
+    ],
+    [
+     "Plugin classes the loader found",
+     "none with dots (ModuleNotFoundError); all six with underscores"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "STEP file size, by the model path's variable",
+    "caption": "Test data: the STEP file's size with the model path written with the KICAD9 name, the KICAD10 name and a bogus name.",
+    "unit": "KB",
+    "bars": [
+     {
+      "label": "KICAD9,\nas shipped",
+      "value": 49,
+      "note": "clean log"
+     },
+     {
+      "label": "KICAD10",
+      "value": 49,
+      "note": "clean log"
+     },
+     {
+      "label": "bogus",
+      "value": 8,
+      "note": "Could not add 3D model"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Templates and sheets: stock, and added",
+    "caption": "Test data: project templates and drawing sheets in a stock install, and the number kicad-templates 10.0.6 adds.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Templates,\nstock",
+      "value": 1
+     },
+     {
+      "label": "Templates,\nadded",
+      "value": 20
+     },
+     {
+      "label": "Sheets,\nstock",
+      "value": 0
+     },
+     {
+      "label": "Sheets,\nadded",
+      "value": 36
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation, and the report states no model to run forward. Fig. T1 is a replay of the measured STEP sizes in Section IV.B's second table, and Fig. T2 a replay of the counts in Sections IV.A and IV.D."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four objectives",
+     "caption": "Story, Section I: inspect rather than assume, test the version skew, install plugins without the dialog, and fold it all into stage 14.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Inspect, not assume"
+      },
+      {
+       "icon": "scale",
+       "label": "Test the version skew"
+      },
+      {
+       "icon": "gear",
+       "label": "Plugins without the GUI"
+      },
+      {
+       "icon": "document",
+       "label": "Stage 14, and a guide"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "The five editors Objective 1 inspects",
+     "caption": "UML use cases: the five editors a KiCad user works in, each checked against an upstream install.",
+     "system": "KiCad 10.0.3",
+     "actors": [
+      {
+       "id": "user",
+       "label": "KiCad user",
+       "side": "left"
+      }
+     ],
+     "cases": [
+      {
+       "id": "sch",
+       "label": "Schematic"
+      },
+      {
+       "id": "sym",
+       "label": "Symbol"
+      },
+      {
+       "id": "pcb",
+       "label": "PCB"
+      },
+      {
+       "id": "fp",
+       "label": "Footprint"
+      },
+      {
+       "id": "wks",
+       "label": "Drawing sheet"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "sch"
+      ],
+      [
+       "user",
+       "sym"
+      ],
+      [
+       "user",
+       "pcb"
+      ],
+      [
+       "user",
+       "fp"
+      ],
+      [
+       "user",
+       "wks"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The bench: the guest and its packages",
+     "caption": "UML components: the Copal guest under UTM, KiCad 10.0.3, the 9.0.7 libraries, the demos, the templates release and Java.",
+     "parts": [
+      {
+       "id": "guest",
+       "label": "Copal guest",
+       "sub": "4 vCPU, 5.9 GB"
+      },
+      {
+       "id": "kicad",
+       "label": "kicad 10.0.3",
+       "sub": "IPC API built in"
+      },
+      {
+       "id": "lib",
+       "label": "kicad-library",
+       "sub": "9.0.7-r1"
+      },
+      {
+       "id": "lib3d",
+       "label": "kicad-library-3d",
+       "sub": "9.0.7-r1, STEP"
+      },
+      {
+       "id": "demos",
+       "label": "kicad-demos",
+       "sub": "not a dependency"
+      },
+      {
+       "id": "tmpl",
+       "label": "kicad-templates",
+       "sub": "10.0.6, not packaged"
+      },
+      {
+       "id": "java",
+       "label": "OpenJDK 21 JRE",
+       "sub": "for Freerouting"
+      }
+     ],
+     "links": [
+      {
+       "from": "guest",
+       "to": "kicad",
+       "label": "runs"
+      },
+      {
+       "from": "kicad",
+       "to": "lib",
+       "label": "symbols"
+      },
+      {
+       "from": "kicad",
+       "to": "lib3d",
+       "label": "3D models"
+      },
+      {
+       "from": "kicad",
+       "to": "demos",
+       "label": "demos"
+      },
+      {
+       "from": "kicad",
+       "to": "tmpl",
+       "label": "templates"
+      },
+      {
+       "from": "kicad",
+       "to": "java",
+       "label": "Freerouting"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The tools the tests used",
+     "caption": "Story: the method's tools, kicad-cli, strace, grim and hyprctl, and Python's pcbnew and wx modules.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "kicad-cli"
+      },
+      {
+       "icon": "search",
+       "label": "strace"
+      },
+      {
+       "icon": "camera",
+       "label": "grim"
+      },
+      {
+       "icon": "eye",
+       "label": "hyprctl"
+      },
+      {
+       "icon": "code",
+       "label": "pcbnew and wx"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The method, four parts in order",
+     "caption": "UML activity, Section III: the inventory, the variable-name tests, plugins without the dialog, and the templates' install layout.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Fresh guest",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "A. Inventory",
+       "kind": "action",
+       "sub": "apk info -L"
+      },
+      {
+       "id": "b",
+       "label": "B. Variable names",
+       "kind": "action",
+       "sub": "strace, STEP"
+      },
+      {
+       "id": "c",
+       "label": "C. Plugins",
+       "kind": "action",
+       "sub": "kicad-addon"
+      },
+      {
+       "id": "d",
+       "label": "D. Templates",
+       "kind": "action",
+       "sub": "CMakeLists.txt"
+      },
+      {
+       "id": "e",
+       "label": "Into stage 14",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "after": "A minimal schematic carrying one",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The symbol test's parts",
+     "caption": "UML components: one resistor with no cached symbols, four global tables, the ERC run, and strace watching what it opens.",
+     "parts": [
+      {
+       "id": "sch",
+       "label": "schematic",
+       "sub": "one Device:R"
+      },
+      {
+       "id": "tab",
+       "label": "four global tables"
+      },
+      {
+       "id": "erc",
+       "label": "kicad-cli sch erc"
+      },
+      {
+       "id": "st",
+       "label": "strace",
+       "sub": "trace=openat"
+      },
+      {
+       "id": "dev",
+       "label": "Device library",
+       "sub": "Device.kicad_sym"
+      }
+     ],
+     "links": [
+      {
+       "from": "sch",
+       "to": "erc",
+       "label": "input"
+      },
+      {
+       "from": "tab",
+       "to": "erc",
+       "label": "one a run"
+      },
+      {
+       "from": "erc",
+       "to": "dev",
+       "label": "opened?"
+      },
+      {
+       "from": "st",
+       "to": "erc",
+       "label": "watches"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five results",
+     "caption": "Story, Section IV: what a stock install has, the old names resolve, what the dialog does, the templates, and two side requests.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "A. What stock has"
+      },
+      {
+       "icon": "check",
+       "label": "B. KICAD9 resolves"
+      },
+      {
+       "icon": "gear",
+       "label": "C. The dialog's work"
+      },
+      {
+       "icon": "document",
+       "label": "D. Templates, sheets"
+      },
+      {
+       "icon": "mail",
+       "label": "E. Mail, wxMaxima"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "What a fresh Copal machine now gives",
+     "caption": "UML use cases: what a KiCad user on a fresh Copal machine now finds, each put there by stage 14.",
+     "system": "KiCad after stage 14",
+     "actors": [
+      {
+       "id": "user",
+       "label": "KiCad user",
+       "side": "left"
+      }
+     ],
+     "cases": [
+      {
+       "id": "lib",
+       "label": "Libraries resolve"
+      },
+      {
+       "id": "tmpl",
+       "label": "20 project templates"
+      },
+      {
+       "id": "wks",
+       "label": "36 drawing sheets"
+      },
+      {
+       "id": "demo",
+       "label": "Demo projects"
+      },
+      {
+       "id": "blk",
+       "label": "Design-block table"
+      },
+      {
+       "id": "plug",
+       "label": "A plugin set"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "lib"
+      ],
+      [
+       "user",
+       "tmpl"
+      ],
+      [
+       "user",
+       "wks"
+      ],
+      [
+       "user",
+       "demo"
+      ],
+      [
+       "user",
+       "blk"
+      ],
+      [
+       "user",
+       "plug"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What a stock install has",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "What the library packages hold",
+     "caption": "Test data: symbol libraries, 3D models and footprint files in a stock install, as the two library packages ship them.",
+     "unit": "files",
+     "bars": [
+      {
+       "label": "Symbol\nlibraries",
+       "value": 225
+      },
+      {
+       "label": "3D models",
+       "value": 7306
+      },
+      {
+       "label": "Footprint\nfiles",
+       "value": 15571
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The KICAD9 names resolve under KiCad 10",
+   "after": "The third row was unexpected",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The symbol test cannot decide",
+     "caption": "Story: the stock name, the new name and even a bogus name all open the Device library; only the empty table does not.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "KICAD9: opened"
+      },
+      {
+       "icon": "check",
+       "label": "KICAD10: opened"
+      },
+      {
+       "icon": "check",
+       "label": "Bogus: opened too"
+      },
+      {
+       "icon": "cross",
+       "label": "Empty table: not"
+      },
+      {
+       "icon": "search",
+       "label": "A nickname fallback"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What the Plugin and Content Manager actually does",
+   "after": "124 packages; 100 have a stable",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "kicad-addon installs; KiCad's loader checks",
+     "caption": "UML sequence: kicad-addon fetches a package, unpacks it under a name without dots, records it, and KiCad's loader imports it.",
+     "lifelines": [
+      {
+       "id": "addon",
+       "label": "kicad-addon"
+      },
+      {
+       "id": "repo",
+       "label": "repository"
+      },
+      {
+       "id": "dir",
+       "label": "3rdparty plugins"
+      },
+      {
+       "id": "rec",
+       "label": "the record"
+      },
+      {
+       "id": "load",
+       "label": "LoadPlugins()"
+      }
+     ],
+     "messages": [
+      {
+       "from": "addon",
+       "to": "repo",
+       "label": "fetch the zip"
+      },
+      {
+       "from": "repo",
+       "to": "addon",
+       "label": "zip, SHA-256",
+       "reply": true
+      },
+      {
+       "from": "addon",
+       "to": "dir",
+       "label": "unpack as d"
+      },
+      {
+       "from": "addon",
+       "to": "rec",
+       "label": "add the package"
+      },
+      {
+       "from": "load",
+       "to": "dir",
+       "label": "import_module(d)"
+      },
+      {
+       "from": "dir",
+       "to": "load",
+       "label": "six plugin classes",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Templates and sheets",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The templates' install layout",
+     "caption": "UML components: the kicad-templates release, its project and worksheet folders, copied flat into one template folder.",
+     "parts": [
+      {
+       "id": "rel",
+       "label": "kicad-templates",
+       "sub": "10.0.6, 2.9 MB"
+      },
+      {
+       "id": "proj",
+       "label": "Projects",
+       "sub": "20 templates"
+      },
+      {
+       "id": "wks",
+       "label": "Worksheets",
+       "sub": "36 sheets"
+      },
+      {
+       "id": "dir",
+       "label": "template folder",
+       "sub": "flat, 5.7 MB"
+      },
+      {
+       "id": "pm",
+       "label": "project manager",
+       "sub": "lists the templates"
+      },
+      {
+       "id": "se",
+       "label": "sheet editor",
+       "sub": "opens the sheets"
+      }
+     ],
+     "links": [
+      {
+       "from": "rel",
+       "to": "proj"
+      },
+      {
+       "from": "rel",
+       "to": "wks"
+      },
+      {
+       "from": "proj",
+       "to": "dir",
+       "label": "every folder"
+      },
+      {
+       "from": "wks",
+       "to": "dir",
+       "label": "every sheet"
+      },
+      {
+       "from": "dir",
+       "to": "pm"
+      },
+      {
+       "from": "dir",
+       "to": "se"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Mail clients and wxMaxima (asked mid-session)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two requests from mid-session",
+     "caption": "Story: Thunderbird was already in the catalog, KMail was added for 64-bit machines, and wxMaxima builds from source.",
+     "panels": [
+      {
+       "icon": "mail",
+       "label": "Thunderbird: already in"
+      },
+      {
+       "icon": "check",
+       "label": "KMail: 64-bit only"
+      },
+      {
+       "icon": "cross",
+       "label": "wxMaxima: unpackaged"
+      },
+      {
+       "icon": "wrench",
+       "label": "Built from source"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two plausible stories, both false",
+     "caption": "Story, Section V: the files said the old names fail, and the index said dotted folders load; the software said otherwise.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Files: KICAD9 fails"
+      },
+      {
+       "icon": "search",
+       "label": "strace: it resolves"
+      },
+      {
+       "icon": "list",
+       "label": "Index: dots load"
+      },
+      {
+       "icon": "bug",
+       "label": "Loader: no module"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "after": "**Match the dialog exactly",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A package, as the dialog sees it",
+     "caption": "UML state machine: a package installed by kicad-addon is recorded, listed by the dialog, offered updates, and can be removed.",
+     "states": [
+      {
+       "id": "none",
+       "label": "Not installed",
+       "initial": true
+      },
+      {
+       "id": "inst",
+       "label": "Installed, recorded"
+      },
+      {
+       "id": "listed",
+       "label": "Listed by the dialog"
+      },
+      {
+       "id": "upd",
+       "label": "Update offered"
+      },
+      {
+       "id": "gone",
+       "label": "Removed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "none",
+       "to": "inst",
+       "label": "install"
+      },
+      {
+       "from": "inst",
+       "to": "listed",
+       "label": "open"
+      },
+      {
+       "from": "listed",
+       "to": "upd",
+       "label": "newer version"
+      },
+      {
+       "from": "upd",
+       "to": "listed",
+       "label": "update"
+      },
+      {
+       "from": "listed",
+       "to": "gone",
+       "label": "remove"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "grep -c 'Device.kicad_sym'",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Reproducing the resolution test",
+     "caption": "UML activity: copy the two tables into a throwaway folder, run the check under strace, and count the opens of the Device library.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Any KiCad, no root",
+       "kind": "start"
+      },
+      {
+       "id": "mk",
+       "label": "Throwaway config",
+       "kind": "action",
+       "sub": "mkdir -p /tmp/k/A"
+      },
+      {
+       "id": "cp",
+       "label": "Copy the two tables",
+       "kind": "action",
+       "sub": "sym and fp"
+      },
+      {
+       "id": "run",
+       "label": "ERC under strace",
+       "kind": "action",
+       "sub": "XDG_CONFIG_HOME"
+      },
+      {
+       "id": "cnt",
+       "label": "Count the opens",
+       "kind": "action",
+       "sub": "grep -c"
+      },
+      {
+       "id": "e",
+       "label": "Opened, or not",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "mk"
+      },
+      {
+       "from": "mk",
+       "to": "cp"
+      },
+      {
+       "from": "cp",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "cnt"
+      },
+      {
+       "from": "cnt",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "print([c.__module__ for c in",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Checking that the loader sees them",
+     "caption": "UML sequence: a wx app on the desktop, then KiCad's loader over three plugin folders, then the names of the plugin classes it found.",
+     "lifelines": [
+      {
+       "id": "py",
+       "label": "python3"
+      },
+      {
+       "id": "wx",
+       "label": "wx.App"
+      },
+      {
+       "id": "pcb",
+       "label": "pcbnew"
+      },
+      {
+       "id": "dirs",
+       "label": "plugin folders"
+      }
+     ],
+     "messages": [
+      {
+       "from": "py",
+       "to": "wx",
+       "label": "create"
+      },
+      {
+       "from": "py",
+       "to": "pcb",
+       "label": "LoadPlugins()"
+      },
+      {
+       "from": "pcb",
+       "to": "dirs",
+       "label": "import each"
+      },
+      {
+       "from": "dirs",
+       "to": "pcb",
+       "label": "classes",
+       "reply": true
+      },
+      {
+       "from": "py",
+       "to": "pcb",
+       "label": "subclasses"
+      },
+      {
+       "from": "pcb",
+       "to": "py",
+       "label": "module names",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Files touched",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the change touched",
+     "caption": "UML components: the installer and its three new KiCad steps, and the handbook that describes them.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "the installer",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "conf",
+       "label": "configure KiCad",
+       "sub": "kicad_configure"
+      },
+      {
+       "id": "addon",
+       "label": "write kicad-addon",
+       "sub": "write_kicad_addon"
+      },
+      {
+       "id": "guide",
+       "label": "write the guide",
+       "sub": "write_kicad_guide"
+      },
+      {
+       "id": "hb",
+       "label": "the handbook",
+       "sub": "copal-handbook.md"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "conf",
+       "label": "calls"
+      },
+      {
+       "from": "prep",
+       "to": "addon",
+       "label": "writes"
+      },
+      {
+       "from": "prep",
+       "to": "guide",
+       "label": "writes"
+      },
+      {
+       "from": "hb",
+       "to": "prep",
+       "label": "describes"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Four places changed",
+     "caption": "Story: the installer, the handbook, this report, and the guest's own KiCad settings.",
+     "panels": [
+      {
+       "icon": "code",
+       "label": "Installer: three steps"
+      },
+      {
+       "icon": "book",
+       "label": "Handbook: Electronics"
+      },
+      {
+       "icon": "document",
+       "label": "This report"
+      },
+      {
+       "icon": "computer",
+       "label": "Guest: API on"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "17 color themes)",
+   "note": "The parenthesis's three kinds add up to 78 + 15 + 17 = 110, not the 100 packages it breaks down, and not the 124 in the index either. The report does not say which count is right."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "A minimal schematic carrying one",
+   "done": "the two tests of the old names",
+   "next": "plugins without the dialog",
+   "icon": "gear"
+  },
+  {
+   "after": "The third row was unexpected",
+   "done": "the symbol test cannot decide",
+   "next": "the 3D-model test can",
+   "icon": "search"
+  },
+  {
+   "after": "124 packages; 100 have a stable",
+   "done": "what the dialog writes, and where",
+   "next": "the editors on the live desktop",
+   "icon": "computer"
+  },
+  {
+   "after": "**Test the thing, not the theory.**",
+   "done": "two plausible stories, both false",
+   "next": "write exactly what the dialog writes",
+   "icon": "check"
+  }
+ ],
+ "update": "Later reports changed one part of this story. On 29 September, *Text Is Data* listed every download the installer makes and found that stage 14 fetched kicad-templates, the newest release of its series, from GitLab with nothing to check it against (its entry S-14); the addendum the same day held S-14's nine sources to a SHA-256 pinned by address in the installer, and a file changed by a byte is now refused. The sum is the one the 10.0.6 tarball gave on 29 September, and, as that report says, it proves the file has not changed since then, not that it was right then."
+}
