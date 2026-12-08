@@ -1,0 +1,2056 @@
+[
+ {
+  "after": "*Copal Linux, Alpine 3.24 aarch64 guest under UTM",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The bench, one day",
+    "caption": "The review was done on the bench, in one terminal; every defect became an entry in the backlog.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "A Mac, under UTM"
+     },
+     {
+      "icon": "server",
+      "label": "Alpine 3.24 guest"
+     },
+     {
+      "icon": "terminal",
+      "label": "One terminal"
+     },
+     {
+      "icon": "list",
+      "label": "Each defect an entry"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ytq downloads a video and writes what the site said about it",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two reviews, one method",
+    "caption": "The same method, measure first with the tool, went from ytq's text to Copal's 346 shell scripts.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "ytq: a site's text"
+     },
+     {
+      "icon": "terminal",
+      "label": "346 shell scripts"
+     },
+     {
+      "icon": "search",
+      "label": "Measure with the tool"
+     },
+     {
+      "icon": "list",
+      "label": "Twenty rules"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The review did not read files top to bottom.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Follow one word",
+    "caption": "The review followed one word from where it enters to everywhere it lands.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Not top to bottom"
+     },
+     {
+      "icon": "search",
+      "label": "Follow one word"
+     },
+     {
+      "icon": "pin",
+      "label": "To every landing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A copy of the stand-in yt-dlp was given attacks",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the stand-in carried",
+    "caption": "The stand-in's attacks: set the window title, clear the screen, forge a row, write to the clipboard.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "ESC ]0: window title"
+     },
+     {
+      "icon": "terminal",
+      "label": "ESC [2J: clear"
+     },
+     {
+      "icon": "flag",
+      "label": "Newline: forged row"
+     },
+     {
+      "icon": "key",
+      "label": "ESC ]52: clipboard"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Defect 2 in `sstr verify` is wider than ytq",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Wider than ytq",
+    "caption": "Defect 2 is wider than ytq: whoever made a capture wrote its header, and sstr verify printed it.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "A capture handed over"
+     },
+     {
+      "icon": "document",
+      "label": "Maker wrote the header"
+     },
+     {
+      "icon": "terminal",
+      "label": "sstr verify prints it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "One suggestion made during the review was wrong",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A suggestion, corrected",
+    "caption": "Clippy's disallowed_methods matches a method, not its argument; a grep in make check does the job.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Clippy's lint proposed"
+     },
+     {
+      "icon": "cross",
+      "label": "Matches the method only"
+     },
+     {
+      "icon": "search",
+      "label": "grep in make check"
+     },
+     {
+      "icon": "check",
+      "label": "Two known lines"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two things the numbers overstate.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the numbers overstate",
+    "caption": "The 24 SC1007 warnings are a deliberate idiom, and a defect counted twice is fixed once, in the playbook.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "24 SC1007: an idiom"
+     },
+     {
+      "icon": "document",
+      "label": "Wants a directive"
+     },
+     {
+      "icon": "list",
+      "label": "Installer from playbooks"
+     },
+     {
+      "icon": "check",
+      "label": "Fixed once"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The warning appears 149 times in the current",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three runs of yt-dlp",
+    "caption": "The warning appears 149 times in the current log; yt-dlp was asked three ways which runtime it had.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "As configured: warning"
+     },
+     {
+      "icon": "check",
+      "label": "node: no warning"
+     },
+     {
+      "icon": "cross",
+      "label": "quickjs: not installed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The zipapp already carries its script component",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Only a runtime missing",
+    "caption": "The zipapp already carries its script component; only a runtime is missing, and only deno is looked for.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Zipapp has its script"
+     },
+     {
+      "icon": "cross",
+      "label": "No runtime"
+     },
+     {
+      "icon": "search",
+      "label": "Only deno looked for"
+     },
+     {
+      "icon": "gear",
+      "label": "Unless one is named"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Escaping is still owed at every exit.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Clean, then escape",
+    "caption": "Cleaning removes what is never wanted; escaping protects what is wanted but means something, tested by the real reader.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Clean: the unwanted"
+     },
+     {
+      "icon": "key",
+      "label": "Escape: what means"
+     },
+     {
+      "icon": "code",
+      "label": "One function a format"
+     },
+     {
+      "icon": "check",
+      "label": "Real reader tests it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What held was designed; what failed was assumed.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Designed, or assumed",
+    "caption": "What held was decided on purpose; the four defects assumed a string was one line of printable text.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Held: decided"
+     },
+     {
+      "icon": "cross",
+      "label": "Failed: assumed"
+     },
+     {
+      "icon": "document",
+      "label": "Usually one line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A linter that is installed is not a linter that runs.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Installed is not running",
+    "caption": "shellcheck was on the bench throughout; the radbeeper playbook would have failed the first time anything parsed it.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "On the bench"
+     },
+     {
+      "icon": "cross",
+      "label": "Never run"
+     },
+     {
+      "icon": "bug",
+      "label": "radbeeper: would fail"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Measure, then rank.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "405 is not 405 problems",
+    "caption": "405 findings is not 405 problems: 296 are one missing line, 24 a false alarm, perhaps thirty need a person.",
+    "unit": "findings",
+    "bars": [
+     {
+      "label": "one missing line",
+      "value": 296,
+      "color": "blue"
+     },
+     {
+      "label": "a false alarm",
+      "value": 24,
+      "color": "lavender"
+     },
+     {
+      "label": "need a person",
+      "value": 30,
+      "note": "perhaps",
+      "color": "red"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. **One function, one job, named for the job.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three rules for the reader",
+    "caption": "One function, one job; a comment says why; the obvious form first.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "One job, one name"
+     },
+     {
+      "icon": "document",
+      "label": "A comment says why"
+     },
+     {
+      "icon": "check",
+      "label": "Obvious form first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "write_conf() {",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The same function, before and after",
+    "caption": "After: a temporary file from mktemp with a trap, quoted names, and an if in place of a chain.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "/tmp/conf.$$"
+     },
+     {
+      "icon": "check",
+      "label": "mktemp and a trap"
+     },
+     {
+      "icon": "cross",
+      "label": "A && B || C"
+     },
+     {
+      "icon": "check",
+      "label": "if, then, else"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "xargs shellcheck -f gcc",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Measuring the scripts",
+    "caption": "Measure the shell scripts: find every file, count shellcheck's findings by code, and parse every playbook.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Find every .sh"
+     },
+     {
+      "icon": "terminal",
+      "label": "shellcheck -f gcc"
+     },
+     {
+      "icon": "chart",
+      "label": "Count by code"
+     },
+     {
+      "icon": "check",
+      "label": "sh -n each playbook"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "yt-dlp -v --simulate --js-runtimes node URL",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Which runtime it found",
+    "caption": "Ask yt-dlp which runtime it found.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "yt-dlp -v --simulate"
+     },
+     {
+      "icon": "search",
+      "label": "grep JS runtimes"
+     },
+     {
+      "icon": "gear",
+      "label": "node-24.18.1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Stage 10 calls `install_ytbrave` and `staticstream_post`.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Neither function there",
+    "caption": "Stage 10 would have found neither function; sh -n passed throughout.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Stage 10 calls two"
+     },
+     {
+      "icon": "cross",
+      "label": "Neither defined"
+     },
+     {
+      "icon": "document",
+      "label": "Init script: 400 lines"
+     },
+     {
+      "icon": "check",
+      "label": "sh -n passed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The fix moved 196 lines:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "196 lines, put back",
+    "caption": "The fix moved 196 lines; the cut was made by hand, and the tool was not at fault.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "196 lines moved"
+     },
+     {
+      "icon": "check",
+      "label": "As before the split"
+     },
+     {
+      "icon": "person",
+      "label": "Cut made by hand"
+     },
+     {
+      "icon": "gear",
+      "label": "Tool not at fault"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What this adds to section V:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read, but not meant",
+    "caption": "A syntax check proves a file can be read, not that it says what was meant.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "sh -n: readable"
+     },
+     {
+      "icon": "cross",
+      "label": "Not what was meant"
+     },
+     {
+      "icon": "search",
+      "label": "Ask: which functions?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**T-07 is written, and red.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "30 checks: 18 red, 12 green",
+    "caption": "The hostile check makes 30 checks, in six groups; four groups fail.",
+    "unit": "checks",
+    "bars": [
+     {
+      "label": "nothing run",
+      "value": 5,
+      "note": "pass",
+      "color": "green"
+     },
+     {
+      "label": "no control character",
+      "value": 4,
+      "note": "fail",
+      "color": "red"
+     },
+     {
+      "label": "none printed",
+      "value": 3,
+      "note": "fail",
+      "color": "red"
+     },
+     {
+      "label": "no forged row",
+      "value": 5,
+      "note": "fail",
+      "color": "red"
+     },
+     {
+      "label": "the MP4's tags",
+      "value": 6,
+      "note": "fail",
+      "color": "red"
+     },
+     {
+      "label": "guards",
+      "value": 7,
+      "note": "pass",
+      "color": "green"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Eighteen fail and twelve pass.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A check that can fail",
+    "caption": "Against a copy that sabotaged its own evidence, all thirty failed: a check that cannot fail is not evidence.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "A sabotaged copy"
+     },
+     {
+      "icon": "cross",
+      "label": "All thirty failed"
+     },
+     {
+      "icon": "check",
+      "label": "Each can fail"
+     },
+     {
+      "icon": "clock",
+      "label": "Seven await a defect"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A thirty-first check was added with T-01:",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The finished check, old and new",
+    "caption": "Run against the ytq of 75cbf7d, the finished check fails 19 of 31; against the new one, none.",
+    "unit": "failing",
+    "bars": [
+     {
+      "label": "the old ytq",
+      "value": 19,
+      "note": "of 31",
+      "color": "red"
+     },
+     {
+      "label": "the new ytq",
+      "value": 0,
+      "note": "of 31",
+      "color": "green"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The whole suite found what the hostile check could not.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The specification caught it",
+    "caption": "A tab in a caption had been made a space; the comparison with the Python ytq caught it.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Hostile check: green"
+     },
+     {
+      "icon": "bug",
+      "label": "Crosscheck disagrees"
+     },
+     {
+      "icon": "document",
+      "label": "Tab made a space"
+     },
+     {
+      "icon": "wrench",
+      "label": "Captions: clean"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One defect in T-03 was found by reading",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Found by reading",
+    "caption": "printable makes a newline ^J, and say() is given several lines, so it is applied line by line.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Newline becomes ^J"
+     },
+     {
+      "icon": "document",
+      "label": "say(): several lines"
+     },
+     {
+      "icon": "wrench",
+      "label": "Line by line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make check` in staticstream: 431 checks and 149 unit tests",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "make check, exit 0",
+    "caption": "make check in staticstream: 431 checks and 149 unit tests, exit 0.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "checks",
+      "value": 431,
+      "color": "green"
+     },
+     {
+      "label": "unit tests",
+      "value": 149,
+      "color": "blue"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "T4, T5, T6 and T8 waited on T-05, T-06 and T-08",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four held, four waiting",
+    "caption": "T4, T5, T6 and T8 waited on T-05, T-06 and T-08: section XI.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "T1, T2, T3, T7 held"
+     },
+     {
+      "icon": "clock",
+      "label": "T4, T5, T6, T8 wait"
+     },
+     {
+      "icon": "arrow",
+      "label": "Section XI"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "How a site would get that line printed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not a guess any more",
+    "caption": "How a site would get that line printed is not known; what follows is, and own_path now stops it.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "How: not yet known"
+     },
+     {
+      "icon": "cross",
+      "label": "What follows: known"
+     },
+     {
+      "icon": "shield",
+      "label": "own_path holds it"
+     },
+     {
+      "icon": "check",
+      "label": "Both files untouched"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Rule T8 was wrong as written, and is changed.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An answer is checked",
+    "caption": "Reading stdout alone would lose the log's order and would not help: an answer is checked, not believed.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Read stdout alone"
+     },
+     {
+      "icon": "queue",
+      "label": "Loses the log's order"
+     },
+     {
+      "icon": "globe",
+      "label": "Site quoted there too"
+     },
+     {
+      "icon": "check",
+      "label": "Checked, not believed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A severity is a guess until somebody tries.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A rating is a guess",
+    "caption": "The defects were rated by reading; the one that deleted files was rated low.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Rated by reading"
+     },
+     {
+      "icon": "check",
+      "label": "Medium: as expected"
+     },
+     {
+      "icon": "cross",
+      "label": "Low: deleted files"
+     },
+     {
+      "icon": "eye",
+      "label": "Likelihood, not harm"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`make check` in staticstream: 436 checks, 150 unit tests",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "make check grows",
+    "caption": "make check in staticstream: 436 checks, 150 unit tests and the shell check, exit 0.",
+    "unit": "checks",
+    "bars": [
+     {
+      "label": "after section X",
+      "value": 431,
+      "note": "149 unit tests",
+      "color": "blue"
+     },
+     {
+      "label": "after section XI",
+      "value": 436,
+      "note": "150, and the shell check",
+      "color": "green"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**C-01 chose less than the backlog asked.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Less than asked, on purpose",
+    "caption": "yt-dlp confines node and deno but not quickjs, so the board with no confined runtime gets a warning.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "node, where it runs"
+     },
+     {
+      "icon": "lock",
+      "label": "node, deno: confined"
+     },
+     {
+      "icon": "cross",
+      "label": "quickjs: no limits"
+     },
+     {
+      "icon": "flag",
+      "label": "Pi Zero: a warning"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "All eight T rules are now held by a check.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Rules held by a check",
+    "caption": "All eight T rules are held by a check; of the S rules, S12 is held for one file, by hand.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "T rules, by a check",
+      "value": 8,
+      "color": "green"
+     },
+     {
+      "label": "S12, by hand",
+      "value": 1,
+      "note": "one file",
+      "color": "yellow"
+     },
+     {
+      "label": "S rules waiting",
+      "value": 11,
+      "note": "S-02 to S-11",
+      "color": "red"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Of 349 errors and warnings, 15 were changes to code.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "349 errors and warnings, by cause",
+    "caption": "Of 349 errors and warnings, 296 were one missing line, 24 one idiom, 11 globals, 3 the radbeeper playbook; 15 were code.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "one missing line",
+      "value": 296,
+      "color": "blue"
+     },
+     {
+      "label": "one idiom",
+      "value": 24,
+      "color": "lavender"
+     },
+     {
+      "label": "installer's globals",
+      "value": 11,
+      "color": "yellow"
+     },
+     {
+      "label": "radbeeper playbook",
+      "value": 3,
+      "color": "yellow"
+     },
+     {
+      "label": "changes to code",
+      "value": 15,
+      "color": "red"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The fifteen",
+    "caption": "Among the fifteen: a cd that could fail unnoticed, an rm -rf that could point at /bin, a loop split into four lines.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "cd, seven places"
+     },
+     {
+      "icon": "cross",
+      "label": "rm -rf at /bin"
+     },
+     {
+      "icon": "code",
+      "label": "A loop: four lines"
+     },
+     {
+      "icon": "check",
+      "label": "None had bitten"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A directive carries its reason or it is not written.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A directive and its reason",
+    "caption": "Eleven directives, each with its reason; where code could need none, it was written so.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Eleven directives"
+     },
+     {
+      "icon": "key",
+      "label": "Each with its reason"
+     },
+     {
+      "icon": "wrench",
+      "label": "CDPATH='' instead"
+     },
+     {
+      "icon": "check",
+      "label": "No directive needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The notes are not done, and the lint says so.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "57 notes, held in place",
+    "caption": "Fifty-seven notes remain; the number in the lint holds them where they are until S-12 is worked.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "57 notes remain"
+     },
+     {
+      "icon": "search",
+      "label": "shellcheck not sure"
+     },
+     {
+      "icon": "lock",
+      "label": "NOTES holds the count"
+     },
+     {
+      "icon": "pin",
+      "label": "Entry S-12"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Rules S1, S7, S8 and S12 are now held by `make lint`.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The S rules after the lint",
+    "caption": "S1, S7, S8 and S12 are held by make lint; S3, S9 and S10 as far as warnings go; five wait.",
+    "unit": "rules",
+    "bars": [
+     {
+      "label": "held by make lint",
+      "value": 4,
+      "note": "S1, S7, S8, S12",
+      "color": "green"
+     },
+     {
+      "label": "held for warnings",
+      "value": 3,
+      "note": "S3, S9, S10",
+      "color": "yellow"
+     },
+     {
+      "label": "waiting",
+      "value": 5,
+      "note": "S2, S4, S5, S6, S11",
+      "color": "red"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A note was the one that ran the installer.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A note that ran the installer",
+    "caption": "SC2006 is a matter of style, raised once in stage 3 on a line of a message.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "SC2006: a style note"
+     },
+     {
+      "icon": "code",
+      "label": "Backticks in a message"
+     },
+     {
+      "icon": "terminal",
+      "label": "Printing ran copal"
+     },
+     {
+      "icon": "cross",
+      "label": "copal: the installer"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The message is a here-document that expands,",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Quotes that were commands",
+    "caption": "The backticks were not quotation marks: printing the message ran copal and put what it printed in the sentence.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A here-doc that expands"
+     },
+     {
+      "icon": "code",
+      "label": "Backticks: a command"
+     },
+     {
+      "icon": "cross",
+      "label": "Before: it ran"
+     },
+     {
+      "icon": "check",
+      "label": "After: nothing ran"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is the defect of section IV over again",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Section IV, at home",
+    "caption": "A character that means something where it lands, in the project's own text; the linter is what gave it.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "Section IV, again"
+     },
+     {
+      "icon": "document",
+      "label": "The project's own text"
+     },
+     {
+      "icon": "key",
+      "label": "Prose needs care too"
+     },
+     {
+      "icon": "check",
+      "label": "The linter gave it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A directive is for what is meant.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A directive for what is meant",
+    "caption": "Thirty-eight notes were about lines meant as written; three said one fact, and became one function.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "38 notes: meant"
+     },
+     {
+      "icon": "list",
+      "label": "Lists split on purpose"
+     },
+     {
+      "icon": "code",
+      "label": "A $ for i3"
+     },
+     {
+      "icon": "gear",
+      "label": "verb_list, said once"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "There were four, not three.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four evals, not three",
+    "caption": "There were four, not three; one built the line it evaluated with the checkout's path in it.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Four evals"
+     },
+     {
+      "icon": "bug",
+      "label": "One a defect"
+     },
+     {
+      "icon": "document",
+      "label": "The path inside"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Only the row's own command line is code",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Only the command is code",
+    "caption": "Only the row's command line is code: it is written as a person would type it, and a shell reads that.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Written as typed"
+     },
+     {
+      "icon": "terminal",
+      "label": "A shell reads it"
+     },
+     {
+      "icon": "check",
+      "label": "Only that is code"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Two kinds of sum, and only one proves",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two kinds of sum",
+    "caption": "A sum beside the file proves the transfer; a sum written in this repository proves the file is the one somebody read.",
+    "panels": [
+     {
+      "icon": "cloud",
+      "label": "Sum beside the file"
+     },
+     {
+      "icon": "cross",
+      "label": "Proves the transfer"
+     },
+     {
+      "icon": "lock",
+      "label": "Sum in the repository"
+     },
+     {
+      "icon": "check",
+      "label": "Proves what was read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The table was nearly wrong about the one that matters most.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nearly marked checked",
+    "caption": "A search for sha256sum marked the installer's update as checked; reading the function found it was not.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "grep: a sum nearby"
+     },
+     {
+      "icon": "cross",
+      "label": "Marked checked"
+     },
+     {
+      "icon": "book",
+      "label": "Read the function"
+     },
+     {
+      "icon": "bug",
+      "label": "sha: something else"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Left as they are, on purpose.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two left, on purpose",
+    "caption": "7-Zip publishes no sum; the wallpapers are pictures, not run, and pinning them would freeze them.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "7-Zip: no sum"
+     },
+     {
+      "icon": "camera",
+      "label": "Wallpapers: pictures"
+     },
+     {
+      "icon": "check",
+      "label": "Not run, not pinned"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Rules S4 and S3, S9, S10 are now held",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "More rules held",
+    "caption": "S4 and S3, S9, S10 are held by make lint at zero notes; S11, S2, S5 and S6 wait on their entries.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "S3, S4, S9, S10 held"
+     },
+     {
+      "icon": "clock",
+      "label": "S11 waits"
+     },
+     {
+      "icon": "clock",
+      "label": "S2, S5, S6 wait"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A sum taken today proves tomorrow, not yesterday.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "First-use sums",
+    "caption": "The nine sums say a file has not changed since it was first fetched here, not that it was right then.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Nine sums, one day"
+     },
+     {
+      "icon": "cross",
+      "label": "None published"
+     },
+     {
+      "icon": "check",
+      "label": "Unchanged since"
+     },
+     {
+      "icon": "search",
+      "label": "Not right then"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The pipe, measured.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A dropped connection",
+    "caption": "With a server that drops the connection mid-line, the pipe ran a line; the file ran nothing.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Dropped mid-line"
+     },
+     {
+      "icon": "terminal",
+      "label": "Piped: a line ran"
+     },
+     {
+      "icon": "document",
+      "label": "To a file: nothing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A script that is cut short at",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where it dropped",
+    "caption": "A script cut short at one line and one cut at another differ only by where the connection dropped.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "rm -rf /tmp/brave"
+     },
+     {
+      "icon": "cross",
+      "label": "rm -rf /"
+     },
+     {
+      "icon": "network",
+      "label": "Where it dropped"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A mistake in the testing, recorded because it is the subject.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The test made a download",
+    "caption": "A guard was assumed and not checked, so the test ran Brave's real installer once, as the user.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Stand-in not written"
+     },
+     {
+      "icon": "globe",
+      "label": "Real installer ran"
+     },
+     {
+      "icon": "shield",
+      "label": "Stopped: no glibc"
+     },
+     {
+      "icon": "check",
+      "label": "Stand-in now checked"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "One folder, made by `mktemp -d` when the installer starts",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A folder of its own",
+    "caption": "One folder, made by mktemp -d and removed by the trap; nobody else can put a file there first.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "mktemp -d at start"
+     },
+     {
+      "icon": "list",
+      "label": "Same names inside"
+     },
+     {
+      "icon": "lock",
+      "label": "Nobody there first"
+     },
+     {
+      "icon": "check",
+      "label": "The trap removes it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The failure that was designed out.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Unset stops, not /vimrc",
+    "caption": "With the variable unset, the name would be /vimrc; every use now stops instead.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Unset: /vimrc"
+     },
+     {
+      "icon": "shield",
+      "label": "${COPAL_TMP:?}"
+     },
+     {
+      "icon": "check",
+      "label": "Stops, writes nothing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One name could not move.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One name stays",
+    "caption": "The makewhatis lock is found by its name by two programs; it is S-17.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "makewhatis.lock"
+     },
+     {
+      "icon": "people",
+      "label": "Two programs, one name"
+     },
+     {
+      "icon": "pin",
+      "label": "Entry S-17"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`copal -U` fetched the whole installer from a branch",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An update, now checked",
+    "caption": "copal -U checked only size, first line and parsing; it is now checked where a machine has been told whom to trust.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Large, #!, parses"
+     },
+     {
+      "icon": "cross",
+      "label": "No signature check"
+     },
+     {
+      "icon": "key",
+      "label": "Now: with signers"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Run with two throwaway keys and a stand-in",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tested, and nothing signed",
+    "caption": "Run with two throwaway keys; nothing was signed with the author's key, and no key is in the repository.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Two throwaway keys"
+     },
+     {
+      "icon": "server",
+      "label": "A stand-in server"
+     },
+     {
+      "icon": "lock",
+      "label": "No real key used"
+     },
+     {
+      "icon": "person",
+      "label": "Signing: the author's"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The order was changed with it.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Who made it, first",
+    "caption": "The update now asks who made the file before it reads anything in it.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Before: parse, compare"
+     },
+     {
+      "icon": "key",
+      "label": "Now: who made it"
+     },
+     {
+      "icon": "document",
+      "label": "Then read it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The signers come from the card and from nowhere else.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Signers from the card",
+    "caption": "An update cannot be allowed to say who may sign the next one.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Signers: the card"
+     },
+     {
+      "icon": "cross",
+      "label": "Not an update"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "S-17 said to move `/tmp/makewhatis.lock` to `/run`.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A lock that cannot move",
+    "caption": "S-17 said to move the lock; reading why it is taken showed that it cannot move.",
+    "panels": [
+     {
+      "icon": "pin",
+      "label": "S-17: move it"
+     },
+     {
+      "icon": "book",
+      "label": "Why it is taken"
+     },
+     {
+      "icon": "cross",
+      "label": "It cannot move"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "That is Alpine's own trigger for `mandoc-apropos`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One lock, two programs",
+    "caption": "apk runs Alpine's trigger after every install, and the installer takes the same lock to wait for it.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "apk installs"
+     },
+     {
+      "icon": "gear",
+      "label": "Trigger: makewhatis"
+     },
+     {
+      "icon": "lock",
+      "label": "Installer waits"
+     },
+     {
+      "icon": "cross",
+      "label": "Elsewhere: no lock"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On the bench the kernel would have refused",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A setting, not relied on",
+    "caption": "fs.protected_symlinks is 1 on the bench, but that is a setting, and the installer no longer depends on it.",
+    "panels": [
+     {
+      "icon": "shield",
+      "label": "protected_symlinks: 1"
+     },
+     {
+      "icon": "cross",
+      "label": "Root won't follow"
+     },
+     {
+      "icon": "gear",
+      "label": "Only a setting"
+     },
+     {
+      "icon": "check",
+      "label": "Not depended on"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Alpine's trigger has the same `9>`.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Alpine's to change",
+    "caption": "Alpine's trigger has the same 9>; that is Alpine's to change, and worth telling them.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Alpine's trigger: 9>"
+     },
+     {
+      "icon": "mail",
+      "label": "Worth telling them"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The backlog was wrong three times, and each time by not reading far",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Wrong three times",
+    "caption": "Each entry was written from what a line looked like, and corrected by reading what the line was for.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "S-01: blamed a tool"
+     },
+     {
+      "icon": "queue",
+      "label": "T-05: lost order"
+     },
+     {
+      "icon": "lock",
+      "label": "S-17: a shared lock"
+     },
+     {
+      "icon": "book",
+      "label": "Fixed by reading"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Not yet done, and not in the backlog because it is not a change:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not yet run from nothing",
+    "caption": "None of the installer's changes has run on a freshly built machine; make check on the Mac is the test.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No fresh machine yet"
+     },
+     {
+      "icon": "list",
+      "label": "Ten stages changed"
+     },
+     {
+      "icon": "laptop",
+      "label": "make check, the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The changes of this report ran clean.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The changes ran clean",
+    "caption": "Stage 10 ran the restored functions, yt-dlp was held to its sum, and nothing was left in /tmp.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Functions ran"
+     },
+     {
+      "icon": "document",
+      "label": "media.conf, first time"
+     },
+     {
+      "icon": "check",
+      "label": "yt-dlp held to sum"
+     },
+     {
+      "icon": "disk",
+      "label": "Nothing left in /tmp"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "None is a defect of text or of quoting.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Right there, wrong here",
+    "caption": "Each was right where it was written and wrong where it was run.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "A borrowed helper"
+     },
+     {
+      "icon": "terminal",
+      "label": "A shell started otherwise"
+     },
+     {
+      "icon": "person",
+      "label": "Another user's process"
+     },
+     {
+      "icon": "disk",
+      "label": "A file from elsewhere"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Run on the installer from before S-01, that check names",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The check that catches it",
+    "caption": "On the installer from before S-01, the new check names three of the four lost functions; sh -n and shellcheck passed it.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "copal-calls, old file"
+     },
+     {
+      "icon": "list",
+      "label": "Names three of four"
+     },
+     {
+      "icon": "cross",
+      "label": "sh -n, shellcheck: passed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Advice given, and wrong.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Safe, but not harmless",
+    "caption": "Stage 4 sets X11 and its theme; on a Hyprland desktop it is run as 4,17 or not at all.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Stage 4: safe again"
+     },
+     {
+      "icon": "cross",
+      "label": "Sets X11, tokyo-night"
+     },
+     {
+      "icon": "check",
+      "label": "Run as 4,17"
+     },
+     {
+      "icon": "eye",
+      "label": "Caught by reading"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "staticstream's `make check` is eight scripts",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The checks, unchecked",
+    "caption": "make check is eight scripts that say the program is right, and none had been read by shellcheck.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Eight scripts say right"
+     },
+     {
+      "icon": "cross",
+      "label": "None linted"
+     },
+     {
+      "icon": "search",
+      "label": "Now they are"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Forty-eight of the notes were one thing:",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "What the notes were",
+    "caption": "Forty-eight notes were text meant for something else to read; five were $YTQ; six were A && ok || bad.",
+    "unit": "notes",
+    "bars": [
+     {
+      "label": "text for another reader",
+      "value": 48,
+      "color": "blue"
+     },
+     {
+      "label": "$YTQ, two words",
+      "value": 5,
+      "color": "lavender"
+     },
+     {
+      "label": "A && ok || bad",
+      "value": 6,
+      "note": "now if, else",
+      "color": "yellow"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What was not changed is the evidence.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The evidence unchanged",
+    "caption": "A script that tests is held to the rule that its own rewriting must not change what it finds.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Scripts rewritten"
+     },
+     {
+      "icon": "chart",
+      "label": "Every count the same"
+     },
+     {
+      "icon": "scale",
+      "label": "Finds what it found"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Section XVII's five entries were done and waiting",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The redeploy at 14:11",
+    "caption": "Section XVII's five entries were done; stages 7, 4 and 17 were redeployed at 14:11 and the log read.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Five entries done"
+     },
+     {
+      "icon": "clock",
+      "label": "14:11: 7, 4, 17"
+     },
+     {
+      "icon": "document",
+      "label": "The log read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The session ends as `wayland` and the theme",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Stage 17's last word",
+    "caption": "The session ends as wayland and the theme as antiquity; nothing of copal's is left in /tmp.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "Stage 17: last word"
+     },
+     {
+      "icon": "star",
+      "label": "wayland, antiquity"
+     },
+     {
+      "icon": "disk",
+      "label": "Nothing left in /tmp"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "They are the same kind as the four of section XVII:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two more of the same kind",
+    "caption": "A record of a file two programs write, and suites that need a display where none is.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Two programs, one file"
+     },
+     {
+      "icon": "laptop",
+      "label": "A desk: a display"
+     },
+     {
+      "icon": "cross",
+      "label": "From a card: none"
+     },
+     {
+      "icon": "bug",
+      "label": "Script ended early"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The first was reported wrongly before it was understood.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Reported before understood",
+    "caption": "Each .bak was byte for byte the file it backed up, which one cmp would have shown.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "\"You had changed\""
+     },
+     {
+      "icon": "cross",
+      "label": "Read as an edit"
+     },
+     {
+      "icon": "search",
+      "label": "cmp: identical"
+     },
+     {
+      "icon": "check",
+      "label": "A sum differed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What was not run.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What was not run",
+    "caption": "No real xvfb-run on the bench, and the installer has still not run on a machine built from nothing.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No real xvfb-run"
+     },
+     {
+      "icon": "lock",
+      "label": "Installing it: root's"
+     },
+     {
+      "icon": "check",
+      "label": "Stand-ins, three ways"
+     },
+     {
+      "icon": "cross",
+      "label": "None built from nothing"
+     }
+    ]
+   }
+  ]
+ }
+]

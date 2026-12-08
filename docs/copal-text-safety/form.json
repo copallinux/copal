@@ -1,0 +1,3144 @@
+{
+ "name": "copal-text-safety",
+ "category": "copal",
+ "series_title": "Text Is Data: Hostile Input, Safe Scripts",
+ "one_line": "How a stand-in yt-dlp with an attack in every field found the defects in ytq and Static Stream, and how shellcheck and twenty rules brought Copal's 346 shell scripts to no findings.",
+ "prereqs": [
+  "copal-ytq-clipboard",
+  "copal-static-stream",
+  "copal-staticstream-project"
+ ],
+ "keywords": [
+  "hostile input",
+  "control characters",
+  "terminal escape sequences",
+  "ytq",
+  "shellcheck",
+  "here-document",
+  "checksums and signatures",
+  "backlog"
+ ],
+ "tldr": "A stand-in yt-dlp with an attack in every field made ytq run no command, but control characters passed through untouched and five defects followed, the one rated low deleting files when it was tried; all were closed. shellcheck, installed but never run, found 405 findings in Copal's 346 shell scripts and a playbook cut in half, and the day ended with none.",
+ "question": "What can a stranger who writes a video's title, description and captions do to ytq and Static Stream, and do Copal's own shell scripts meet the same standard?",
+ "summary": "The real ytq was run on the bench, an Alpine 3.24 aarch64 guest under UTM, against a stand-in yt-dlp whose title, uploader, description, chapters, captions and comment each carried an attack, in a throwaway home, and its outputs were read with cat -v and ffprobe. No field ran a command: every process is started with an argument list. But control characters passed through, and five defects followed: a carriage return in a chapter title left the MP4 with three chapters and no lyrics tag; escape sequences reached the terminal from ytq list and sstr verify; a newline forged License: and URL: rows; the FILE line naming what ytq tags, captures and removes was not checked; and four yt-dlp commands had no double dash before the URL. A hostile check of 30 checks, 18 of them failing, was written first, and the four changes, made one at a time, took it to 0; the defect rated low, when tried, had ytq capture and remove a file outside its folder, and own_path now refuses it. Copal's 346 shell scripts, 62,658 lines, gave shellcheck 405 findings, 296 of them one missing line, and a radbeeper playbook cut inside a here-document that left four installer functions undefined. By the day's end shellcheck ran in make lint with no error, warning or note; of 10 kinds of download used by root with nothing to check them, 6 are checked, Brave's is run whole or not at all, 2 are left on purpose, and the installer's own update waits on a signature only the author can make. Running the changed stages on the bench then found six more defects, none of text, each right where it was written and wrong where it ran.",
+ "passes": [
+  {
+   "text": "A program called ytq fetches videos from a website for you, and it also keeps the words the website says about each one: its name, a story about it, its subtitles. But anybody can write those words, even somebody who wants to cause trouble. So we built a pretend website that hid a trick in every word, and we watched. No trick could make the program do anything by itself. But some invisible letters slipped through: one hid the subtitles, one scribbled on the screen, one wrote a fake line in the notes, and one let the program throw away a file that was not its own. We fixed them one at a time. Then we ran a checker for scripts that had sat on the shelf unused, and it found a script torn in half.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Words from a stranger",
+     "caption": "The big picture: a stranger writes the words, ytq keeps them, and a site with a trick in every word shows what gets through.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "A site writes the words"
+      },
+      {
+       "icon": "document",
+       "label": "ytq keeps them"
+      },
+      {
+       "icon": "bug",
+       "label": "A trick in every word"
+      },
+      {
+       "icon": "check",
+       "label": "No trick ran a command"
+      },
+      {
+       "icon": "cross",
+       "label": "Hidden letters got through"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "A checker left on the shelf",
+     "caption": "A second picture: the scripts' checker sat unused, and the first time it ran it found a script torn in half.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "A checker on the shelf"
+      },
+      {
+       "icon": "search",
+       "label": "Run at last"
+      },
+      {
+       "icon": "bug",
+       "label": "A script torn in half"
+      },
+      {
+       "icon": "check",
+       "label": "Mended, and checked"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "ytq is Copal's download queue. It hands a link to yt-dlp, which fetches the video and prints what the site says about it; ytq writes those words into a text file, into the MP4's own tags and into a Static Stream capture's header, which sstr verify prints. The review followed each word from where it enters to everywhere it lands, and asked at each landing which characters mean something there and who escapes them. A copy of the test's stand-in yt-dlp carried an attack in every field, and the real ytq ran against it in a throwaway home. What held had been designed; what failed had been assumed: that a string is one line of printable text. Each defect became a backlog entry, done only when its check passed. The same method then measured Copal's 346 shell scripts with shellcheck, installed on the bench and never run by make lint.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses ytq and Static Stream",
+     "caption": "UML use cases, the outside: the stranger's site, the person, yt-dlp and the hostile check, and what each uses ytq and Static Stream for.",
+     "system": "ytq and Static Stream",
+     "actors": [
+      {
+       "id": "site",
+       "label": "a stranger's site",
+       "side": "left"
+      },
+      {
+       "id": "person",
+       "label": "the person",
+       "side": "left"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp",
+       "side": "right"
+      },
+      {
+       "id": "check",
+       "label": "the hostile check",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "write",
+       "label": "Write title, captions"
+      },
+      {
+       "id": "queue",
+       "label": "Queue and download"
+      },
+      {
+       "id": "verify",
+       "label": "Verify a capture"
+      },
+      {
+       "id": "notes",
+       "label": "Print NOTES, META, TALK"
+      },
+      {
+       "id": "file",
+       "label": "Name the FILE"
+      },
+      {
+       "id": "attack",
+       "label": "Try every attack"
+      }
+     ],
+     "links": [
+      [
+       "site",
+       "write"
+      ],
+      [
+       "person",
+       "queue"
+      ],
+      [
+       "person",
+       "verify"
+      ],
+      [
+       "ytdlp",
+       "notes"
+      ],
+      [
+       "ytdlp",
+       "file"
+      ],
+      [
+       "check",
+       "attack"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Follow one word, then prove it",
+     "caption": "UML activity, one level in: follow a word to each landing, attack it, and turn what fails into a backlog entry with a check.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A word enters",
+       "kind": "start"
+      },
+      {
+       "id": "follow",
+       "label": "Follow it to each landing",
+       "kind": "action"
+      },
+      {
+       "id": "mean",
+       "label": "Means something here?",
+       "kind": "decision"
+      },
+      {
+       "id": "attack",
+       "label": "Attack it in the stand-in",
+       "kind": "action"
+      },
+      {
+       "id": "held",
+       "label": "Did it hold?",
+       "kind": "decision"
+      },
+      {
+       "id": "entry",
+       "label": "Backlog entry, with its check",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done when the check passes",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "follow"
+      },
+      {
+       "from": "follow",
+       "to": "mean"
+      },
+      {
+       "from": "mean",
+       "to": "attack",
+       "label": "yes"
+      },
+      {
+       "from": "mean",
+       "to": "e",
+       "label": "no"
+      },
+      {
+       "from": "attack",
+       "to": "held"
+      },
+      {
+       "from": "held",
+       "to": "e",
+       "label": "yes"
+      },
+      {
+       "from": "held",
+       "to": "entry",
+       "label": "no"
+      },
+      {
+       "from": "entry",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Site text enters ytq through four doors, the NOTES, META and TALK lines and the caption file, and leaves through at least nine exits. T1's clean runs once at each door: a character c is kept only if c ≥ 0x20 or c is a newline or a tab, where 0x20, the space, is the first printable code. Each exit keeps one escaping function, tested by its real reader: ffescape for ffmpeg's tag file, services::quote for a shell line, printable for the terminal. One change at a time, the hostile check's failures f, of 30, went 18, 15, 8, 5, 0. For the scripts, N = E + W + I + S = 302 + 47 + 54 + 2 = 405, where N is shellcheck's findings, E errors, W warnings, I info and S style notes; of E + W = 349, 296 + 24 + 11 + 3 = 334 needed no change to code, leaving 15.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Clean at the door, escape at each exit",
+     "caption": "UML components, two levels in: yt-dlp's lines reach the runner, are cleaned once, and each exit escapes for its own reader.",
+     "parts": [
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp",
+       "sub": "stand-in or real"
+      },
+      {
+       "id": "runner",
+       "label": "ytq runner",
+       "sub": "NOTES META TALK FILE"
+      },
+      {
+       "id": "clean",
+       "label": "clean, one_line",
+       "sub": "at the door"
+      },
+      {
+       "id": "own",
+       "label": "own_path",
+       "sub": "the FILE line"
+      },
+      {
+       "id": "ff",
+       "label": "ffescape",
+       "sub": "ffmpeg's tag file"
+      },
+      {
+       "id": "pr",
+       "label": "printable",
+       "sub": "terminal and log"
+      },
+      {
+       "id": "sstr",
+       "label": "sstr verify",
+       "sub": "a capture's header"
+      }
+     ],
+     "links": [
+      {
+       "from": "ytdlp",
+       "to": "runner",
+       "label": "JSON lines"
+      },
+      {
+       "from": "runner",
+       "to": "clean",
+       "label": "every field"
+      },
+      {
+       "from": "runner",
+       "to": "own",
+       "label": "a path"
+      },
+      {
+       "from": "clean",
+       "to": "ff",
+       "label": "tags"
+      },
+      {
+       "from": "clean",
+       "to": "pr",
+       "label": "screen"
+      },
+      {
+       "from": "sstr",
+       "to": "pr",
+       "label": "header rows"
+      }
+     ],
+     "system": "ytq, after the review",
+     "formulas": [
+      [
+       "c kept iff c ≥ 0x20 or c ∈ {LF, TAB}",
+       "clean, once at each door (T1)"
+      ],
+      [
+       "f: 18 → 15 → 8 → 5 → 0, of 30",
+       "hostile check failures, one change at a time"
+      ],
+      [
+       "N = 302 + 47 + 54 + 2 = 405",
+       "shellcheck: errors, warnings, info, style"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One hostile run, before and after",
+     "caption": "UML sequence, the innermost level: the carriage return, the escape and the forged path, as they landed and as the changes stop them.",
+     "lifelines": [
+      {
+       "id": "yt",
+       "label": "stand-in yt-dlp"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg"
+      },
+      {
+       "id": "term",
+       "label": "terminal"
+      },
+      {
+       "id": "dir",
+       "label": "the folder"
+      }
+     ],
+     "messages": [
+      {
+       "from": "yt",
+       "to": "ytq",
+       "label": "chapter: one CR [CHAPTER]"
+      },
+      {
+       "from": "ytq",
+       "to": "ff",
+       "label": "tag file, CR not escaped"
+      },
+      {
+       "from": "ff",
+       "to": "ytq",
+       "label": "3 chapters, no lyrics",
+       "reply": true
+      },
+      {
+       "from": "ytq",
+       "to": "term",
+       "label": "ESC ]0; … ESC [2J, raw"
+      },
+      {
+       "from": "yt",
+       "to": "ytq",
+       "label": "last FILE: another's path"
+      },
+      {
+       "from": "ytq",
+       "to": "dir",
+       "label": "tagged, captured, removed"
+      },
+      {
+       "from": "ytq",
+       "to": "ff",
+       "label": "after: cleaned, escaped"
+      },
+      {
+       "from": "ytq",
+       "to": "term",
+       "label": "after: printable, ^["
+      },
+      {
+       "from": "ytq",
+       "to": "dir",
+       "label": "after: own_path refuses"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was measured on the bench, an Alpine 3.24 aarch64 guest under UTM, on 29 September 2026. The real ytq was run against a stand-in yt-dlp whose every field carried an attack, in a throwaway home with stubs first on PATH and the display variables unset, and its outputs were read with cat -v and ffprobe, never on a live terminal; after each change the hostile check, 30 checks and later 36, was run again. Copal's 346 shell scripts were counted with shellcheck -f json by code and by file, every playbook was parsed with sh -n, and five patterns were searched for with grep. yt-dlp was run with -v three ways against one real video. Stages 10, 7 and 17, and later 7, 4 and 17, were redeployed to the bench and their logs read.",
+  "table": {
+   "head": [
+    "Measure",
+    "Before",
+    "After"
+   ],
+   "rows": [
+    [
+     "hostile check, failing of 30",
+     "18",
+     "0"
+    ],
+    [
+     "shellcheck errors",
+     "302",
+     "0"
+    ],
+    [
+     "shellcheck warnings",
+     "47",
+     "0"
+    ],
+    [
+     "shellcheck notes",
+     "56",
+     "0, and NOTES=0"
+    ],
+    [
+     "playbooks a shell cannot read",
+     "1, unnoticed",
+     "0, and make lint fails on one"
+    ],
+    [
+     "names in /tmp that root writes and that can be guessed",
+     "121 uses",
+     "0"
+    ],
+    [
+     "downloads used by root with nothing to check them",
+     "10",
+     "6 checked, 1 run whole or not at all, 2 left on purpose, 1 waiting on a signature"
+    ],
+    [
+     "yt-dlp's JavaScript runtime warning",
+     "149 in ytq.log; JS runtimes: none",
+     "none, with node-24.18.1"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Hostile check failures after each change",
+    "caption": "Test data: the hostile check's failing checks, of 30, after each of the four changes, made one at a time.",
+    "unit": "failing",
+    "bars": [
+     {
+      "label": "before any change",
+      "value": 18,
+      "color": "red"
+     },
+     {
+      "label": "ffescape, T-02",
+      "value": 15,
+      "note": "one chapter, lyrics whole",
+      "color": "yellow"
+     },
+     {
+      "label": "printable, T-03",
+      "value": 8,
+      "note": "the terminal's exits",
+      "color": "yellow"
+     },
+     {
+      "label": "clean, T-01",
+      "value": 5,
+      "note": "at the door",
+      "color": "yellow"
+     },
+     {
+      "label": "one_line, T-04",
+      "value": 0,
+      "note": "every forged row",
+      "color": "green"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "shellcheck's 405 findings, by kind",
+    "caption": "Test data: shellcheck's 405 findings over Copal's 346 shell scripts, by kind, before any change.",
+    "unit": "findings",
+    "bars": [
+     {
+      "label": "errors",
+      "value": 302,
+      "note": "296 are shell unknown, SC2148",
+      "color": "red"
+     },
+     {
+      "label": "warnings",
+      "value": 47,
+      "note": "24 are one idiom, SC1007",
+      "color": "yellow"
+     },
+     {
+      "label": "info",
+      "value": 54,
+      "color": "blue"
+     },
+     {
+      "label": "style",
+      "value": 2,
+      "color": "lavender"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation: the report has no model to run forward. Fig. T1 is a replay of the failing counts in Section X's table, the hostile check run after each change, and Fig. T2 a replay of shellcheck's 405 findings by kind in Section IV.C. The report's own arithmetic is the one in Pass 3: 302 + 47 + 54 + 2 = 405, and of the 349 errors and warnings, 296 + 24 + 11 + 3 = 334 were answered without a change to code, leaving 15 (Section XII)."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five objectives",
+     "caption": "The big picture of Section I: find every way out, prove each by running it, the runtime warning, the scripts, and rules with entries.",
+     "panels": [
+      {
+       "icon": "bug",
+       "label": "Find every way out"
+      },
+      {
+       "icon": "check",
+       "label": "Prove it by running"
+      },
+      {
+       "icon": "gear",
+       "label": "The runtime warning"
+      },
+      {
+       "icon": "terminal",
+       "label": "Measure the scripts"
+      },
+      {
+       "icon": "list",
+       "label": "Rules and entries"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Four ways text leaves the role of data",
+     "caption": "The first objective's four ways: text from a site runs a command, changes a file, alters the terminal, or forges part of the record.",
+     "panels": [
+      {
+       "icon": "lightning",
+       "label": "Run a command"
+      },
+      {
+       "icon": "document",
+       "label": "Change a file"
+      },
+      {
+       "icon": "terminal",
+       "label": "Alter the terminal"
+      },
+      {
+       "icon": "flag",
+       "label": "Forge the record"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the review used",
+     "caption": "UML components of the materials: the bench, staticstream and copal at their commits, the stand-in, shellcheck, yt-dlp and Node.",
+     "parts": [
+      {
+       "id": "standin",
+       "label": "stand-in yt-dlp",
+       "sub": "tests/standin/"
+      },
+      {
+       "id": "ss",
+       "label": "staticstream",
+       "sub": "75cbf7d"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg",
+       "sub": "8.1.2"
+      },
+      {
+       "id": "sc",
+       "label": "shellcheck",
+       "sub": "0.11.0"
+      },
+      {
+       "id": "copal",
+       "label": "copal",
+       "sub": "adb5664"
+      },
+      {
+       "id": "yt",
+       "label": "yt-dlp zipapp",
+       "sub": "2026.08.19"
+      },
+      {
+       "id": "node",
+       "label": "Node",
+       "sub": "24.18.1"
+      }
+     ],
+     "links": [
+      {
+       "from": "standin",
+       "to": "ss",
+       "label": "attacks"
+      },
+      {
+       "from": "ss",
+       "to": "ff",
+       "label": "tags"
+      },
+      {
+       "from": "sc",
+       "to": "copal",
+       "label": "346 .sh files"
+      },
+      {
+       "from": "yt",
+       "to": "node",
+       "label": "JS runtime"
+      }
+     ],
+     "system": "the bench: Alpine 3.24 aarch64 under UTM"
+    },
+    {
+     "kind": "bars",
+     "title": "Lines under review",
+     "caption": "The materials in lines: ytq's runner alone is 2,107 lines, and Copal's shell scripts 62,658.",
+     "unit": "lines",
+     "bars": [
+      {
+       "label": "ytq's runner",
+       "value": 2107,
+       "note": "one file of staticstream",
+       "color": "blue"
+      },
+      {
+       "label": "Copal's 346 shell scripts",
+       "value": 62658,
+       "note": "playbooks, tools, bin, utm",
+       "color": "green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four ways of looking",
+     "caption": "The big picture of Section III: follow the text, attack it with a stand-in, measure the scripts, and ask yt-dlp about its runtime.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Follow the text"
+      },
+      {
+       "icon": "bug",
+       "label": "A hostile stand-in"
+      },
+      {
+       "icon": "terminal",
+       "label": "Measure the scripts"
+      },
+      {
+       "icon": "gear",
+       "label": "Ask about the runtime"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The method, as one flow",
+     "caption": "UML activity of the method: the text first, the stand-in's attacks next, then the scripts and the runtime, each measured with a tool.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Start: one word",
+       "kind": "start"
+      },
+      {
+       "id": "follow",
+       "label": "Follow it, entry to landing",
+       "kind": "action"
+      },
+      {
+       "id": "attack",
+       "label": "Run the real ytq on attacks",
+       "kind": "action"
+      },
+      {
+       "id": "read",
+       "label": "Read outputs",
+       "kind": "action",
+       "sub": "cat -v, ffprobe"
+      },
+      {
+       "id": "scripts",
+       "label": "shellcheck, sh -n, grep",
+       "kind": "action",
+       "sub": "346 files"
+      },
+      {
+       "id": "rt",
+       "label": "yt-dlp -v, three ways",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Findings, with evidence",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "follow"
+      },
+      {
+       "from": "follow",
+       "to": "attack"
+      },
+      {
+       "from": "attack",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "scripts"
+      },
+      {
+       "from": "scripts",
+       "to": "rt"
+      },
+      {
+       "from": "rt",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Follow the text, not the code",
+   "after": "At each landing the question is the same",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where one word lands",
+     "caption": "UML components of the text's path: four ways in, and where each lands, the terminal last of all.",
+     "parts": [
+      {
+       "id": "url",
+       "label": "a URL",
+       "sub": "clipboard or typed"
+      },
+      {
+       "id": "notes",
+       "label": "NOTES, META, TALK",
+       "sub": "lines from yt-dlp"
+      },
+      {
+       "id": "vtt",
+       "label": "a caption file",
+       "sub": ".vtt"
+      },
+      {
+       "id": "file",
+       "label": "a FILE line",
+       "sub": "from yt-dlp"
+      },
+      {
+       "id": "txt",
+       "label": "text file, MP4 tags",
+       "sub": "and the header"
+      },
+      {
+       "id": "path",
+       "label": "the path",
+       "sub": "tagged, maybe removed"
+      },
+      {
+       "id": "term",
+       "label": "terminal, notification",
+       "sub": "and a Workspace line"
+      }
+     ],
+     "links": [
+      {
+       "from": "url",
+       "to": "term",
+       "label": "log, queue"
+      },
+      {
+       "from": "notes",
+       "to": "txt"
+      },
+      {
+       "from": "vtt",
+       "to": "txt",
+       "label": "lyrics"
+      },
+      {
+       "from": "file",
+       "to": "path"
+      },
+      {
+       "from": "txt",
+       "to": "term",
+       "label": "later"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. A hostile stand-in",
+   "after": "The real `target/release/ytq` was run against it",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The harness around the stand-in",
+     "caption": "UML sequence of the harness: stubs first, a throwaway home, and every output read back, never on a live terminal.",
+     "lifelines": [
+      {
+       "id": "h",
+       "label": "the harness"
+      },
+      {
+       "id": "ytq",
+       "label": "the real ytq"
+      },
+      {
+       "id": "yt",
+       "label": "hostile yt-dlp"
+      },
+      {
+       "id": "home",
+       "label": "throwaway HOME"
+      }
+     ],
+     "messages": [
+      {
+       "from": "h",
+       "to": "ytq",
+       "label": "run: stubs first on PATH"
+      },
+      {
+       "from": "ytq",
+       "to": "yt",
+       "label": "download"
+      },
+      {
+       "from": "yt",
+       "to": "ytq",
+       "label": "every field an attack",
+       "reply": true
+      },
+      {
+       "from": "ytq",
+       "to": "home",
+       "label": "text file, MP4, queue"
+      },
+      {
+       "from": "h",
+       "to": "home",
+       "label": "read: cat -v, ffprobe"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The shell scripts, measured",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Measuring 346 scripts",
+     "caption": "UML activity of the measurement: shellcheck over every file, a syntax check of every playbook, and grep for five patterns no linter ranks.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "346 shell files",
+       "kind": "start"
+      },
+      {
+       "id": "sc",
+       "label": "shellcheck -f json",
+       "kind": "action",
+       "sub": "by code, by file"
+      },
+      {
+       "id": "n",
+       "label": "sh -n, every playbook",
+       "kind": "action"
+      },
+      {
+       "id": "g",
+       "label": "grep, five patterns",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Counts, and where",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "sc"
+      },
+      {
+       "from": "sc",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The JavaScript runtime",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Asking yt-dlp about its runtime",
+     "caption": "The runtime's method: one real video run three ways, yt-dlp's own source read, and Alpine's indexes for four architectures.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "As configured"
+      },
+      {
+       "icon": "gear",
+       "label": "Named: node"
+      },
+      {
+       "icon": "gear",
+       "label": "Named: quickjs"
+      },
+      {
+       "icon": "book",
+       "label": "Its source, unpacked"
+      },
+      {
+       "icon": "globe",
+       "label": "Alpine, four arches"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the review found",
+     "caption": "The big picture of Section IV: seven attacks held, five defects, 405 findings, a playbook that will not parse, and no runtime found.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Seven attacks held"
+      },
+      {
+       "icon": "bug",
+       "label": "Five defects"
+      },
+      {
+       "icon": "terminal",
+       "label": "405 findings"
+      },
+      {
+       "icon": "cross",
+       "label": "A playbook won't parse"
+      },
+      {
+       "icon": "gear",
+       "label": "No JS runtime"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "What held and what failed",
+     "caption": "Section IV's two tables in numbers: seven attacks held, three defects were rated medium and two low.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "attacks that held",
+       "value": 7,
+       "color": "green"
+      },
+      {
+       "label": "defects rated medium",
+       "value": 3,
+       "note": "defects 1 to 3",
+       "color": "yellow"
+      },
+      {
+       "label": "defects rated low",
+       "value": 2,
+       "note": "defects 4 and 5",
+       "color": "red"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What held",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What held, and why",
+     "caption": "UML components of what held: each attack met a part somebody built on purpose.",
+     "parts": [
+      {
+       "id": "site",
+       "label": "site text",
+       "sub": "the attacks"
+      },
+      {
+       "id": "argv",
+       "label": "argument lists",
+       "sub": "no shell"
+      },
+      {
+       "id": "alpha",
+       "label": "filename alphabet",
+       "sub": "letters, digits, - _"
+      },
+      {
+       "id": "url",
+       "label": "as_url()",
+       "sub": "http, https"
+      },
+      {
+       "id": "json",
+       "label": "JSON on the pipe",
+       "sub": "one line"
+      },
+      {
+       "id": "quote",
+       "label": "services::quote",
+       "sub": "tested with sh"
+      },
+      {
+       "id": "pr",
+       "label": "term::printable",
+       "sub": "the ytq window"
+      }
+     ],
+     "links": [
+      {
+       "from": "site",
+       "to": "argv",
+       "label": "$(touch)"
+      },
+      {
+       "from": "site",
+       "to": "alpha",
+       "label": "a title"
+      },
+      {
+       "from": "site",
+       "to": "url",
+       "label": "--exec"
+      },
+      {
+       "from": "site",
+       "to": "json",
+       "label": "a newline"
+      },
+      {
+       "from": "site",
+       "to": "quote",
+       "label": "a quote"
+      },
+      {
+       "from": "site",
+       "to": "pr",
+       "label": "ESC"
+      }
+     ],
+     "system": "designed, not assumed"
+    }
+   ]
+  },
+  {
+   "heading": "B. Defects",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The five defects",
+     "caption": "Five defects: a carriage return ends a tag line, escapes reach the screen, a newline forges rows, a path goes unchecked, no double dash.",
+     "panels": [
+      {
+       "icon": "film",
+       "label": "1: CR ends a tag line"
+      },
+      {
+       "icon": "terminal",
+       "label": "2: ESC reaches the screen"
+      },
+      {
+       "icon": "flag",
+       "label": "3: newline forges rows"
+      },
+      {
+       "icon": "document",
+       "label": "4: FILE line unchecked"
+      },
+      {
+       "icon": "cross",
+       "label": "5: no -- before URL"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The shell scripts",
+   "after": "| Finding | Where | Backlog |",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the scripts showed",
+     "caption": "The scripts in four pictures: 297 playbooks name no shell, one does not parse, make lint passes anyway, and shellcheck is not in it.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "297 name no shell"
+      },
+      {
+       "icon": "bug",
+       "label": "radbeeper won't parse"
+      },
+      {
+       "icon": "cross",
+       "label": "make lint passes"
+      },
+      {
+       "icon": "wrench",
+       "label": "shellcheck: not in lint"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The JavaScript runtime",
+   "after": "Node is the one rule that holds",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Where each runtime is packaged",
+     "caption": "Alpine 3.24 packages node and quickjs for all four architectures, and deno for two.",
+     "unit": "arches",
+     "bars": [
+      {
+       "label": "node",
+       "value": 4,
+       "note": "started with --permission",
+       "color": "green"
+      },
+      {
+       "label": "deno",
+       "value": 2,
+       "note": "x86_64, aarch64; 94 MiB",
+       "color": "yellow"
+      },
+      {
+       "label": "quickjs",
+       "value": 4,
+       "note": "a script in a temp file",
+       "color": "red"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Four doors, nine exits",
+     "caption": "UML components of the boundary: clean once at the four doors, then one escaping function at each exit, tested by its real reader.",
+     "parts": [
+      {
+       "id": "notes",
+       "label": "NOTES, META, TALK",
+       "sub": "door"
+      },
+      {
+       "id": "vtt",
+       "label": "caption file",
+       "sub": "door"
+      },
+      {
+       "id": "clean",
+       "label": "clean",
+       "sub": "once"
+      },
+      {
+       "id": "ff",
+       "label": "ffescape",
+       "sub": "= ; # \\ in tags"
+      },
+      {
+       "id": "q",
+       "label": "services::quote",
+       "sub": "' in a shell line"
+      },
+      {
+       "id": "pr",
+       "label": "printable",
+       "sub": "the terminal"
+      }
+     ],
+     "links": [
+      {
+       "from": "notes",
+       "to": "clean"
+      },
+      {
+       "from": "vtt",
+       "to": "clean"
+      },
+      {
+       "from": "clean",
+       "to": "ff",
+       "label": "tag file"
+      },
+      {
+       "from": "clean",
+       "to": "q",
+       "label": "shell"
+      },
+      {
+       "from": "clean",
+       "to": "pr",
+       "label": "screen"
+      }
+     ],
+     "system": "the boundary"
+    },
+    {
+     "kind": "bars",
+     "title": "Doors in, exits out",
+     "caption": "Cleaning at the four doors means a control character never exists inside; cleaning at nine exits is nine chances to forget one.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "doors in",
+       "value": 4,
+       "note": "clean once, here",
+       "color": "green"
+      },
+      {
+       "label": "exits out",
+       "value": 9,
+       "note": "at least nine",
+       "color": "red"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. The standard",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Twenty rules, and three for the reader",
+     "caption": "The standard: eight rules for text from outside, twelve for shell scripts, and three for the reader that only review enforces.",
+     "unit": "rules",
+     "bars": [
+      {
+       "label": "T: text from outside",
+       "value": 8,
+       "note": "Rust, T1 to T8",
+       "color": "blue"
+      },
+      {
+       "label": "S: shell scripts",
+       "value": 12,
+       "note": "S1 to S12",
+       "color": "green"
+      },
+      {
+       "label": "written plainly",
+       "value": 3,
+       "note": "review only",
+       "color": "lavender"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "A rule, or a wish",
+     "caption": "UML activity of a rule: if something enforces it, it is a rule with its check; if nothing does, it is a wish.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "One sentence",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Something enforces it?",
+       "kind": "decision"
+      },
+      {
+       "id": "c",
+       "label": "A rule, with its check",
+       "kind": "action",
+       "sub": "lint, test, grep"
+      },
+      {
+       "id": "w",
+       "label": "A wish",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "The standard",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "w",
+       "label": "no"
+      },
+      {
+       "from": "c",
+       "to": "e",
+       "label": "kept"
+      },
+      {
+       "from": "w",
+       "to": "e",
+       "label": "not a rule"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Text from outside (Rust)",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "The T rules and what enforces them",
+     "caption": "UML use cases of the T rules: the hostile check, unit tests, a grep and the log each enforce some of the eight.",
+     "system": "the T rules",
+     "actors": [
+      {
+       "id": "hc",
+       "label": "the hostile check",
+       "side": "left"
+      },
+      {
+       "id": "grep",
+       "label": "grep in make check",
+       "side": "right"
+      },
+      {
+       "id": "ut",
+       "label": "unit tests",
+       "side": "right"
+      },
+      {
+       "id": "log",
+       "label": "ytq.log's run lines",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "t1",
+       "label": "T1, T2: clean, one line"
+      },
+      {
+       "id": "t7",
+       "label": "T7: printable"
+      },
+      {
+       "id": "t6",
+       "label": "T6, T8: check the path"
+      },
+      {
+       "id": "t4",
+       "label": "T4: argument lists"
+      },
+      {
+       "id": "t3",
+       "label": "T3: one escape a format"
+      },
+      {
+       "id": "t5",
+       "label": "T5: -- first"
+      }
+     ],
+     "links": [
+      [
+       "hc",
+       "t1"
+      ],
+      [
+       "hc",
+       "t7"
+      ],
+      [
+       "hc",
+       "t6"
+      ],
+      [
+       "grep",
+       "t4"
+      ],
+      [
+       "ut",
+       "t3"
+      ],
+      [
+       "ut",
+       "t6"
+      ],
+      [
+       "log",
+       "t5"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Shell scripts",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five of the S rules",
+     "caption": "Five of the twelve shell rules: name the shell, set -eu, quote every expansion, use mktemp, and pipe nothing into a shell.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Name the shell"
+      },
+      {
+       "icon": "flag",
+       "label": "set -eu"
+      },
+      {
+       "icon": "code",
+       "label": "Quote every expansion"
+      },
+      {
+       "icon": "disk",
+       "label": "mktemp and a trap"
+      },
+      {
+       "icon": "shield",
+       "label": "Nothing piped to sh"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Written plainly",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Rules a script can meet unread",
+     "caption": "The rules can all be met by a script nobody can read; three more are for the reader, and only review enforces them.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Meets all twenty"
+      },
+      {
+       "icon": "eye",
+       "label": "Nobody can read it"
+      },
+      {
+       "icon": "person",
+       "label": "Three for the reader"
+      },
+      {
+       "icon": "search",
+       "label": "Only review enforces"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Procedures",
+   "after": "**Work an entry.** Take the first entry",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The hostile check, by hand",
+     "caption": "UML activity of the first procedure: build, a throwaway folder, the stand-in first on the path, run ytq, and read the outputs for escapes.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "make build",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "Throwaway folder W",
+       "kind": "action"
+      },
+      {
+       "id": "stub",
+       "label": "Stand-in first on PATH",
+       "kind": "action"
+      },
+      {
+       "id": "run",
+       "label": "ytq add, ytq run",
+       "kind": "action"
+      },
+      {
+       "id": "read",
+       "label": "list | cat -v, ffprobe",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "No ^[ may appear",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "stub"
+      },
+      {
+       "from": "stub",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "A backlog entry's life",
+     "caption": "UML states of a backlog entry: open, in progress, and done only when its check passes, or dropped with its reason.",
+     "states": [
+      {
+       "id": "open",
+       "label": "Open",
+       "initial": true
+      },
+      {
+       "id": "prog",
+       "label": "In progress"
+      },
+      {
+       "id": "done",
+       "label": "Done",
+       "final": true
+      },
+      {
+       "id": "drop",
+       "label": "Dropped",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "open",
+       "to": "prog",
+       "label": "take the first"
+      },
+      {
+       "from": "prog",
+       "to": "done",
+       "label": "its check passed"
+      },
+      {
+       "from": "prog",
+       "to": "drop",
+       "label": "decided against"
+      },
+      {
+       "from": "open",
+       "to": "drop",
+       "label": "decided against"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Files touched",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three files, no program",
+     "caption": "Section VIII: this report, a new backlog of twenty entries and two rows in the README; no program was changed.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "This report"
+      },
+      {
+       "icon": "list",
+       "label": "Backlog: twenty entries"
+      },
+      {
+       "icon": "book",
+       "label": "README: two rows"
+      },
+      {
+       "icon": "check",
+       "label": "No program changed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Addendum: the first two entries (29 September 2026)",
+   "after": "| `grub_default_lts` | **no** | yes |",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "How the cut spread",
+     "caption": "UML sequence of the cut playbook: the sync carried it into the installer, where the here-document ran on, and stage 10 found nothing.",
+     "lifelines": [
+      {
+       "id": "pb",
+       "label": "radbeeper playbook"
+      },
+      {
+       "id": "sync",
+       "label": "make sync-playbooks"
+      },
+      {
+       "id": "prep",
+       "label": "the installer"
+      },
+      {
+       "id": "shn",
+       "label": "sh -n"
+      },
+      {
+       "id": "st10",
+       "label": "stage 10"
+      }
+     ],
+     "messages": [
+      {
+       "from": "pb",
+       "to": "sync",
+       "label": "cut at line 188"
+      },
+      {
+       "from": "sync",
+       "to": "prep",
+       "label": "carries the cut"
+      },
+      {
+       "from": "shn",
+       "to": "prep",
+       "label": "parse it"
+      },
+      {
+       "from": "prep",
+       "to": "shn",
+       "label": "passes: here-doc meets its end word",
+       "reply": true
+      },
+      {
+       "from": "st10",
+       "to": "prep",
+       "label": "call install_ytbrave"
+      },
+      {
+       "from": "prep",
+       "to": "st10",
+       "label": "not defined: text in a file",
+       "reply": true
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Functions defined, before and after",
+     "caption": "Before the fix, a shell reading that part of the installer defined one function of five; after it, all five.",
+     "unit": "of 5",
+     "bars": [
+      {
+       "label": "before the fix",
+       "value": 1,
+       "note": "radbeeper_pre only",
+       "color": "red"
+      },
+      {
+       "label": "after the fix",
+       "value": 5,
+       "note": "line for line as before the split",
+       "color": "green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Addendum: the four defects closed (29 September 2026)",
+   "after": "| T-04, `one_line` | 0 | every forged row |",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The hostile check, change by change",
+     "caption": "UML states of the hostile check: from eighteen failing to none, one change at a time, each seen to do its own work.",
+     "states": [
+      {
+       "id": "a",
+       "label": "18 of 30 fail",
+       "initial": true
+      },
+      {
+       "id": "b",
+       "label": "15 fail"
+      },
+      {
+       "id": "c",
+       "label": "8 fail"
+      },
+      {
+       "id": "d",
+       "label": "5 fail"
+      },
+      {
+       "id": "z",
+       "label": "0 fail",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "a",
+       "to": "b",
+       "label": "T-02"
+      },
+      {
+       "from": "b",
+       "to": "c",
+       "label": "T-03"
+      },
+      {
+       "from": "c",
+       "to": "d",
+       "label": "T-01"
+      },
+      {
+       "from": "d",
+       "to": "z",
+       "label": "T-04"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Why this order",
+     "caption": "The order was chosen so that cleaning at the door would not hide whether ffescape and printable were right.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "ffescape first"
+      },
+      {
+       "icon": "terminal",
+       "label": "printable at exits"
+      },
+      {
+       "icon": "shield",
+       "label": "clean at the door"
+      },
+      {
+       "icon": "document",
+       "label": "one_line last"
+      },
+      {
+       "icon": "eye",
+       "label": "Each seen to work"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XI. Addendum: hardening, and the runtime (29 September 2026)",
+   "after": "| another video in the folder | the same |",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "A forged FILE line",
+     "caption": "UML sequence of the low-rated defect, tried: a last FILE line naming somebody else's file, and what ytq did with it, then and now.",
+     "lifelines": [
+      {
+       "id": "yt",
+       "label": "stand-in yt-dlp"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq, before"
+      },
+      {
+       "id": "own",
+       "label": "own_path, now"
+      },
+      {
+       "id": "f",
+       "label": "a file outside"
+      }
+     ],
+     "messages": [
+      {
+       "from": "yt",
+       "to": "ytq",
+       "label": "last line: FILE, another path"
+      },
+      {
+       "from": "ytq",
+       "to": "f",
+       "label": "rewrite with this video's tags"
+      },
+      {
+       "from": "ytq",
+       "to": "f",
+       "label": "capture as precious.sstr"
+      },
+      {
+       "from": "ytq",
+       "to": "f",
+       "label": "remove it"
+      },
+      {
+       "from": "yt",
+       "to": "own",
+       "label": "the same line"
+      },
+      {
+       "from": "own",
+       "to": "yt",
+       "label": "refused, and logged why",
+       "reply": true
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "What own_path holds a path to",
+     "caption": "UML components of the fix: a path is believed only if it is in the folder, in ytq's alphabet, and ends in the video's id.",
+     "parts": [
+      {
+       "id": "line",
+       "label": "FILE or STEM line",
+       "sub": "from yt-dlp"
+      },
+      {
+       "id": "own",
+       "label": "own_path"
+      },
+      {
+       "id": "dir",
+       "label": "in DIR itself"
+      },
+      {
+       "id": "alpha",
+       "label": "ytq's alphabet"
+      },
+      {
+       "id": "id",
+       "label": "the URL's video id",
+       "sub": "on YouTube"
+      },
+      {
+       "id": "act",
+       "label": "tag, capture",
+       "sub": "OUTPUT=sstr"
+      },
+      {
+       "id": "log",
+       "label": "the log",
+       "sub": "refused, and why"
+      }
+     ],
+     "links": [
+      {
+       "from": "line",
+       "to": "own"
+      },
+      {
+       "from": "own",
+       "to": "dir"
+      },
+      {
+       "from": "own",
+       "to": "alpha"
+      },
+      {
+       "from": "own",
+       "to": "id"
+      },
+      {
+       "from": "own",
+       "to": "act",
+       "label": "all hold"
+      },
+      {
+       "from": "own",
+       "to": "log",
+       "label": "any fails"
+      }
+     ],
+     "system": "T-05, own_path"
+    }
+   ]
+  },
+  {
+   "heading": "XII. Addendum: the linter runs (29 September 2026)",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "shellcheck, before and after",
+     "caption": "Section XII's table: errors and warnings went to none, and the notes were held where they were, to go only down.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "errors, before",
+       "value": 302,
+       "color": "red"
+      },
+      {
+       "label": "errors, after",
+       "value": 0,
+       "color": "green"
+      },
+      {
+       "label": "warnings, before",
+       "value": 47,
+       "color": "red"
+      },
+      {
+       "label": "warnings, after",
+       "value": 0,
+       "color": "green"
+      },
+      {
+       "label": "notes, before",
+       "value": 56,
+       "color": "yellow"
+      },
+      {
+       "label": "notes, after",
+       "value": 57,
+       "note": "may only go down",
+       "color": "yellow"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "What make lint runs now",
+     "caption": "UML components of the lint: make lint runs shell-lint, which runs shellcheck over every script, and the playbooks' checker, which parses every playbook.",
+     "parts": [
+      {
+       "id": "lint",
+       "label": "make lint"
+      },
+      {
+       "id": "sl",
+       "label": "shell-lint",
+       "sub": "NOTES=57"
+      },
+      {
+       "id": "sc",
+       "label": "shellcheck",
+       "sub": "0.11.0"
+      },
+      {
+       "id": "pc",
+       "label": "playbooks checker",
+       "sub": "parses each body"
+      },
+      {
+       "id": "pb",
+       "label": "297 playbooks",
+       "sub": "shell named"
+      },
+      {
+       "id": "scr",
+       "label": "bin, tools",
+       "sub": "every script"
+      }
+     ],
+     "links": [
+      {
+       "from": "lint",
+       "to": "sl",
+       "label": "runs"
+      },
+      {
+       "from": "sl",
+       "to": "sc"
+      },
+      {
+       "from": "sc",
+       "to": "scr",
+       "label": "no error, no warning"
+      },
+      {
+       "from": "lint",
+       "to": "pc",
+       "label": "runs"
+      },
+      {
+       "from": "pc",
+       "to": "pb",
+       "label": "sh -n"
+      }
+     ],
+     "system": "make lint, in copal"
+    }
+   ]
+  },
+  {
+   "heading": "XIII. Addendum: the notes, the evals and the downloads (29 September 2026)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Notes, evals, downloads",
+     "caption": "The big picture of Section XIII: the notes read to none, four evals, one a defect, and sixteen kinds of download tabled.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "Notes: 57 to 0"
+      },
+      {
+       "icon": "code",
+       "label": "Four evals"
+      },
+      {
+       "icon": "globe",
+       "label": "Sixteen downloads"
+      },
+      {
+       "icon": "bug",
+       "label": "Two defects found"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Three readings, and where each went",
+     "caption": "UML components of Section XIII: the notes and the evals end in make lint, and the unchecked downloads in new backlog entries.",
+     "parts": [
+      {
+       "id": "notes",
+       "label": "shellcheck notes",
+       "sub": "57"
+      },
+      {
+       "id": "evals",
+       "label": "evals",
+       "sub": "4"
+      },
+      {
+       "id": "dl",
+       "label": "downloads",
+       "sub": "16 kinds"
+      },
+      {
+       "id": "lint",
+       "label": "make lint",
+       "sub": "NOTES=0"
+      },
+      {
+       "id": "bl",
+       "label": "the backlog",
+       "sub": "S-13 to S-16"
+      }
+     ],
+     "links": [
+      {
+       "from": "notes",
+       "to": "lint",
+       "label": "none left"
+      },
+      {
+       "from": "evals",
+       "to": "lint",
+       "label": "S4 held"
+      },
+      {
+       "from": "dl",
+       "to": "bl",
+       "label": "10 unchecked"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The notes",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "The 57 notes",
+     "caption": "Of the 57 notes, 19 were rewritten and 38 answered by 31 directives, each with its reason.",
+     "unit": "notes",
+     "bars": [
+      {
+       "label": "rewritten",
+       "value": 19,
+       "color": "blue"
+      },
+      {
+       "label": "answered by a directive",
+       "value": 38,
+       "note": "by 31 directives",
+       "color": "green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The evals",
+   "after": "| `re po $(touch X)/` |",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The eval that ran a path",
+     "caption": "UML sequence of the eval: the path was inside the evaluated line, so a folder's name ran as a command; now it is one word.",
+     "lifelines": [
+      {
+       "id": "dir",
+       "label": "the checkout's folder"
+      },
+      {
+       "id": "sweep",
+       "label": "the app sweep"
+      },
+      {
+       "id": "ev",
+       "label": "eval"
+      },
+      {
+       "id": "sh",
+       "label": "the shell"
+      }
+     ],
+     "messages": [
+      {
+       "from": "dir",
+       "to": "sweep",
+       "label": "path: re po $(touch X)"
+      },
+      {
+       "from": "sweep",
+       "to": "ev",
+       "label": "a line with the path in it"
+      },
+      {
+       "from": "ev",
+       "to": "sh",
+       "label": "runs touch X"
+      },
+      {
+       "from": "sh",
+       "to": "sweep",
+       "label": "X made; probe not found",
+       "reply": true
+      },
+      {
+       "from": "sweep",
+       "to": "ev",
+       "label": "after: the row's command only"
+      },
+      {
+       "from": "ev",
+       "to": "sh",
+       "label": "path in quotes"
+      },
+      {
+       "from": "sh",
+       "to": "sweep",
+       "label": "nothing made; probe ran",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The downloads",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Sixteen kinds of download",
+     "caption": "Section XIII's table: of sixteen kinds of download, five are checked before use, one when it can be, and ten are not.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "checked before use",
+       "value": 5,
+       "color": "green"
+      },
+      {
+       "label": "checked when it can be",
+       "value": 1,
+       "note": "wxMaxima",
+       "color": "yellow"
+      },
+      {
+       "label": "not checked",
+       "value": 10,
+       "color": "red"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XIV. Addendum: the downloads are held to a sum (29 September 2026)",
+   "after": "Of the ten kinds of download section XIII found unchecked",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "A download held to a sum",
+     "caption": "UML components of a held download: fetched to a temporary name, held to a sum, and installed, or refused with the old one kept.",
+     "parts": [
+      {
+       "id": "dl",
+       "label": "the download",
+       "sub": "a temporary name"
+      },
+      {
+       "id": "rel",
+       "label": "sha256_is",
+       "sub": "the release's sums"
+      },
+      {
+       "id": "pin",
+       "label": "source_is",
+       "sub": "pinned sums"
+      },
+      {
+       "id": "ok",
+       "label": "installed",
+       "sub": "renamed into place"
+      },
+      {
+       "id": "no",
+       "label": "refused",
+       "sub": "the old one stays"
+      }
+     ],
+     "links": [
+      {
+       "from": "dl",
+       "to": "rel",
+       "label": "yt-dlp"
+      },
+      {
+       "from": "dl",
+       "to": "pin",
+       "label": "nine sources"
+      },
+      {
+       "from": "rel",
+       "to": "ok",
+       "label": "match"
+      },
+      {
+       "from": "pin",
+       "to": "ok"
+      },
+      {
+       "from": "rel",
+       "to": "no",
+       "label": "a byte changed"
+      },
+      {
+       "from": "pin",
+       "to": "no"
+      }
+     ],
+     "system": "S-13, S-14, S-15"
+    },
+    {
+     "kind": "bars",
+     "title": "The ten unchecked kinds, after",
+     "caption": "Of the ten kinds found unchecked, six are now checked, Brave's runs whole or not at all, two are left, and one remains.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "now checked",
+       "value": 6,
+       "note": "S-13, S-14, S-15",
+       "color": "green"
+      },
+      {
+       "label": "run whole or not at all",
+       "value": 1,
+       "note": "Brave, S-06",
+       "color": "blue"
+      },
+      {
+       "label": "left on purpose",
+       "value": 2,
+       "note": "7-Zip, wallpapers",
+       "color": "yellow"
+      },
+      {
+       "label": "remains",
+       "value": 1,
+       "note": "the installer itself, S-16",
+       "color": "red"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XV. Addendum: the folder, the setting and the signature (29 September 2026)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A folder, a signature, a stand",
+     "caption": "The big picture of Section XV: a temporary folder of the installer's own, a signature it can check, and where each rule stands.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "A folder of its own"
+      },
+      {
+       "icon": "lock",
+       "label": "One lock stays"
+      },
+      {
+       "icon": "key",
+       "label": "A signature checked"
+      },
+      {
+       "icon": "list",
+       "label": "Where rules stand"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who takes part in an update",
+     "caption": "UML use cases of the signed update: the author signs, the card brings the signers, the branch serves the file, and the machine checks.",
+     "system": "copal -U",
+     "actors": [
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "left"
+      },
+      {
+       "id": "card",
+       "label": "the card",
+       "side": "left"
+      },
+      {
+       "id": "server",
+       "label": "the branch",
+       "side": "right"
+      },
+      {
+       "id": "machine",
+       "label": "a machine",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "signers",
+       "label": "Choose the signers"
+      },
+      {
+       "id": "sign",
+       "label": "Sign a release"
+      },
+      {
+       "id": "bring",
+       "label": "Bring allowed_signers"
+      },
+      {
+       "id": "serve",
+       "label": "Serve file and signature"
+      },
+      {
+       "id": "verify",
+       "label": "Check before reading"
+      },
+      {
+       "id": "decide",
+       "label": "Install or refuse"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "signers"
+      ],
+      [
+       "author",
+       "sign"
+      ],
+      [
+       "card",
+       "bring"
+      ],
+      [
+       "server",
+       "serve"
+      ],
+      [
+       "machine",
+       "verify"
+      ],
+      [
+       "machine",
+       "decide"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. A folder of its own",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Names in /tmp that could be guessed",
+     "caption": "Files that root wrote under a name in the temporary folder that could be guessed: 121 uses before, none after.",
+     "unit": "uses",
+     "bars": [
+      {
+       "label": "before",
+       "value": 121,
+       "note": "stages 4, 7, 17 and the installer",
+       "color": "red"
+      },
+      {
+       "label": "after",
+       "value": 0,
+       "note": "one folder from mktemp -d",
+       "color": "green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The signature",
+   "after": "| signers | a signature by the right key, made for another purpose |",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "What copal -U does now",
+     "caption": "UML activity of the update: with no signers it installs and says so; with signers, only a good signature, or an explicit unsigned, installs.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal -U fetches",
+       "kind": "start"
+      },
+      {
+       "id": "d1",
+       "label": "Signers here?",
+       "kind": "decision"
+      },
+      {
+       "id": "a1",
+       "label": "Install, say: not checked",
+       "kind": "action"
+      },
+      {
+       "id": "d2",
+       "label": "Good signature?",
+       "kind": "decision"
+      },
+      {
+       "id": "a2",
+       "label": "Install",
+       "kind": "action"
+      },
+      {
+       "id": "d3",
+       "label": "None, and --unsigned?",
+       "kind": "decision"
+      },
+      {
+       "id": "a3",
+       "label": "Install, say: not signed",
+       "kind": "action"
+      },
+      {
+       "id": "a4",
+       "label": "Refuse",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "a1",
+       "label": "none"
+      },
+      {
+       "from": "d1",
+       "to": "d2",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "a2",
+       "label": "yes"
+      },
+      {
+       "from": "d2",
+       "to": "d3",
+       "label": "no"
+      },
+      {
+       "from": "d3",
+       "to": "a3",
+       "label": "yes"
+      },
+      {
+       "from": "d3",
+       "to": "a4",
+       "label": "no"
+      },
+      {
+       "from": "a1",
+       "to": "e"
+      },
+      {
+       "from": "a2",
+       "to": "e"
+      },
+      {
+       "from": "a3",
+       "to": "e"
+      },
+      {
+       "from": "a4",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Where the standard stands",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Who holds each rule",
+     "caption": "Where the standard stands: the T rules in make check, most S rules in make lint, S11 by test and signature, S5 by review.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "T1 to T8: make check"
+      },
+      {
+       "icon": "terminal",
+       "label": "Most S rules: make lint"
+      },
+      {
+       "icon": "key",
+       "label": "S11: sums, signature"
+      },
+      {
+       "icon": "eye",
+       "label": "S5: review only"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XVI. Addendum: a lock that is somebody else's (29 September 2026)",
+   "after": "| `9>>`, and a link refused |",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Two programs, one lock",
+     "caption": "UML sequence of the lock: Alpine's trigger and the installer find one lock by name, and the old line emptied what a link led to.",
+     "lifelines": [
+      {
+       "id": "apk",
+       "label": "apk"
+      },
+      {
+       "id": "trig",
+       "label": "makewhatis trigger"
+      },
+      {
+       "id": "inst",
+       "label": "the installer"
+      },
+      {
+       "id": "lock",
+       "label": "makewhatis.lock"
+      }
+     ],
+     "messages": [
+      {
+       "from": "apk",
+       "to": "trig",
+       "label": "after every install"
+      },
+      {
+       "from": "trig",
+       "to": "lock",
+       "label": "flock 9, 9>"
+      },
+      {
+       "from": "inst",
+       "to": "lock",
+       "label": "the same lock, to wait"
+      },
+      {
+       "from": "lock",
+       "to": "inst",
+       "label": "free: makewhatis done",
+       "reply": true
+      },
+      {
+       "from": "inst",
+       "to": "lock",
+       "label": "before: 9> empties a link's file"
+      },
+      {
+       "from": "inst",
+       "to": "lock",
+       "label": "now: 9>>, a link refused"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "A link to a 25-byte file",
+     "caption": "With the lock's name linked to a file of 25 bytes, the old line left it empty and the new one left it whole.",
+     "unit": "bytes",
+     "bars": [
+      {
+       "label": "9>, as it was",
+       "value": 0,
+       "note": "makewhatis ran",
+       "color": "red"
+      },
+      {
+       "label": "9>>, link refused",
+       "value": 25,
+       "note": "did not run; said why",
+       "color": "green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Where it ends",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "The backlog at the end",
+     "caption": "Where it ends: twenty-five of twenty-six entries done, one in progress waiting on the author's signature, none open, three dropped.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "done",
+       "value": 25,
+       "color": "green"
+      },
+      {
+       "label": "in progress",
+       "value": 1,
+       "note": "S-16, a signature",
+       "color": "yellow"
+      },
+      {
+       "label": "open",
+       "value": 0,
+       "color": "blue"
+      },
+      {
+       "label": "dropped, with reason",
+       "value": 3,
+       "color": "lavender"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XVII. Addendum: what running it found (29 September 2026)",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Three stages on the bench",
+     "caption": "UML sequence of the redeploy: stages 10, 7 and 17 run on the bench one at a time, and what each log showed.",
+     "lifelines": [
+      {
+       "id": "rd",
+       "label": "make redeploy"
+      },
+      {
+       "id": "s10",
+       "label": "stage 10"
+      },
+      {
+       "id": "s7",
+       "label": "stage 7"
+      },
+      {
+       "id": "s17",
+       "label": "stage 17"
+      },
+      {
+       "id": "log",
+       "label": "the log"
+      }
+     ],
+     "messages": [
+      {
+       "from": "rd",
+       "to": "s10",
+       "label": "STAGES=10"
+      },
+      {
+       "from": "s10",
+       "to": "log",
+       "label": "functions ran; media.conf"
+      },
+      {
+       "from": "rd",
+       "to": "s7",
+       "label": "STAGES=7"
+      },
+      {
+       "from": "s7",
+       "to": "log",
+       "label": "have: not found"
+      },
+      {
+       "from": "rd",
+       "to": "s17",
+       "label": "STAGES=17"
+      },
+      {
+       "from": "s17",
+       "to": "log",
+       "label": "the bar gone"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Clean, and four more",
+     "caption": "The big picture of Section XVII: the changes ran clean, four defects nobody looked for appeared, a rule was added, and advice was wrong.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Changes ran clean"
+      },
+      {
+       "icon": "bug",
+       "label": "Four defects on screen"
+      },
+      {
+       "icon": "list",
+       "label": "Rule S13"
+      },
+      {
+       "icon": "cross",
+       "label": "Advice, wrong"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XVIII. Addendum: the checks are checked (29 September 2026)",
+   "after": "| in `make check` | no | yes, and a note fails it |",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "staticstream's scripts, linted",
+     "caption": "staticstream's checks under shellcheck for the first time: twelve warnings and seventy notes before, none after.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "warnings, before",
+       "value": 12,
+       "color": "red"
+      },
+      {
+       "label": "warnings, after",
+       "value": 0,
+       "color": "green"
+      },
+      {
+       "label": "notes, before",
+       "value": 70,
+       "color": "red"
+      },
+      {
+       "label": "notes, after",
+       "value": 0,
+       "color": "green"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Every count unchanged",
+     "caption": "The counts make check reports, the same before and after the scripts were rewritten.",
+     "unit": "checks",
+     "bars": [
+      {
+       "label": "count 1",
+       "value": 44
+      },
+      {
+       "label": "count 2",
+       "value": 26
+      },
+      {
+       "label": "count 3",
+       "value": 32
+      },
+      {
+       "label": "count 4",
+       "value": 51
+      },
+      {
+       "label": "count 5",
+       "value": 34
+      },
+      {
+       "label": "count 6",
+       "value": 133
+      },
+      {
+       "label": "count 7",
+       "value": 80
+      },
+      {
+       "label": "count 8",
+       "value": 36
+      }
+     ],
+     "note": "44 + 26 + 32 + 51 + 34 + 133 + 80 + 36 = 436"
+    }
+   ]
+  },
+  {
+   "heading": "XIX. Addendum: the redeploy, run (29 September 2026)",
+   "after": "| S-22 | `copal-theme` went to the boot partition",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five entries, proved on the bench",
+     "caption": "The five entries of Section XVII, proved by the redeploy at 14:11: the command, the helper, the profile, the bar and the theme tool.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "S-18: copal is new"
+      },
+      {
+       "icon": "check",
+       "label": "S-19: no have error"
+      },
+      {
+       "icon": "person",
+       "label": "S-20: claude doctor"
+      },
+      {
+       "icon": "star",
+       "label": "S-21: bar running"
+      },
+      {
+       "icon": "disk",
+       "label": "S-22: theme tool"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Stages 7, 4 and 17 at 14:11",
+     "caption": "UML sequence of the redeploy at 14:11: stage 4 sets X11 and its theme, and stage 17, run after it, has the last word.",
+     "lifelines": [
+      {
+       "id": "rd",
+       "label": "make redeploy"
+      },
+      {
+       "id": "s7",
+       "label": "stage 7"
+      },
+      {
+       "id": "s4",
+       "label": "stage 4"
+      },
+      {
+       "id": "s17",
+       "label": "stage 17"
+      },
+      {
+       "id": "desk",
+       "label": "the desktop"
+      }
+     ],
+     "messages": [
+      {
+       "from": "rd",
+       "to": "s7",
+       "label": "run"
+      },
+      {
+       "from": "rd",
+       "to": "s4",
+       "label": "run"
+      },
+      {
+       "from": "s4",
+       "to": "desk",
+       "label": "X11, tokyo-night"
+      },
+      {
+       "from": "rd",
+       "to": "s17",
+       "label": "run"
+      },
+      {
+       "from": "s17",
+       "to": "desk",
+       "label": "wayland, antiquity"
+      },
+      {
+       "from": "desk",
+       "to": "rd",
+       "label": "the bar running",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "included (C-01).",
+   "note": "Section XI says node does not run on the Pi Zero, ARMv6, though Alpine packages it for armhf, as the table above shows; there, of the three, only quickjs runs. The two places disagree on whether node holds on all three targets."
+  },
+  {
+   "find": "low deleted files.",
+   "note": "Section IV.B's table rates three defects medium (1, 2 and 3) and two low (4, the unchecked FILE line, and 5, no double dash before the URL): 3 + 2 = 5, not 4 + 1. The one that deleted files was defect 4, one of the two rated low."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "Defect 2 in `sstr verify` is wider than ytq",
+   "done": "five defects, one wider than ytq",
+   "next": "a suggestion that was wrong",
+   "icon": "wrench"
+  },
+  {
+   "after": "**What held was designed; what failed was assumed.**",
+   "done": "one boundary, and escaping at each exit",
+   "next": "the scripts: a linter, and ranking",
+   "icon": "terminal"
+  },
+  {
+   "after": "What this adds to section V:",
+   "done": "the cut playbook, mended",
+   "next": "the hostile check, written and red",
+   "icon": "bug"
+  },
+  {
+   "after": "**One defect in T-03 was found by reading",
+   "done": "four changes, and what they missed",
+   "next": "which rules are held, which wait",
+   "icon": "list"
+  },
+  {
+   "after": "**Rule T8 was wrong as written, and is changed.**",
+   "done": "the low-rated defect, closed",
+   "next": "what the rating missed; three more entries",
+   "icon": "scale"
+  },
+  {
+   "after": "**A directive carries its reason or it is not written.**",
+   "done": "349 errors and warnings answered",
+   "next": "the 57 notes still left",
+   "icon": "list"
+  },
+  {
+   "after": "This is the defect of section IV over again",
+   "done": "a note that ran the installer",
+   "next": "notes that were meant",
+   "icon": "document"
+  },
+  {
+   "after": "**Two kinds of sum, and only one proves",
+   "done": "two kinds of sum",
+   "next": "the one the table nearly missed",
+   "icon": "search"
+  },
+  {
+   "after": "**A sum taken today proves tomorrow, not yesterday.**",
+   "done": "six downloads held to a sum",
+   "next": "Brave's pipe, measured",
+   "icon": "globe"
+  },
+  {
+   "after": "Run with two throwaway keys and a stand-in",
+   "done": "the signature check, tested",
+   "next": "the order, and where signers come from",
+   "icon": "key"
+  },
+  {
+   "after": "On the bench the kernel would have refused",
+   "done": "the lock keeps its name, not its harm",
+   "next": "what Alpine and the backlog got wrong",
+   "icon": "book"
+  },
+  {
+   "after": "None is a defect of text or of quoting.",
+   "done": "four defects of where it ran",
+   "next": "a new rule, and advice that was wrong",
+   "icon": "gear"
+  },
+  {
+   "after": "Forty-eight of the notes were one thing:",
+   "done": "the checks' warnings and notes answered",
+   "next": "the evidence they hold, unchanged",
+   "icon": "scale"
+  },
+  {
+   "after": "The session ends as `wayland` and the theme",
+   "done": "five entries proved on the bench",
+   "next": "two more nobody looked for",
+   "icon": "eye"
+  }
+ ],
+ "update": "By 30 November the standard's zero had slipped. *Putting virgl Into the Installer* (30 November 2026) found make lint stopping at shell-lint on two shellcheck warnings in copal-prep.sh, at lines 1070 (_e) and 39212 (_why), older than that work; *A Late Desktop With No Keyboard* (1 December 2026) found the same two, at lines 1070 and 39248. The lint still did its job there: it rejected the first draft's ls | grep (SC2010). On 27 October the legacy-BIOS scripts were written on a Mac with no shellcheck, and shellcheck over them waits as backlog entry B-04 (*Legacy BIOS from a Mac*). S-16 is still in progress in docs/backlog.md: the checking side is built, and nothing has been signed. The backlog now stands at 9 open, 2 in progress, 34 done and 3 dropped, the open ones all the B entries for booting and installing."
+}
