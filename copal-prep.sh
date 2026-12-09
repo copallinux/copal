@@ -2633,6 +2633,19 @@ cat > "$MNT/boot/grub/grub.cfg" <<'GRUBCFG'
 set timeout=5
 set default=0
 
+# A computer Copal is already installed on starts THAT, not this live system.
+# Stage 3 of an automatic install reboots by itself with the stick still in,
+# and many firmwares try USB first: the live system then came up with the
+# disk's saved settings but not the stick's package cache, so no udev, no
+# network driver and no network (onega, 9 December). The disk's own menu sets
+# copal_live when "Copal live, from a USB stick" is chosen there, so picking
+# the stick on purpose still lands here, on the live entry.
+if [ "$copal_live" != 1 ]; then
+    if search --no-floppy --file /copal-installed --set=copal_disk; then
+        set default=copal-disk
+    fi
+fi
+
 menuentry "Copal Linux (lts -- real hardware)" {
     linux /boot/vmlinuz-lts modules=loop,squashfs,sd-mod,usb-storage,ahci,nvme,mmc_block,sdhci,sdhci_pci rootfstype=tmpfs console=tty0
     initrd /boot/initramfs-lts
@@ -2653,8 +2666,8 @@ menuentry "Copal Linux (Intel graphics only: two-GPU laptops)" {
 
 # A computer Copal was installed on keeps /copal-installed on its own boot
 # partition (stage 3 writes it). Found, its own menu takes over; not found,
-# a line says so and the menu comes back.
-menuentry "Copal installed on this computer's disk" {
+# a line says so and the menu comes back. The default when found (above).
+menuentry "Copal installed on this computer's disk" --id copal-disk {
     if search --no-floppy --file /copal-installed --set=root; then
         configfile /boot/grub/grub.cfg
     else
@@ -22535,6 +22548,22 @@ stage_base_config() {
 
     dedupe_repositories
 
+    # hwdrivers back beside udev, before the commit. setup-devd udev takes it
+    # out of sysinit, leaving udev-trigger as the only thing that loads
+    # drivers -- and udev itself is a package the initramfs must reinstall at
+    # every diskless boot, from a cache stage 2 moves onto p2, where the
+    # initramfs cannot reach it. A live boot without that cache (onega, 9
+    # December: the stick's live system started with the disk's saved
+    # settings) then has no udev, nothing loads the network driver, and eth0
+    # never appears. hwdrivers comes with openrc itself, so it is always
+    # there; it runs after modloop and loads a driver for every device in
+    # /sys, and beside a working udev it only repeats what udev-trigger does.
+    if [ -e /etc/init.d/hwdrivers ] && [ ! -e /etc/runlevels/sysinit/hwdrivers ]; then
+        rc-update add hwdrivers sysinit >/dev/null 2>&1 \
+            && note "hwdrivers kept in sysinit beside udev -- drivers load even when udev cannot" \
+            || warn "could not add hwdrivers to sysinit"
+    fi
+
     # Before the commit, so the synced password goes into the same apkovl.
     admin_sync_password || warn "'$PI_USER' may not be able to log in -- check 'passwd $PI_USER'"
     # Unconditional, and deliberately after the || above: a password sync that
@@ -22984,8 +23013,12 @@ menuentry "Copal Linux (Intel graphics only: two-GPU laptops)" {
     initrd $UCODE/$IPATH
 }
 
+# copal_live tells the stick's menu this was asked for: without it, the stick
+# finds /copal-installed here and makes this disk its default again.
 menuentry "Copal live, from a USB stick (if one is in)" {
     if search --no-floppy --file /copal-stick --set=root; then
+        set copal_live=1
+        export copal_live
         configfile /boot/grub/grub.cfg
     else
         echo "No Copal USB stick found."
@@ -23263,8 +23296,9 @@ FSTAB
            $_fw.
 
       The stick has been reset. It installs the NEXT computer from the
-      beginning. Left in this one, its menu has "Copal installed on this
-      computer's disk", which starts this install.
+      beginning. Left in this one, its menu (a stick written on or after
+      9 December) starts this install by itself; on an older stick, choose
+      "Copal installed on this computer's disk" in its menu.
     =====================================================================
 
 MSG
@@ -36796,8 +36830,57 @@ copal_event() {  # <name> <step> <state> [extra JSON members]
         "$(date +%s)" "$1" "$2" "$3" "${4:+,$4}" >> /var/log/copal/events 2>/dev/null || true
 }
 
+# After stage 3, / is ext4: on a disk of its own, or on the stick's p2. A
+# resume that finds / still in RAM is on the wrong system, and the stages
+# after 3 would install hours of software into a tmpfs the next reboot
+# empties. It happened on onega (9 December): stage 3 rebooted with the stick
+# still in, the firmware started the stick's live system, that found the
+# disk's saved settings and copal-auto, and the login resumed there -- with
+# no network, because those settings wanted udev and its package was in the
+# stick's cache, not on the disk. Say which it is and stop.
+auto_wrong_root() {
+    auto_is_done 3 && is_diskless || return 1
+    if [ -f "$BOOT/copal-installed" ]; then
+        warn "this is the live system from the USB stick, not the install"
+        cat <<MSG
+
+    Stage 3 has already finished:
+        $(cat "$BOOT/copal-installed" 2>/dev/null)
+    but this boot started the USB stick's live system instead, with / in
+    RAM. Usually the stick was still in at the reboot and the firmware tries
+    USB first. Nothing has been changed. To carry on:
+
+        1. Take the USB stick out.
+        2. Reboot:   doas reboot      (as root: reboot)
+
+    The computer then starts Copal from its own disk, and logging in there
+    resumes the install. To keep the stick in, choose "Copal installed on
+    this computer's disk" in the stick's menu.
+
+MSG
+    else
+        warn "stage 3 is marked done, but / is still in RAM"
+        cat <<MSG
+
+    Stage 3 moves the root filesystem onto the card or a disk and reboots.
+    / is still the tmpfs, so it did not finish (its log is $LOG), and the
+    stages after it would install into RAM. Run it again (as root, or with
+    doas in front):
+
+        copal --stage 3
+
+    then come back to the automatic install with:  copal --auto
+
+MSG
+    fi
+    return 0
+}
+
 auto_run() {
     AUTO=1
+    if auto_state_load && auto_wrong_root; then
+        return 1
+    fi
     # The guided install records a level on the boot partition -- FAT, so it
     # survives the stage 3 reboot that wipes the tmpfs this shell lives on --
     # and the level decides the sequence. No file means the full manifest,

@@ -95,6 +95,22 @@ stage_base_config() {
 
     dedupe_repositories
 
+    # hwdrivers back beside udev, before the commit. setup-devd udev takes it
+    # out of sysinit, leaving udev-trigger as the only thing that loads
+    # drivers -- and udev itself is a package the initramfs must reinstall at
+    # every diskless boot, from a cache stage 2 moves onto p2, where the
+    # initramfs cannot reach it. A live boot without that cache (onega, 9
+    # December: the stick's live system started with the disk's saved
+    # settings) then has no udev, nothing loads the network driver, and eth0
+    # never appears. hwdrivers comes with openrc itself, so it is always
+    # there; it runs after modloop and loads a driver for every device in
+    # /sys, and beside a working udev it only repeats what udev-trigger does.
+    if [ -e /etc/init.d/hwdrivers ] && [ ! -e /etc/runlevels/sysinit/hwdrivers ]; then
+        rc-update add hwdrivers sysinit >/dev/null 2>&1 \
+            && note "hwdrivers kept in sysinit beside udev -- drivers load even when udev cannot" \
+            || warn "could not add hwdrivers to sysinit"
+    fi
+
     # Before the commit, so the synced password goes into the same apkovl.
     admin_sync_password || warn "'$PI_USER' may not be able to log in -- check 'passwd $PI_USER'"
     # Unconditional, and deliberately after the || above: a password sync that

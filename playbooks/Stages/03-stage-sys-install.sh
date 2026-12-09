@@ -308,8 +308,12 @@ menuentry "Copal Linux (Intel graphics only: two-GPU laptops)" {
     initrd $UCODE/$IPATH
 }
 
+# copal_live tells the stick's menu this was asked for: without it, the stick
+# finds /copal-installed here and makes this disk its default again.
 menuentry "Copal live, from a USB stick (if one is in)" {
     if search --no-floppy --file /copal-stick --set=root; then
+        set copal_live=1
+        export copal_live
         configfile /boot/grub/grub.cfg
     else
         echo "No Copal USB stick found."
@@ -587,8 +591,9 @@ FSTAB
            $_fw.
 
       The stick has been reset. It installs the NEXT computer from the
-      beginning. Left in this one, its menu has "Copal installed on this
-      computer's disk", which starts this install.
+      beginning. Left in this one, its menu (a stick written on or after
+      9 December) starts this install by itself; on an older stick, choose
+      "Copal installed on this computer's disk" in its menu.
     =====================================================================
 
 MSG
