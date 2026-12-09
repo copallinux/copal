@@ -1,17 +1,44 @@
 # One Workspace for Streams: Considering staticstream as a Rust Project That Joins Static Stream and ytq
 
-*Lab Report — IEEE Format*
+*Paul Richeson · Lab Report — IEEE Format · 15 September 2026*
 
 <!-- SPDX-License-Identifier: MIT -->
-Copyright (c) 2026 Paul Richeson. MIT licensed — see `LICENSE`. Copal Linux is
-an aggregation of Alpine Linux, not a derivative work of it; Alpine and its
-packages remain under their own licences.
+Paul Richeson, copallinux.org: producer, animator, writer, coder, implementer,
+developer, founder; Claude Code as the team pair (form and corrections of
+8 December 2026 by Claude Opus 5.5). Copyright (c) 2026 Paul Richeson. MIT
+licensed, as Copal: see `LICENSE`. Copal Linux is an aggregation of Alpine
+Linux, not a derivative work of it; Alpine and its packages remain under
+their own licenses.
+
+Companions: `docs/static-stream-lab-report.md` (the format, its prototype and
+its damage battery); `docs/ytq-clipboard-lab-report.md` (the ytq report,
+whose review and citation argument phase 5 answers).
 
 ---
 
-## Abstract
+## Abstract: TL;DR, Question, Summary
 
-Static Stream exists as a Python prototype, `tools/copal-sstr.py`
+<!-- form:front -->
+
+!html(copal-staticstream-project/form/seal.html)
+
+**TL;DR.** Static Stream and ytq became one Rust crate, staticstream, with no external dependencies: its sstr agrees with the Python prototype on all 44 comparisons and repairs a damaged capture 14.5× faster, ytq moved into it, and a second parity row rebuilds two lost records of a group. Only the runs on a Pi 2B and an x86_64 VM are not done.
+
+**Question.** Should Static Stream become its own Rust project, joined with ytq, and what should it be called, made of and built with?
+
+**Summary.** Static Stream was a Python prototype, and ytq a Python download queue with a curses window. Before proposing anything, the report measured what the choice rests on: a line-for-line Rust port of the inner code encoded 105–120 MB/s against Python's 7.0 MB/s, in a 438,592-byte binary; yt-dlp piped straight into a capture chose a Matroska file, and a format that was not offered left a 3,840-byte empty capture that record accepted; an MP4 downloaded as ytq does and then recorded came back byte-identical; and staticstream was free on crates.io. The proposal: one repository with no external crates, as orrery and ascitty, because copal-build compiles on nodes that never reach the internet; a Makefile as the front door; and phases that each end in a test. Phase 1's Rust sstr agrees with the prototype on all 44 comparisons, and records 5.9×, repairs 14.5× and armors 2.6× faster; Python still wins on an undamaged play and verify (0.6×), where it hands SHA-256 to C. Phase 2 moved ytq into Rust and retired the Python one, with 293 comparisons agreeing, and the five crates became four modules of one crate. Phase 3's sstr-workspace was held to things outside the program, and make check reached 356. Phase 4's version 1 adds a second parity row, rebuilds two lost records of a group where version 0 loses both, costs 1.0552 to 1.0721 of version 0 against a designed 1.0588, and is still read by the version 0 prototype. Phase 5 made every download say what it is; make check is 382. No binary has yet run on a Pi 2B or an x86_64 VM.
+
+!html(copal-staticstream-project/form/films.html)
+
+<!-- /form:front -->
+
+<!-- form:update -->
+
+**Update, 8 December 2026.** Later work went on in staticstream and in Copal. On 23 September, Copal's docs/playbooks-plan.md (phase 4a and 4c) made staticstream one of ten ~/code projects on the store's Code shelf, cloned and built by copal-store install as the person who asked, and the installer's install_ytq became staticstream_post in its playbook. On 29 September, *Text Is Data* ran the real ytq against a stand-in yt-dlp whose every field carried an attack: no field ran a command, but control characters passed through, and four defects followed; eight fixes, T-01 to T-08 in docs/backlog.md, went into staticstream, and its make check passed at 436 checks and 150 unit tests. The same day, backlog entry S-23 held staticstream's own scripts to shellcheck. No later record has a binary run on a Pi 2B or an x86_64 VM: docs/linux-host-plan.md, on 17 September, still names that run as deferred.
+
+<!-- /form:update -->
+
+**Abstract.** Static Stream exists as a Python prototype, `tools/copal-sstr.py`
 (`docs/static-stream-lab-report.md`), and `ytq` is a Python download queue
 with a curses window, installed by `copal-prep.sh`. This report considers
 making them one project: `staticstream`, a Rust Cargo workspace that builds for
@@ -25,9 +52,21 @@ every architecture Copal runs on and on the Mac. It would have:
   a *Browser* of folders, an *Inspector*, a *Transcript*, a *Shelf*, and
   *Services* sent to the selection.
 
+<!-- form:g1 -->
+
+!html(copal-staticstream-project/form/g1.html)
+
+<!-- /form:g1 -->
+
 *Revised after phase 0.* The first version kept ytq in Python beside the
 new project. Its owner decided that ytq, now tied closely to Static Stream,
 belongs in the Rust project too. Sections V-A, V-C, V-G, V-H and VI say how.
+
+<!-- form:g2 -->
+
+!html(copal-staticstream-project/form/g2.html)
+
+<!-- /form:g2 -->
 
 *Revised again after phase 1, which worked.* The Rust `sstr` now does
 everything the Python prototype does, with no external crates. It passes
@@ -38,6 +77,12 @@ records 5.9× faster, repairs a damaged capture 14.5× faster, and armors
 2.6× faster. Section VII has the numbers, the one place Python still wins
 and why, and what was found on the way.
 
+<!-- form:g3 -->
+
+!html(copal-staticstream-project/form/g3.html)
+
+<!-- /form:g3 -->
+
 *Revised again after phase 2, and at the release.* ytq is Rust, the Python one
 is retired, and the project is published under its own name. Section V-A's
 five crates are now four modules of one crate: they only ever depended on each
@@ -45,11 +90,29 @@ other, shared one version and would have published together, which is a module
 boundary and not a package boundary. V-A and V-G say what changed; the 293
 comparisons agree across the move.
 
+<!-- form:g4 -->
+
+!html(copal-staticstream-project/form/g4.html)
+
+<!-- /form:g4 -->
+
+<!-- form:b1 -->
+
+!html(copal-staticstream-project/form/b1.html)
+
+<!-- /form:b1 -->
+
 *Revised again after phase 3, which is finished.* `sstr-workspace` draws the
 whole of the screen in V-B: the Browser, the Shelf, the Inspector, the
 Transcript, Services and the Queue. It is the one part of the project with no
 Python prototype to be compared against, so Section VIII sets out what was
 used in place of a crosscheck, and what that cost. `make check` is 356.
+
+<!-- form:g5 -->
+
+!html(copal-staticstream-project/form/g5.html)
+
+<!-- /form:g5 -->
 
 *Revised again after phase 4.* Version 1's outer code is built and measured:
 two rows, P and Q, where version 0 has one, and two lost records of a group
@@ -62,20 +125,44 @@ what it cannot — without cargo-make, which V-G proposed and which Section IX
 explains the removal of. What is **not** done is the rest of that row: no
 binary has been run on a Pi 2B or an x86_64 VM.
 
+<!-- form:g6 -->
+
+!html(copal-staticstream-project/form/g6.html)
+
+<!-- /form:g6 -->
+
 *Revised again after phase 5.* A download now says what it is. Every download
 leaves a `.txt` — an x.com post left none at all before, because one step was
 fetching captions and writing notes at once — and both the `.txt` and the
 `.sstr` carry the counts a site gave under the moment they were read, because a
-count is a fact about a moment and an unstamped one is a rumour. YouTube's
+count is a fact about a moment and an unstamped one is a rumor. YouTube's
 comments come back as a threaded discussion, on a yt-dlp run of their own so
 that a rate limit on comments cannot cost captions already in hand. X reply
 text is not obtainable at all and the report says so rather than leaving a
-silence. `make check` is **382, unchanged**: the new sections are normalised
+silence. `make check` is **382, unchanged**: the new sections are normalized
 out of the comparisons with the frozen Python, which never wrote them, and are
 held by six new fixtures instead — the answer phase 4 reached when version 1
 had no Python either.
 
+<!-- form:g7 -->
+
+!html(copal-staticstream-project/form/g7.html)
+
+<!-- /form:g7 -->
+
+<!-- form:b2 -->
+
+!html(copal-staticstream-project/form/b2.html)
+
+<!-- /form:b2 -->
+
 Before proposing anything, the report measures what the choice rests on:
+
+<!-- form:g8 -->
+
+!html(copal-staticstream-project/form/g8.html)
+
+<!-- /form:g8 -->
 
 | Question | Finding |
 |---|---|
@@ -99,11 +186,47 @@ The recommendation, set out in Section V:
   reader and writer that must agree byte for byte with the Python
   prototype.
 
+<!-- form:g9 -->
+
+!html(copal-staticstream-project/form/g9.html)
+
+<!-- /form:g9 -->
+
 Section VI answers "perhaps this is too much": the folders on the disk stay
 the structure, and the Workspace is a way of looking at them, not a database
 in front of them.
 
+<!-- form:g10 -->
+
+!html(copal-staticstream-project/form/g10.html)
+
+<!-- /form:g10 -->
+
+<!-- form:passes -->
+
+## Three Passes: for a Five-Year-Old, for Everyone, for the Engineer
+
+**Like you are five.** Imagine a toy box for videos. One helper fetches videos from the internet and lines them up. Another helper wraps each video in a special tape that can mend itself when it gets scratched. Both helpers were written in a slow language. The idea was to make them one helper, written again in a faster language. The new helper had to do exactly what the old one did, so the two were tested side by side, again and again, until nobody could tell them apart, and the new one was much quicker at mending. Then a window was made for looking into the box, with names borrowed from old, well-loved computers: a browser to walk through the folders, an inspector to look closely, and a shelf to keep things for later. (Figs. P1 and P2.)
+
+!html(copal-staticstream-project/form/pass1.html)
+
+**For everyone.** Copal had two Python programs: ytq, a download queue with a curses window, and copal-sstr.py, the prototype of Static Stream, a file format that records like tape and repairs damage. The report asked whether they should become one Rust project, staticstream, and measured first: a Rust port of the inner encoder ran at 105 to 120 MB/s against Python's 7.0; the name was free on crates.io; and a pipe from yt-dlp changed the format it picked, so ytq downloads to a file and then records it. The project takes no crates from outside, as orrery and ascitty do, because Copal's nodes build offline. It was built in phases, each ending in a test: the Rust sstr agreed with the prototype on all 44 comparisons; ytq moved into Rust; a terminal Workspace was drawn; and a second parity row was added. Only the runs on a Pi 2B and an x86_64 VM remain. (Figs. P3 and P4.)
+
+!html(copal-staticstream-project/form/pass2.html)
+
+**For the engineer.** ytq has yt-dlp write a file, records it, and removes the MP4 only after sstr verify passes. The inner code is RS(255,223): every 223 bytes gain 32 parity bytes, so 20 MB became 22,869,984 bytes, and a codeword is corrected while 2e + f ≤ 32, where e counts errors at unknown places and f erasures at known ones. The outer code reads a group's bodies as columns: version 0 keeps one row, P[j], the XOR of every body's byte j; version 1 adds Q[j], the XOR of g to the power i times bodyᵢ[j] in GF(256), where i is a record's place in the group and g a constant of the field, so two lost records can be rebuilt. Its designed cost is 1.2864 ÷ 1.2150 = 1.0588 of version 0, measured at 1.0552 to 1.0721. The speedup is S = a ÷ b, where a is the prototype's time and b the Rust time: for repair, 24.739 s ÷ 1.706 s = 14.5. (Figs. P5 and P6.)
+
+!html(copal-staticstream-project/form/pass3.html)
+
+<!-- /form:passes -->
+
 ## I. Objective
+
+<!-- form:map1 -->
+
+!html(copal-staticstream-project/form/map1.html)
+
+<!-- /form:map1 -->
 
 1. Decide whether Static Stream should become its own Rust project, and what
    it would be called, owned by and made of.
@@ -113,12 +236,30 @@ in front of them.
    - a setting exports MP4, as yt-dlp produces, instead or as well.
 3. Describe a queue manager, a file browser that selects files to stream,
    and a text stream opener, as one terminal interface.
-4. Borrow the organisation and vocabulary of NeXTSTEP and Smalltalk.
+4. Borrow the organization and vocabulary of NeXTSTEP and Smalltalk.
 5. Build for several architectures.
 6. Provide a Makefile that runs `cargo install`, `cargo make` and `cargo run`.
 7. Measure what the decisions rest on, and keep the scope comprehensible.
 
+<!-- form:s1 -->
+
+!html(copal-staticstream-project/form/s1.html)
+
+<!-- /form:s1 -->
+
 ## II. Background
+
+<!-- form:map2 -->
+
+!html(copal-staticstream-project/form/map2.html)
+
+<!-- /form:map2 -->
+
+<!-- form:s2 -->
+
+!html(copal-staticstream-project/form/s2.html)
+
+<!-- /form:s2 -->
 
 ### A. What exists in Copal today
 
@@ -138,10 +279,28 @@ in front of them.
   metadata, and `Author-Title_ID.txt`, which holds the notes, the
   description and the transcript.
 
+<!-- form:s3 -->
+
+!html(copal-staticstream-project/form/s3.html)
+
+<!-- /form:s3 -->
+
 **Static Stream** is the version-0 format and its prototype. `record` and
 `play` are there, with `verify`, `armor`, `unarmor` and `recv`, and
 `play --serve` for players. Its report measured the format and set out its
 limits.
+
+<!-- form:g11 -->
+
+!html(copal-staticstream-project/form/g11.html)
+
+<!-- /form:g11 -->
+
+<!-- form:b3 -->
+
+!html(copal-staticstream-project/form/b3.html)
+
+<!-- /form:b3 -->
 
 **Copal's configuration** is in two places:
 - **System:** `/etc/copal` holds `session`, `debug` and
@@ -149,15 +308,39 @@ limits.
 - **User:** `~/.config/copal` holds the current theme (`current/`,
   including `colors.css` and `shell.sh`) and `wallpaper`.
 
+<!-- form:g12 -->
+
+!html(copal-staticstream-project/form/g12.html)
+
+<!-- /form:g12 -->
+
 `copal.conf` is something else: the file that carries a first boot's
 settings across on the SD card. It is not a runtime configuration.
+
+<!-- form:g13 -->
+
+!html(copal-staticstream-project/form/g13.html)
+
+<!-- /form:g13 -->
 
 ### B. The conventions of the sibling projects
 
 `~/code` holds eight repositories under two GitHub owners:
 - **the account `vonglurt`:** copal, orrery, ascitty, urfinkel, birdshot,
   codexofconquest;
-- **the organisation `yodacon`:** yodacon, gonex.
+- **the organization `yodacon`:** yodacon, gonex.
+
+<!-- form:g14 -->
+
+!html(copal-staticstream-project/form/g14.html)
+
+<!-- /form:g14 -->
+
+<!-- form:b4 -->
+
+!html(copal-staticstream-project/form/b4.html)
+
+<!-- /form:b4 -->
 
 Three conventions bear on a Rust project:
 - **`copal-build` goes by shape.** A checkout with a `Cargo.toml` gets
@@ -176,6 +359,18 @@ Three conventions bear on a Rust project:
   `test`, `check` and release targets; copal's and yodacon's are the same
   kind. Cargo is what the Makefile calls.
 
+<!-- form:s4 -->
+
+!html(copal-staticstream-project/form/s4.html)
+
+<!-- /form:s4 -->
+
+<!-- form:g15 -->
+
+!html(copal-staticstream-project/form/g15.html)
+
+<!-- /form:g15 -->
+
 ### C. The vocabulary of NeXTSTEP and Smalltalk
 
 **Smalltalk-80.** The language is defined in the "Blue Book" [1]. Its
@@ -187,9 +382,27 @@ programming environment is described in the companion "Orange Book" [2]:
 - **Transcript:** the system's running log.
 - **Inspector:** any object's fields, opened on it.
 
+<!-- form:g16 -->
+
+!html(copal-staticstream-project/form/g16.html)
+
+<!-- /form:g16 -->
+
 Everything is an object that receives messages. Model–View–Controller was
 Trygve Reenskaug's, written at Xerox PARC in 1978–79 for Smalltalk-76 and
 carried into Smalltalk-80 [3].
+
+<!-- form:g17 -->
+
+!html(copal-staticstream-project/form/g17.html)
+
+<!-- /form:g17 -->
+
+<!-- form:b5 -->
+
+!html(copal-staticstream-project/form/b5.html)
+
+<!-- /form:b5 -->
 
 **NeXTSTEP** [4] carried those ideas into a desktop. Its Workspace Manager
 opened a **File Viewer** with three views: Browser (Cmd-B), Icon (Cmd-I)
@@ -205,9 +418,21 @@ and Listing (Cmd-L).
   selection is sent to them over the pasteboard. The mechanism later
   surfaced as `NSServices` in OpenStep and Cocoa [6].
 
+<!-- form:g18 -->
+
+!html(copal-staticstream-project/form/g18.html)
+
+<!-- /form:g18 -->
+
 NeXT and Sun published the OpenStep specification in October 1994.
 GNUstep is its free implementation, and GNUstep's GWorkspace is a Workspace
 Manager with a File Viewer, Shelf, Dock and Inspectors, still maintained [7].
+
+<!-- form:s5 -->
+
+!html(copal-staticstream-project/form/s5.html)
+
+<!-- /form:s5 -->
 
 ### D. The Rust ecosystem, and what it would cost
 
@@ -225,9 +450,21 @@ Manager with a File Viewer, Shelf, Dock and Inspectors, still maintained [7].
 | Cross builds | cross 0.2.5 (needs Docker or Podman; last crates.io release February 2023); cargo-zigbuild 0.23.4, with zig as the linker, musl and chosen glibc versions [14] | active |
 | Players | mpv `--input-ipc-server`, JSON commands over a Unix socket; VLC's Lua HTTP and RC interfaces [15], [16] | stable |
 
+<!-- form:s6 -->
+
+!html(copal-staticstream-project/form/s6.html)
+
+<!-- /form:s6 -->
+
 In the rustc book [17], `aarch64-apple-darwin` and `x86_64-pc-windows-gnu`
 are Tier 1 with host tools, and `aarch64-unknown-linux-musl` and
 `x86_64-unknown-linux-musl` are Tier 2 with host tools.
+
+<!-- form:g19 -->
+
+!html(copal-staticstream-project/form/g19.html)
+
+<!-- /form:g19 -->
 
 ### E. yt-dlp's two ways out
 
@@ -241,9 +478,27 @@ yt-dlp can hand over its output in two ways [18]:
   `after_move`, when the file is in its final place, with fields such as
   `%(filepath)q`.
 
+<!-- form:s7 -->
+
+!html(copal-staticstream-project/form/s7.html)
+
+<!-- /form:s7 -->
+
 yt-dlp can also be embedded as a Python library, `yt_dlp.YoutubeDL`.
 
+<!-- form:g20 -->
+
+!html(copal-staticstream-project/form/g20.html)
+
+<!-- /form:g20 -->
+
 ## III. Method
+
+<!-- form:map3 -->
+
+!html(copal-staticstream-project/form/map3.html)
+
+<!-- /form:map3 -->
 
 1. **Conventions.** Read `~/code/AGENTS.md`, each sibling repository's
    README, Cargo manifests and Makefile targets, and `copal-build`'s header
@@ -275,7 +530,25 @@ yt-dlp can also be embedded as a Python library, `yt_dlp.YoutubeDL`.
 7. **The literature.** The vocabulary and crate facts in Section II were
    checked against the sources cited, with the corrections noted there.
 
+<!-- form:s8 -->
+
+!html(copal-staticstream-project/form/s8.html)
+
+<!-- /form:s8 -->
+
 ## IV. Results
+
+<!-- form:map4 -->
+
+!html(copal-staticstream-project/form/map4.html)
+
+<!-- /form:map4 -->
+
+<!-- form:s9 -->
+
+!html(copal-staticstream-project/form/s9.html)
+
+<!-- /form:s9 -->
 
 ### A. The build machine
 
@@ -288,6 +561,12 @@ yt-dlp can also be embedded as a Python library, `yt_dlp.YoutubeDL`.
 | In Alpine's repositories | `cargo-make` 0.37.24-r0, `cargo-zigbuild` 0.23.4-r0 (neither installed) |
 | crates.io | reachable: `cargo search` returned ratatui 0.30.2 and cargo-make 0.37.24 |
 
+<!-- form:s10 -->
+
+!html(copal-staticstream-project/form/s10.html)
+
+<!-- /form:s10 -->
+
 ### B. The name
 
 | Name | crates.io | GitHub |
@@ -297,10 +576,22 @@ yt-dlp can also be embedded as a Python library, `yt_dlp.YoutubeDL`.
 | `staticstream` | free: no crate by that name, and the API answers 404 | `github.com/StaticStream` is someone else's user account, created 2025-02-06, with no public repositories |
 | `static-stream` | free | — |
 
+<!-- form:s11 -->
+
+!html(copal-staticstream-project/form/s11.html)
+
+<!-- /form:s11 -->
+
 Command names are not registered anywhere, so `sstr` as the command is
-unaffected. GitHub account names ignore case, so no organisation can be
+unaffected. GitHub account names ignore case, so no organization can be
 named `staticstream`. A repository of that name under an existing owner
 can.
+
+<!-- form:g21 -->
+
+!html(copal-staticstream-project/form/g21.html)
+
+<!-- /form:g21 -->
 
 ### C. Rust against Python, the inner code
 
@@ -310,8 +601,20 @@ can.
 | Rust, release, LTO, run 1 | 0.191 s, 105 MB/s | CRC-32 357 MB/s |
 | Rust, run 2 | 0.167 s, 120 MB/s | CRC-32 297 MB/s |
 
+<!-- form:s12 -->
+
+!html(copal-staticstream-project/form/s12.html)
+
+<!-- /form:s12 -->
+
 Both runs wrote 22,869,984 bytes, 20 MB plus 32 parity bytes for each 223.
 The binary is a 438,592-byte dynamically linked musl PIE for aarch64.
+
+<!-- form:g22 -->
+
+!html(copal-staticstream-project/form/g22.html)
+
+<!-- /form:g22 -->
 
 ### D. yt-dlp into a capture
 
@@ -321,15 +624,39 @@ The binary is a 438,592-byte dynamically linked musl PIE for aarch64.
 | (b) `-o -`, default format | exit 0, 2.76 s | recorded | 474,467 bytes, Matroska with AV1 video and Opus audio |
 | (c) ytq's MP4 preference to a file, then `record --input` | exit 0 | 533,932 → 692,231 bytes, 2.72 s in all | byte-identical to the MP4 |
 
+<!-- form:s13 -->
+
+!html(copal-staticstream-project/form/s13.html)
+
+<!-- /form:s13 -->
+
 ## V. Proposal
+
+<!-- form:map5 -->
+
+!html(copal-staticstream-project/form/map5.html)
+
+<!-- /form:map5 -->
+
+<!-- form:s14 -->
+
+!html(copal-staticstream-project/form/s14.html)
+
+<!-- /form:s14 -->
 
 ### A. One project, one crate, no external dependencies
 
 Start it as a repository beside orrery, `github.com/vonglurt/staticstream`,
 checked out at `~/code/staticstream`. That is where `copal-build` will find it and
-build it on every node without being told. An organisation can come later;
+build it on every node without being told. An organization can come later;
 yodacon shows the shape, and moving a repository to one is a transfer, not
 a rewrite. Creating either is a public act, and is left to the owner.
+
+<!-- form:g23 -->
+
+!html(copal-staticstream-project/form/g23.html)
+
+<!-- /form:g23 -->
 
 ```
 staticstream/
@@ -352,6 +679,12 @@ staticstream/
       └─ sstr-workspace.rs       the Workspace
 ```
 
+<!-- form:s15 -->
+
+!html(copal-staticstream-project/form/s15.html)
+
+<!-- /form:s15 -->
+
 **One package, not five.** This was proposed as five crates and built that
 way through phases 0 to 2. Preparing the release showed the mistake: they
 depended only on each other, shared one version and would have gone to
@@ -361,11 +694,29 @@ same day, and collapsed for the same reason. The split into `format`, `tty`,
 `ytq` and `workspace` is kept; only the packaging is gone, and with it
 `--workspace` and `-p` from every make line.
 
+<!-- form:g24 -->
+
+!html(copal-staticstream-project/form/g24.html)
+
+<!-- /form:g24 -->
+
 **Names.** The project, repository and crate are `staticstream`, which was
 free on crates.io (IV-B), so the format is published under its own name. The
 things people type stay short: the binaries are `sstr`, `ytq` and
 `sstr-workspace`, and captures are `.sstr` files. The format keeps its name,
 Static Stream.
+
+<!-- form:g25 -->
+
+!html(copal-staticstream-project/form/g25.html)
+
+<!-- /form:g25 -->
+
+<!-- form:b6 -->
+
+!html(copal-staticstream-project/form/b6.html)
+
+<!-- /form:b6 -->
 
 **Dependencies.** None, following orrery and ascitty, for the reason they
 give: `copal-build` runs on nodes with no internet. The research makes this
@@ -380,9 +731,21 @@ cheaper than it sounds:
 - **Terminal:** ascitty-tty shows a terminal layer of a few thousand lines
   is within reach.
 
+<!-- form:g26 -->
+
+!html(copal-staticstream-project/form/g26.html)
+
+<!-- /form:g26 -->
+
 If a crate ever becomes necessary, `cargo vendor` into the repository keeps
 the offline build working; birdshot (`vendor-check`) and urfinkel
 (`vendor/`) already do that.
+
+<!-- form:g27 -->
+
+!html(copal-staticstream-project/form/g27.html)
+
+<!-- /form:g27 -->
 
 ### B. The Workspace, in NeXT and Smalltalk terms
 
@@ -396,6 +759,12 @@ the offline build working; birdshot (`vendor-check`) and urfinkel
 | **Services** | verbs sent to the selection: Play, Play Paced, Serve, Verify, Armor, Export, Open as Text; Retry and Forget on a queue entry | NeXTSTEP Services [6] |
 | **Queue** | ytq's queue as one more object: browse it, inspect an entry, send it Retry or Forget. Opened with Shift-Q | the `status` states ytq already has |
 
+<!-- form:s16 -->
+
+!html(copal-staticstream-project/form/s16.html)
+
+<!-- /form:s16 -->
+
 *As built:* **Record is not a Service.** Recording is what ytq does to a
 download (V-C) and what `sstr record` does to a file; there is nothing in the
 Workspace to send it to, because the object it would make does not exist yet.
@@ -405,6 +774,12 @@ command line and those two were keys in ytq's window and nothing else; the
 window now runs the same code. That is an addition to ytq beyond the Python
 one, and the only one.
 
+<!-- form:g28 -->
+
+!html(copal-staticstream-project/form/g28.html)
+
+<!-- /form:g28 -->
+
 The vocabulary follows the object–message model underneath it:
 - **An object is a file.** A capture, a video, a transcript, a folder or a
   queue entry can be selected.
@@ -412,8 +787,26 @@ The vocabulary follows the object–message model underneath it:
   message Play sent to that capture. In the Workspace, `p` on the selection
   sends the same message.
 
+<!-- form:g29 -->
+
+!html(copal-staticstream-project/form/g29.html)
+
+<!-- /form:g29 -->
+
 A verb is therefore always something a person could have typed, the rule
 orrery's console keeps.
+
+<!-- form:g30 -->
+
+!html(copal-staticstream-project/form/g30.html)
+
+<!-- /form:g30 -->
+
+<!-- form:b7 -->
+
+!html(copal-staticstream-project/form/b7.html)
+
+<!-- /form:b7 -->
 
 ```
 ┌ Workspace ─ ~/Downloads/SharedVM ──────────────────────────────────────────┐
@@ -437,6 +830,12 @@ orrery's console keeps.
 selected. The frame is ASCII: a column is compared with `ls` character by
 character, and a glyph of ambiguous or double width would have the check
 measuring the terminal's font rather than the Browser.
+
+<!-- form:g31 -->
+
+!html(copal-staticstream-project/form/g31.html)
+
+<!-- /form:g31 -->
 
 ```
  Workspace -- ~/Downloads/SharedVM
@@ -466,16 +865,34 @@ characters -- a capture and its transcript drawn identically, on exactly the
 names ytq makes. It is `..` and not an ellipsis for the reason the folder
 marker is `>`: U+2026 is ambiguous-width.
 
+<!-- form:g32 -->
+
+!html(copal-staticstream-project/form/g32.html)
+
+<!-- /form:g32 -->
+
 **The text stream opener** is Open as Text:
 - **Text captures:** `text/*` and transcripts are shown in a pager.
 - **Paced:** a capture played paced shows text arriving as it was recorded,
   the way a teletype would.
 - **Armor:** shown as its lines.
 
+<!-- form:g33 -->
+
+!html(copal-staticstream-project/form/g33.html)
+
+<!-- /form:g33 -->
+
 ### C. The link with ytq
 
 **Where downloads go.** The setting `OUTPUT` decides what a finished
 download leaves:
+
+<!-- form:g34 -->
+
+!html(copal-staticstream-project/form/g34.html)
+
+<!-- /form:g34 -->
 
 | `OUTPUT` | Leaves in `ARCHIVE_DIR` |
 |---|---|
@@ -483,9 +900,21 @@ download leaves:
 | `mp4` | `Author-Title_ID.mp4` and `.txt`, as ytq does today |
 | `both` | all three |
 
+<!-- form:s17 -->
+
+!html(copal-staticstream-project/form/s17.html)
+
+<!-- /form:s17 -->
+
 **How.** ytq keeps downloading to a file, as now, and then runs the
 following. The Python ytq does this first, and the Rust ytq does the same
 when it takes over.
+
+<!-- form:g35 -->
+
+!html(copal-staticstream-project/form/g35.html)
+
+<!-- /form:g35 -->
 
 ```sh
 sstr record OUT.sstr --input FILE --type video/mp4 --key KEY \
@@ -499,10 +928,28 @@ pipe for three reasons:
 - **Post-processing:** ytq's file naming and embedded notes are yt-dlp
   post-processing steps that need a file.
 
+<!-- form:g36 -->
+
+!html(copal-staticstream-project/form/g36.html)
+
+<!-- /form:g36 -->
+
+<!-- form:b8 -->
+
+!html(copal-staticstream-project/form/b8.html)
+
+<!-- /form:b8 -->
+
 Plain yt-dlp gets the same result with
 `--exec 'sstr record --input %(filepath)q --replace'` [18]. `--replace` is
 proposed: write the `.sstr` beside the file, verify it, then remove the
 original.
+
+<!-- form:g37 -->
+
+!html(copal-staticstream-project/form/g37.html)
+
+<!-- /form:g37 -->
 
 **One queue, and one ytq at a time on PATH.** `staticstream-ytq` reads and
 writes `queue.json` under the same `queue.lock` protocol the Python ytq
@@ -515,7 +962,19 @@ binary called `ytq`, until it does everything the Python one does:
 - **`~/.local/bin` comes before `/usr/local/bin`** on Copal's PATH, so an
   unfinished `ytq` would hide the working one on every node.
 
+<!-- form:g38 -->
+
+!html(copal-staticstream-project/form/g38.html)
+
+<!-- /form:g38 -->
+
 Super+Shift+Y keeps working unchanged throughout.
+
+<!-- form:g39 -->
+
+!html(copal-staticstream-project/form/g39.html)
+
+<!-- /form:g39 -->
 
 ### D. One configuration
 
@@ -524,6 +983,12 @@ shell-readable like the rest of Copal's. ytq reads it first, then its own
 `~/.config/ytq/config`, so the `DIR` this guest already sets still wins.
 `sstr` and the Workspace read both, in the same order. The command line
 overrides everything.
+
+<!-- form:g40 -->
+
+!html(copal-staticstream-project/form/g40.html)
+
+<!-- /form:g40 -->
 
 | Key | Default | Read by |
 |---|---|---|
@@ -535,6 +1000,12 @@ overrides everything.
 | `SERVE` | `127.0.0.1:8080` | sstr, Workspace |
 | `FORMAT`, `SUBS`, `PROFILE`, `KEYRING`, `POLL` | as in ytq today | ytq |
 
+<!-- form:s18 -->
+
+!html(copal-staticstream-project/form/s18.html)
+
+<!-- /form:s18 -->
+
 ### E. Architectures
 
 | Target | For | How it gets built |
@@ -545,8 +1016,20 @@ overrides everything.
 | `aarch64-apple-darwin` | the Mac, to play and verify captures in the share | `make` on the Mac, Rust from Homebrew as ascitty's Makefile expects |
 | `x86_64-pc-windows-gnu` | optional | cross |
 
+<!-- form:s19 -->
+
+!html(copal-staticstream-project/form/s19.html)
+
+<!-- /form:s19 -->
+
 **Natively.** Nothing is needed beyond `cargo`: every Copal machine builds
 its own binary, which is what `copal-build` does already.
+
+<!-- form:g41 -->
+
+!html(copal-staticstream-project/form/g41.html)
+
+<!-- /form:g41 -->
 
 **Cross, from one machine.** Two things are needed:
 - **Standard libraries:** one for each target. Alpine's package has only its
@@ -554,9 +1037,27 @@ its own binary, which is what `copal-build` does already.
 - **A linker:** cargo-zigbuild, which Alpine packages, over the installed
   zig.
 
+<!-- form:g42 -->
+
+!html(copal-staticstream-project/form/g42.html)
+
+<!-- /form:g42 -->
+
 `make dist` checks for both and says which is missing rather than failing
 inside cargo. cross is not proposed for the guest, because it needs Docker
 or Podman.
+
+<!-- form:g43 -->
+
+!html(copal-staticstream-project/form/g43.html)
+
+<!-- /form:g43 -->
+
+<!-- form:b9 -->
+
+!html(copal-staticstream-project/form/b9.html)
+
+<!-- /form:b9 -->
 
 *As built.* `make dist` builds **this machine** with nothing but cargo, then
 names each other target it could not build and the one command that supplies
@@ -564,6 +1065,12 @@ what is missing. It writes `dist/MANIFEST`: the crate version, the commit —
 and whether the tree was dirty — and each binary's size, linkage and SHA-256,
 with no timestamp, because a manifest that changes when nothing changed cannot
 be compared with the last one.
+
+<!-- form:g44 -->
+
+!html(copal-staticstream-project/form/g44.html)
+
+<!-- /form:g44 -->
 
 **The dist binaries are static.** Every target in this table is musl, and
 Rust's `*-unknown-linux-musl` targets link statically already — but Alpine
@@ -574,23 +1081,53 @@ for, so the release builds carry `-C target-feature=+crt-static`. It costs
 about 130 KB a binary, which is musl. `make build`, and what `copal-build`
 installs, are left as Alpine has them.
 
+<!-- form:g45 -->
+
+!html(copal-staticstream-project/form/g45.html)
+
+<!-- /form:g45 -->
+
 The linkage is read back rather than assumed: a dynamically linked ELF names
 its interpreter inside itself and a static one has no interpreter to name, so
 `grep -a ld-musl` settles it without `file` or `ldd`, and a musl target that
 came out dynamic is warned about rather than passed over.
+
+<!-- form:g46 -->
+
+!html(copal-staticstream-project/form/g46.html)
+
+<!-- /form:g46 -->
+
+<!-- form:b10 -->
+
+!html(copal-staticstream-project/form/b10.html)
+
+<!-- /form:b10 -->
 
 **THE NATIVE TARGET IS NOT SPELLED THE WAY THIS TABLE SPELLS IT.** The table
 says `aarch64-unknown-linux-musl`; Alpine's rustc calls the same machine
 `aarch64-alpine-linux-musl`. They are one target with two names, and asking
 cargo for the first on a machine that *is* the second sends it looking for a
 standard library that is not installed — to cross-compile to where it already
-is. The native build is therefore plain `cargo build --release`, labelled with
+is. The native build is therefore plain `cargo build --release`, labeled with
 rustc's own host triple, and the cross set is this table's list less whichever
 row this machine turns out to be.
+
+<!-- form:g47 -->
+
+!html(copal-staticstream-project/form/g47.html)
+
+<!-- /form:g47 -->
 
 Alpine packages `rustup` (1.29.0) as well as `zig`; an earlier note in the
 Makefile said it did not, which is the kind of thing worth checking rather
 than asserting.
+
+<!-- form:g48 -->
+
+!html(copal-staticstream-project/form/g48.html)
+
+<!-- /form:g48 -->
 
 ### F. What the format library must do first
 
@@ -601,6 +1138,12 @@ agree:
 - They agree across the whole damage battery of the Static Stream report:
   the same repairs, the same losses, the same exit statuses.
 
+<!-- form:g49 -->
+
+!html(copal-staticstream-project/form/g49.html)
+
+<!-- /form:g49 -->
+
 Two changes from the prototype belong in version 0 of the Rust library:
 - **Empty input fails.** `record` given no bytes must exit non-zero. Path
   (a) produced a 3,840-byte "capture" of nothing and exit 0.
@@ -608,6 +1151,18 @@ Two changes from the prototype belong in version 0 of the Rust library:
   Reed–Solomon erasure code over fixed-size stripes, the limit that report
   measured. That changes the format, so it is version 1, and the Python
   prototype stays version 0.
+
+<!-- form:g50 -->
+
+!html(copal-staticstream-project/form/g50.html)
+
+<!-- /form:g50 -->
+
+<!-- form:b11 -->
+
+!html(copal-staticstream-project/form/b11.html)
+
+<!-- /form:b11 -->
 
 *As built.* Version 1 keeps the parity record's entry table and replaces its
 single XOR row with **two, P and Q**, over the group's bodies read as columns.
@@ -617,6 +1172,12 @@ record's place in the group. Two rows, two erasures; with one hole it is the
 arithmetic version 0 already did, which is why a version 1 parity record that
 lost its Q row still rebuilds one.
 
+<!-- form:s20 -->
+
+!html(copal-staticstream-project/form/s20.html)
+
+<!-- /form:s20 -->
+
 The field and the tables are `format::rs`'s, the inner RS(255,223)'s, so no
 new mathematics entered the crate: there is one Galois field in it, not two.
 And the number of rows is not a new field — every entry carries its
@@ -624,6 +1185,12 @@ And the number of rows is not a new field — every entry carries its
 `blob.len() / n`. A parity record says how many rows it has without being
 asked, which matters because after a resync it can be the first record a
 reader meets, before any header and so before any version.
+
+<!-- form:g51 -->
+
+!html(copal-staticstream-project/form/g51.html)
+
+<!-- /form:g51 -->
 
 **Version 1 is what `sstr record` writes**, and `--format 0` asks for the
 other. That decision was taken after the four steps, deliberately apart from
@@ -633,11 +1200,23 @@ with a comment saying why: those 44 comparisons are comparisons *at version 0*
 and they are the chain back to the prototype, and letting them follow the
 default would have quietly turned them into something else.
 
+<!-- form:g52 -->
+
+!html(copal-staticstream-project/form/g52.html)
+
+<!-- /form:g52 -->
+
 ### G. The Makefile, and where cargo-make fits
 
 The Makefile is the front door, and it works with nothing but `cargo`
 installed, because `copal-build` calls `cargo` directly.
 `cargo make` was proposed for the release matrix only:
+
+<!-- form:g53 -->
+
+!html(copal-staticstream-project/form/g53.html)
+
+<!-- /form:g53 -->
 
 *As built, there is no cargo-make.* The matrix turned out to be three
 `cargo zigbuild` lines and a loop, and requiring a task runner in order to
@@ -648,7 +1227,25 @@ written in, and `make dist` calls it. The front-door rule did the arguing:
 a Makefile that works with nothing but cargo should not have a target that
 does not.
 
+<!-- form:g54 -->
+
+!html(copal-staticstream-project/form/g54.html)
+
+<!-- /form:g54 -->
+
+<!-- form:b12 -->
+
+!html(copal-staticstream-project/form/b12.html)
+
+<!-- /form:b12 -->
+
 The Makefile, abridged, with the release's one-crate lines:
+
+<!-- form:g55 -->
+
+!html(copal-staticstream-project/form/g55.html)
+
+<!-- /form:g55 -->
 
 ```make
 CARGO ?= cargo
@@ -696,6 +1293,12 @@ here wrote `ROOT ?= $(HOME)/.local   # comment`, and make keeps the spaces
 before a trailing comment as part of the value, so `--root` would have been
 given a path ending in spaces.
 
+<!-- form:g56 -->
+
+!html(copal-staticstream-project/form/g56.html)
+
+<!-- /form:g56 -->
+
 `tools/dist.sh` builds this machine's binaries with plain
 `cargo build --release`, then, for each of V-E's other targets, checks for
 rustup, for that target's standard library and for cargo-zigbuild, and either
@@ -703,10 +1306,22 @@ runs `cargo zigbuild --release --target …` or prints which of the three is
 missing and the command that supplies it. It writes `dist/TARGET/` and
 `dist/MANIFEST`.
 
+<!-- form:s21 -->
+
+!html(copal-staticstream-project/form/s21.html)
+
+<!-- /form:s21 -->
+
 `make dist` needs nothing more than `cargo` for the machine it is run on, and
 rustup and cargo-zigbuild only for the targets that are not that machine.
 Neither it nor `make tools` writes inside a tracked file, so a checkout stays
 pullable.
+
+<!-- form:g57 -->
+
+!html(copal-staticstream-project/form/g57.html)
+
+<!-- /form:g57 -->
 
 ### H. The order to build it in
 
@@ -720,7 +1335,21 @@ pullable.
 | 4 | `make dist` for the targets of V-E, and version 1's stronger outer code | binaries run on the Pi 2B and the x86_64 VM; version 1 rebuilds two lost records per group. **Version 1 done**: commits `0f46afa` and `5cd86f3` — two records of one group rebuilt, byte-identical, where version 0 loses both; the second row measures 1.0643 of version 0 against a designed 1.0588. **`make dist` done as far as one machine can take it**: commit `bf88422`. **Not done**: the two hardware runs. Section IX |
 | 5 | what a download says about itself: notes for every download, the counts a site gives under the moment they were read, and YouTube's comments as a threaded discussion | an x.com download leaves a `.txt` where it left none; both `.txt` and `.sstr` carry the counts, stamped; a YouTube `.txt` carries the discussion under a stated cap; the crosschecks still agree on everything they covered before. **The first phase with no row here when it began** — its bar comes from the owner's ask and the citation argument of the ytq report's IV-N and V, not from this table, and `docs/phase-5.md` in staticstream records that and every deviation as it was made |
 
+*[Correction, 8 December 2026: Section IX-A's table measures the second row at 1.3847 ÷ 1.3123 = 1.0552, 1.3198 ÷ 1.2439 = 1.0610 and 1.3287 ÷ 1.2394 = 1.0721 of version 0, with chunks of 4, 16 and 64 KiB; 1.0643 is none of them, and no other measurement in this report gives it.]*
+
+<!-- form:s22 -->
+
+!html(copal-staticstream-project/form/s22.html)
+
+<!-- /form:s22 -->
+
 ## VI. Discussion
+
+<!-- form:map6 -->
+
+!html(copal-staticstream-project/form/map6.html)
+
+<!-- /form:map6 -->
 
 **Is this too much?** It would be if it meant a media library, with a
 database that owns the files and has to be kept in step with them. It does
@@ -732,10 +1361,28 @@ not.
   Inspector reads a file's own header and notes. There is nothing else to
   keep in step.
 
+<!-- form:s23 -->
+
+!html(copal-staticstream-project/form/s23.html)
+
+<!-- /form:s23 -->
+
 NeXTSTEP's Workspace Manager did the same: the File Viewer was a view onto
 the UNIX file system underneath it, not a replacement for it [4]. Phased as
 V-H, each step is useful alone. After phase 2, ytq archives to `.sstr` with
 no new interface at all.
+
+<!-- form:g58 -->
+
+!html(copal-staticstream-project/form/g58.html)
+
+<!-- /form:g58 -->
+
+<!-- form:b13 -->
+
+!html(copal-staticstream-project/form/b13.html)
+
+<!-- /form:b13 -->
 
 **Why Rust, and why ytq comes too.** The measured case is the inner code,
 15× faster in Rust (IV-C). That is the difference between archiving a 1080p
@@ -743,11 +1390,23 @@ download while the next one starts and waiting for it. A single binary per
 target, and builds on each machine, suit a system that runs on a Pi 2B and
 a Mac.
 
+<!-- form:g59 -->
+
+!html(copal-staticstream-project/form/g59.html)
+
+<!-- /form:g59 -->
+
 The first version of this report kept ytq in Python. Its owner overruled
 that, and rightly: once ytq archives into Static Stream by default, the two
 are one tool with two faces, and splitting them across two languages and
 two repositories would make every change to the queue, the naming or the
 notes a change in two places.
+
+<!-- form:g60 -->
+
+!html(copal-staticstream-project/form/g60.html)
+
+<!-- /form:g60 -->
 
 Moving ytq does not mean rewriting what makes it work. yt-dlp stays a Python
 program, which ytq drives as a subprocess today [18], and a Rust ytq drives
@@ -760,12 +1419,30 @@ queue, cookie retry, naming and notes, so the move is made safe three ways:
 - **The binary `ytq` is built only when phase 2's test passes,** so the
   Python ytq stays the one on PATH until then.
 
+<!-- form:g61 -->
+
+!html(copal-staticstream-project/form/g61.html)
+
+<!-- /form:g61 -->
+
+<!-- form:b14 -->
+
+!html(copal-staticstream-project/form/b14.html)
+
+<!-- /form:b14 -->
+
 **No dependencies costs work, and buys the fleet.** A ratatui Workspace would
 be quicker to write. It would also fail to build on every Copal node that
 does what `copal-build` does, offline. orrery and ascitty have already paid
 that price and shown it is payable. The one crate that would have saved the
 most work, an error-correcting Reed–Solomon, is the one the research found
 unmaintained.
+
+<!-- form:g62 -->
+
+!html(copal-staticstream-project/form/g62.html)
+
+<!-- /form:g62 -->
 
 **The vocabulary is more than decoration.** Smalltalk's lesson is that a
 small set of words used consistently makes a large system learnable:
@@ -774,18 +1451,42 @@ nouns (Browser, Shelf, Inspector, Transcript) and one plural of verbs
 (Services). Every verb is also a command line, so the TUI and the shell
 teach each other.
 
+<!-- form:g63 -->
+
+!html(copal-staticstream-project/form/g63.html)
+
+<!-- /form:g63 -->
+
 **What archiving by default does not change.** Making `.sstr` the default
 changes the form downloads are kept in, not which downloads may be kept. The
 notes, the license line and the `--source` field travel into every capture's
 header, as the ytq report's review asked. The format records provenance; it
 does not grant permission.
 
+<!-- form:g64 -->
+
+!html(copal-staticstream-project/form/g64.html)
+
+<!-- /form:g64 -->
+
 ## VII. Phase 1, as built
+
+<!-- form:map7 -->
+
+!html(copal-staticstream-project/form/map7.html)
+
+<!-- /form:map7 -->
 
 Phase 1 set the hardest bar in the plan: a second implementation of the
 whole format, in another language and with nothing borrowed from a
 registry, that the first implementation cannot tell apart from itself. It
 cleared it, and came out several times faster.
+
+<!-- form:s24 -->
+
+!html(copal-staticstream-project/form/s24.html)
+
+<!-- /form:s24 -->
 
 ### A. What was built
 
@@ -807,17 +1508,35 @@ In `~/code/staticstream`, commits `d62aa88` and `26027d7`, on GitHub:
   word for word. The one deliberate difference is that `record` given no
   bytes exits 1 and leaves no file.
 
+<!-- form:s25 -->
+
+!html(copal-staticstream-project/form/s25.html)
+
+<!-- /form:s25 -->
+
 ### B. The acceptance test
 
 `make crosscheck` runs the Rust `sstr` and `tools/copal-sstr.py` over the
 same files and compares everything they print, play and return. `make
 check` runs it on every commit.
 
+<!-- form:g65 -->
+
+!html(copal-staticstream-project/form/g65.html)
+
+<!-- /form:g65 -->
+
 | Comparison | Count | Result |
 |---|---|---|
 | each writes random (signed), deflated text and MPEG-TS captures; both play and verify all six | 12 | same bytes, same reports, same exits; every payload is the original |
 | thirteen kinds of damage from the Static Stream report, on a capture from each writer | 26 | same repairs, losses, exit codes and played bytes, and the same outcomes the report measured: bursts, one wiped record, two wiped in different groups and a wiped stream header repaired; bit errors at 1e-2, a 200 KiB burst, two wiped in one group, truncation and tampering caught |
 | armor, `recv` through a clean line, 3 % dropped with console noise, bit errors at 1e-4, and 10 % dropped; `unarmor`'s bytes and erasure ranges | 6 | identical lines, payloads, reports and ranges |
+
+<!-- form:s26 -->
+
+!html(copal-staticstream-project/form/s26.html)
+
+<!-- /form:s26 -->
 
 All 44 agree. Beside them, the Rust binary alone:
 - **Recording while followed:** a live 10-second ffmpeg capture came back
@@ -828,6 +1547,12 @@ All 44 agree. Beside them, the Rust binary alone:
 - **Stopping:** SIGTERM mid-capture closed the file cleanly as
   "writer was interrupted".
 - **Serial:** the armor crossed a socat pty at 115200 baud byte-identical.
+
+<!-- form:g66 -->
+
+!html(copal-staticstream-project/form/g66.html)
+
+<!-- /form:g66 -->
 
 ### C. The speedup
 
@@ -852,13 +1577,37 @@ table lookup at a time; in Rust it is the same algorithm as tight compiled
 loops. On a serial line or an old disk, where damage is the normal case,
 that is the difference between waiting for a capture and watching it.
 
+<!-- form:g67 -->
+
+!html(copal-staticstream-project/form/g67.html)
+
+<!-- /form:g67 -->
+
 **Recording: 3.3 seconds to 0.56.** The encoder is the inner loop measured in
 IV-C: 7.0 MB/s in Python even with its integer-register trick, and 105–120
 MB/s in Rust.
 
+<!-- form:g68 -->
+
+!html(copal-staticstream-project/form/g68.html)
+
+<!-- /form:g68 -->
+
+<!-- form:b15 -->
+
+!html(copal-staticstream-project/form/b15.html)
+
+<!-- /form:b15 -->
+
 **Where Python still wins, and why.** On an undamaged capture the reader does
 little but check. It computes a CRC-32 and two SHA-256 passes, one per
 record and one over the payload. Python hands both to C:
+
+<!-- form:g69 -->
+
+!html(copal-staticstream-project/form/g69.html)
+
+<!-- /form:g69 -->
 
 | Primitive | Python (C library) | Rust (portable code) |
 |---|---|---|
@@ -866,11 +1615,23 @@ record and one over the payload. Python hands both to C:
 | CRC-32 | 3,287 MB/s, zlib | 862–982 MB/s |
 | decoding clean codewords (de-interleave and CRC) | 273 MB/s | 298–348 MB/s |
 
+<!-- form:s27 -->
+
+!html(copal-staticstream-project/form/s27.html)
+
+<!-- /form:s27 -->
+
 Decoding is already faster in Rust. The 0.29 seconds are the portable
-SHA-256 reading 40 MB. The CPU's own SHA-256 and CRC instructions are
+SHA-256 reading 40 MB. *[Correction, 8 December 2026: At the 169–172 MB/s measured for Rust's SHA-256 in the table above, reading 40 MB is a matter of 40 ÷ 172 = 0.23 s to 40 ÷ 169 = 0.24 s: about four-fifths of the 0.292 s play and the 0.300 s verify, not all of them.]* The CPU's own SHA-256 and CRC instructions are
 reachable from Rust through `std::arch`, still with no crate, and that is the
-next optimisation. The same hashing is the only thing between Rust and a
+next optimization. The same hashing is the only thing between Rust and a
 lead on every row.
+
+<!-- form:g70 -->
+
+!html(copal-staticstream-project/form/g70.html)
+
+<!-- /form:g70 -->
 
 ### D. Found on the way
 
@@ -889,12 +1650,30 @@ lead on every row.
   It was merged, keeping the LICENSE text Copal and orrery use, and phase 0's
   commit kept its hash.
 
+<!-- form:s28 -->
+
+!html(copal-staticstream-project/form/s28.html)
+
+<!-- /form:s28 -->
+
 ## VIII. Phase 3, as built
+
+<!-- form:map8 -->
+
+!html(copal-staticstream-project/form/map8.html)
+
+<!-- /form:map8 -->
 
 Phase 3 is the one part of the project with no prototype. Phases 1 and 2 each
 ended in a crosscheck: run the Rust and the Python over the same input and
 compare what they leave. There is no Python Workspace, so there was nothing to
 put beside it.
+
+<!-- form:s29 -->
+
+!html(copal-staticstream-project/form/s29.html)
+
+<!-- /form:s29 -->
 
 ### A. What was built
 
@@ -907,6 +1686,12 @@ put beside it.
 | 3c | the **Transcript**: `ytq.log` and sstr's own events in one pane, followed as they are written |
 | 3d | **Services**: a verb sent with one key, printed as a command line before it runs |
 | 3e | the **Shelf** and the **Queue** |
+
+<!-- form:s30 -->
+
+!html(copal-staticstream-project/form/s30.html)
+
+<!-- /form:s30 -->
 
 ### B. What replaced the crosscheck
 
@@ -921,6 +1706,12 @@ program:
 | Services | **the printed line, run in a shell** with a fresh HOME: same output, same bytes written, same exit |
 | Queue | **the queue ytq leaves**, four ways -- the Workspace, `ytq retry` in a shell, `r` in ytq's window, and `r` in the **Python** ytq's window |
 
+<!-- form:s31 -->
+
+!html(copal-staticstream-project/form/s31.html)
+
+<!-- /form:s31 -->
+
 The fourth of those ways is the one that matters. The Workspace, the
 command and the Rust window all call one function, so comparing them is
 self-consistent: it would stay green if that function were wrong, because all
@@ -928,15 +1719,39 @@ three would be wrong together. The Python ytq, frozen at
 `tests/reference/ytq.py`, is the only one of the four that cannot change when
 this crate does.
 
+<!-- form:g71 -->
+
+!html(copal-staticstream-project/form/g71.html)
+
+<!-- /form:g71 -->
+
+<!-- form:b16 -->
+
+!html(copal-staticstream-project/form/b16.html)
+
+<!-- /form:b16 -->
+
 **That was tested rather than asserted.** `queue::retry` was altered to stop
 clearing a retried entry's error. The three Rust comparisons stayed green.
 Only the Python one went red.
+
+<!-- form:g72 -->
+
+!html(copal-staticstream-project/form/g72.html)
+
+<!-- /form:g72 -->
 
 ### C. What was found
 
 **A check being green is not the same as the screen being right.** Three
 defects were found by capturing a pane with tmux and reading it, while every
 check passed:
+
+<!-- form:g73 -->
+
+!html(copal-staticstream-project/form/g73.html)
+
+<!-- /form:g73 -->
 
 1. **Names were cut at the end**, so a capture and its transcript drew
    identically at 100 columns -- on exactly the names ytq makes. The
@@ -949,6 +1764,12 @@ check passed:
    The proposal's screen writes `10:03:36 done: ...` and was right to; the
    first attempt drew the log line whole and made the pane a column of clocks.
 
+<!-- form:s32 -->
+
+!html(copal-staticstream-project/form/s32.html)
+
+<!-- /form:s32 -->
+
 This is inherent to the shape of the test rather than bad luck. The harness
 re-implements the drawing rules in shell, so the Browser compared against the
 harness is a self-consistent comparison, and self-consistency cannot catch
@@ -956,11 +1777,29 @@ both sides being wrong in the same direction. `ls` anchors what a column
 *contains* to something outside the program; nothing outside it anchors how a
 column is *drawn*.
 
+<!-- form:g74 -->
+
+!html(copal-staticstream-project/form/g74.html)
+
+<!-- /form:g74 -->
+
+<!-- form:b17 -->
+
+!html(copal-staticstream-project/form/b17.html)
+
+<!-- /form:b17 -->
+
 **A check that cannot fail looks exactly like a check that passes.** One of
 them -- "the command line is said before the outcome" -- asked whether the
 first of two matches preceded the second, which is true however they are
 ordered. It passed against a Workspace altered to say the line last. It was
 found by breaking the program on purpose, which is now part of each step.
+
+<!-- form:g75 -->
+
+!html(copal-staticstream-project/form/g75.html)
+
+<!-- /form:g75 -->
 
 **Two traps in the harness**, both of which cost a run and neither of which is
 visible in the code. `awk -v` runs escape processing over the value it is
@@ -968,11 +1807,29 @@ given, so the `\'` in a quoted filename lost its backslash before the
 comparison and the mark never matched. And ytq's window takes `run.lock` and
 downloads whatever it is shown -- which is what it is for -- so the queue
 comparison was measuring a retry followed by a finished download until the
-check learnt to hold that lock itself.
+check learned to hold that lock itself.
+
+<!-- form:g76 -->
+
+!html(copal-staticstream-project/form/g76.html)
+
+<!-- /form:g76 -->
 
 ## IX. Phase 4, so far
 
+<!-- form:map9 -->
+
+!html(copal-staticstream-project/form/map9.html)
+
+<!-- /form:map9 -->
+
 Two of the row's three pieces are done. The third needs two machines.
+
+<!-- form:s33 -->
+
+!html(copal-staticstream-project/form/s33.html)
+
+<!-- /form:s33 -->
 
 ### A. Version 1, and what it is worth
 
@@ -982,12 +1839,30 @@ Two of the row's three pieces are done. The third needs two machines.
 | records rebuildable per group | 1 | 2 |
 | designed redundancy, full group | 1.2150 | 1.2864 |
 
+<!-- form:s34 -->
+
+!html(copal-staticstream-project/form/s34.html)
+
+<!-- /form:s34 -->
+
 The thirteen kinds of damage from the Static Stream report, run against a
 capture at each version. **Version 1 recovers two payloads version 0 loses,
 and loses none version 0 keeps**: *two records of one group wiped*, which is
 the row's own done-condition, and *a 4 KiB burst mid-body*, which was not
 expected and is the same cause — a burst that happens to fall across two
 records of one group.
+
+<!-- form:g77 -->
+
+!html(copal-staticstream-project/form/g77.html)
+
+<!-- /form:g77 -->
+
+<!-- form:b18 -->
+
+!html(copal-staticstream-project/form/b18.html)
+
+<!-- /form:b18 -->
 
 Measured on 4 MiB, where groups are full:
 
@@ -1002,12 +1877,24 @@ above the designed 1.2150 and 1.2864 by the 136-byte record headers and the
 small H, C and E records, which the design figure excludes and which cost
 proportionally more at a small chunk.
 
+<!-- form:g78 -->
+
+!html(copal-staticstream-project/form/g78.html)
+
+<!-- /form:g78 -->
+
 **A capture smaller than one group pays the whole outer code**, and the first
 measurement was one. At 400,000 bytes with 64 KiB chunks the ratio came out
 1.1392 — not an error in the arithmetic but a group of six records paying for
 sixteen, because the parity blob is one padded body per row however few bodies
-there are. It is a property of the design and not of this implementation, and
+there are. *[Correction, 8 December 2026: 400,000 bytes in chunks of 64 KiB, which is 65,536 bytes, is 400,000 ÷ 65,536 = 6.1 chunks: six full records hold 393,216 bytes, so a seventh carries the last 6,784. It is a group of seven records paying for sixteen; the point stands.]* It is a property of the design and not of this implementation, and
 it is worth knowing before choosing a chunk size for short streams.
+
+<!-- form:g79 -->
+
+!html(copal-staticstream-project/form/g79.html)
+
+<!-- /form:g79 -->
 
 ### B. What anchors a version the prototype is not held to
 
@@ -1019,10 +1906,28 @@ is not self-consistency:
 version 0 is held to the prototype by the 44 comparisons, so the chain is
 prototype ↔ version 0 ↔ version 1, and version 0 is the bridge.
 
+<!-- form:s35 -->
+
+!html(copal-staticstream-project/form/s35.html)
+
+<!-- /form:s35 -->
+
 The check requires version 0 to **fail** on the two-in-a-group case, and
 requires version 1 to win on at least two kinds of damage. A battery in which
 the two versions always agree is a battery whose damage no longer reaches the
 outer code, and it would pass in silence.
+
+<!-- form:g80 -->
+
+!html(copal-staticstream-project/form/g80.html)
+
+<!-- /form:g80 -->
+
+<!-- form:b19 -->
+
+!html(copal-staticstream-project/form/b19.html)
+
+<!-- /form:b19 -->
 
 **And the measure is the recovered payload, not the `lost` counter.** On the
 200 KiB burst version 0 reports *1 data record lost, 40 of unknown type* and
@@ -1033,6 +1938,12 @@ be missing because a surviving parity record's entry table names it — version
 neither matched. The assertion was written on `lost` first, and it would have
 failed the better program.
 
+<!-- form:g81 -->
+
+!html(copal-staticstream-project/form/g81.html)
+
+<!-- /form:g81 -->
+
 ### C. Version 1 is backward compatible, which was not the plan
 
 An earlier draft of this section said the prototype could not read a version 1
@@ -1042,6 +1953,12 @@ reader takes the first padded width of the parity blob as the XOR and
 truncates each rebuilt body to its own length, so the Q row sitting behind it
 is bytes that reader never reaches.
 
+<!-- form:g82 -->
+
+!html(copal-staticstream-project/form/g82.html)
+
+<!-- /form:g82 -->
+
 So `tools/copal-sstr.py`, unchanged and frozen at version 0:
 
 | given a version 1 capture | prototype | version 1's reader |
@@ -1050,19 +1967,49 @@ So `tools/copal-sstr.py`, unchanged and frozen at version 0:
 | one record of a group lost | **rebuilds it**, payload identical | identical |
 | two records of one group lost | loses both | rebuilds both |
 
+<!-- form:s36 -->
+
+!html(copal-staticstream-project/form/s36.html)
+
+<!-- /form:s36 -->
+
 It fails at exactly the thing version 1 added and nowhere else. That is worth
 more than the tidiness of a clean version break: every reader already written
 goes on working, and the ones that are rebuilt gain the second record.
 
+<!-- form:g83 -->
+
+!html(copal-staticstream-project/form/g83.html)
+
+<!-- /form:g83 -->
+
+<!-- form:b20 -->
+
+!html(copal-staticstream-project/form/b20.html)
+
+<!-- /form:b20 -->
+
 `tests/outer-check.sh` holds it to this, because it is the kind of property
 that is true by accident until somebody reorders two rows and then quietly is
 not.
+
+<!-- form:g84 -->
+
+!html(copal-staticstream-project/form/g84.html)
+
+<!-- /form:g84 -->
 
 ### D. `make dist`, and what it cannot do here
 
 It builds this machine with nothing but cargo and names every other target it
 could not build, with the command that supplies what is missing. V-E has the
 triple-spelling finding and the manifest; V-G has why cargo-make is gone.
+
+<!-- form:s37 -->
+
+!html(copal-staticstream-project/form/s37.html)
+
+<!-- /form:s37 -->
 
 **The row's own done-condition is not met.** *Binaries run on the Pi 2B and
 the x86_64 VM* needs a Pi 2B and an x86_64 VM. This guest has neither, and has
@@ -1071,11 +2018,29 @@ cross targets were not built and nothing has been run anywhere else. The path
 this machine did exercise is the one every machine without the tooling will
 take, which is the more common case and now the tested one.
 
+<!-- form:g85 -->
+
+!html(copal-staticstream-project/form/g85.html)
+
+<!-- /form:g85 -->
+
 The thing that had to be settled before those runs is settled: the binaries
 `make dist` writes are statically linked, so what will be carried to a Pi 2B
 or an x86_64 VM needs no loader when it gets there. V-E has the detail.
 
+<!-- form:g86 -->
+
+!html(copal-staticstream-project/form/g86.html)
+
+<!-- /form:g86 -->
+
 ## X. Procedures
+
+<!-- form:map10 -->
+
+!html(copal-staticstream-project/form/map10.html)
+
+<!-- /form:map10 -->
 
 **Repeat the speed comparison:** the scratch crate is in Section III-5. Build
 it with `cargo build --release`, and time Python with:
@@ -1083,6 +2048,12 @@ it with `cargo build --release`, and time Python with:
 ```sh
 python3 -c "import importlib.util,os,time; s=importlib.util.spec_from_file_location('m','tools/copal-sstr.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); d=os.urandom(20_000_000); t=time.time(); [m.rs_parity(d[i:i+223]) for i in range(0,len(d),223)]; print(20/(time.time()-t),'MB/s')"
 ```
+
+<!-- form:s38 -->
+
+!html(copal-staticstream-project/form/s38.html)
+
+<!-- /form:s38 -->
 
 **Archive a download today, with the prototype:**
 
@@ -1094,11 +2065,23 @@ tools/copal-sstr.py verify video.sstr && tools/copal-sstr.py play video.sstr -o 
 
 **Check the build machine:**
 
+<!-- form:g87 -->
+
+!html(copal-staticstream-project/form/g87.html)
+
+<!-- /form:g87 -->
+
 ```sh
 ls /usr/lib/rustlib; apk policy cargo-make cargo-zigbuild; cargo search sstr --limit 1
 ```
 
 **Repeat phase 1's acceptance test and the speed table,** in `~/code/staticstream`:
+
+<!-- form:g88 -->
+
+!html(copal-staticstream-project/form/g88.html)
+
+<!-- /form:g88 -->
 
 ```sh
 make check                      # the tests, an offline build, and the 44-comparison crosscheck
@@ -1108,9 +2091,38 @@ python3 ../copal/tools/copal-sstr.py record a.sstr --input big.bin && target/rel
 
 ## XI. Files touched
 
+<!-- form:map11 -->
+
+!html(copal-staticstream-project/form/map11.html)
+
+<!-- /form:map11 -->
+
 | File | Change |
 |---|---|
 | `docs/staticstream-project-lab-report.md` | this report; no code changed here. Revised after phase 0, for ytq moving into the Rust project and the Makefile as committed. Revised after phase 1: Section VII, and phases 0 and 1 marked done. Revised after phase 2 and the release: V-A and V-G, one crate instead of five. Revised after phase 3: Section VIII, V-B's screen as built, and phase 3 marked done. Revised after phase 4's first three steps: Section IX, V-E's native-triple finding, V-F's outer code as built, and V-G losing cargo-make |
+
+<!-- form:data -->
+
+## Test Data and Simulations
+
+What was measured, and how. On the Alpine aarch64 guest, with cargo and rustc 1.96.1, the Python rs_parity() was timed on 20 MB of random data, and a line-for-line Rust port of the inner encoder, built for release with LTO, ran twice on 20 MB of generated data. yt-dlp was run three ways on one video, and each capture was played back and probed. After phase 1, eight tasks were timed with the Python prototype and the Rust sstr on the same files and the same machine, the median of three runs each, beside the 44 comparisons of the acceptance test. In phase 4, version 1's size against version 0's was measured on 4 MiB at three chunk sizes, with groups full.
+
+| Task | Python prototype | Rust sstr | Speedup |
+|---|---|---|---|
+| repair: play 20 MB with bit errors at 1e-4 | 24.739 s | 1.706 s | 14.5× |
+| record 20 MB | 3.290 s | 0.558 s | 5.9× |
+| record 20 MB, signed | 3.321 s | 0.567 s | 5.9× |
+| armor a 20 MB capture | 1.274 s | 0.482 s | 2.6× |
+| record copal-prep.sh with --deflate | 0.210 s | 0.092 s | 2.3× |
+| recv a 20 MB capture from armor | 1.506 s | 0.927 s | 1.6× |
+| play 20 MB, undamaged | 0.180 s | 0.292 s | 0.6× |
+| verify 20 MB, undamaged | 0.179 s | 0.300 s | 0.6× |
+
+!html(copal-staticstream-project/form/data.html)
+
+Neither chart is a simulation. Fig. T1 is a replay of the measured speedups in the table above, with a reference line at 1, where Rust and Python take the same time. Fig. T2 is a replay of the measured sizes in Section IX-A, with chunks of 4, 16 and 64 KiB: version 1 sits above version 0 by 1.0552, 1.0610 and 1.0721, which bracket the designed 1.2864 ÷ 1.2150 = 1.0588. No model was run forward.
+
+<!-- /form:data -->
 
 ## References
 

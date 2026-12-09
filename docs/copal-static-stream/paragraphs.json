@@ -1,0 +1,1761 @@
+[
+ {
+  "after": "The mechanism is what makes the analogy useful.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Written in, read out",
+    "caption": "Nothing moves slowly: the pulse's information is written into the medium and read back out.",
+    "panels": [
+     {
+      "icon": "sun",
+      "label": "A light pulse"
+     },
+     {
+      "icon": "lock",
+      "label": "Mapped into spin"
+     },
+     {
+      "icon": "arrow",
+      "label": "Read back as light"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The holding time has grown since:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The holding time grew",
+    "caption": "The holding time grew from about a millisecond in 2001 to a minute in 2013 and an hour in 2021.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "2001: about 1 ms"
+     },
+     {
+      "icon": "clock",
+      "label": "2013: beyond 40 s"
+     },
+     {
+      "icon": "camera",
+      "label": "2013: images, a minute"
+     },
+     {
+      "icon": "trophy",
+      "label": "2021: one hour"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A static stream in software is the same move.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The same move in software",
+    "caption": "A static stream writes a stream's bytes, order and timing into a file and re-emits them, faithfully only if the medium protects them.",
+    "panels": [
+     {
+      "icon": "wave",
+      "label": "Bytes, order, timing"
+     },
+     {
+      "icon": "disk",
+      "label": "Written into a file"
+     },
+     {
+      "icon": "film",
+      "label": "Re-emitted as a stream"
+     },
+     {
+      "icon": "shield",
+      "label": "Only if protected"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A tape keeps order and pace.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tape, buffer, both",
+    "caption": "A tape keeps order and pace, a time-shift buffer adds reading while writing, and the format needs both.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "Tape: order and pace"
+     },
+     {
+      "icon": "disk",
+      "label": "Buffer: read while writing"
+     },
+     {
+      "icon": "check",
+      "label": ".sstr needs both"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "VLC still has both halves:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "VLC's two halves today",
+    "caption": "VLC still has both halves: stream output, a dump demuxer that writes without decoding, and timeshift in its core.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "Stream output"
+     },
+     {
+      "icon": "disk",
+      "label": "Dump, no decoding"
+     },
+     {
+      "icon": "clock",
+      "label": "Timeshift in the core"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Other tools do the same without re-encoding.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copied, not re-encoded",
+    "caption": "mpv's stream record and ffmpeg's stream copy write streams untouched, without re-encoding.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "mpv --stream-record"
+     },
+     {
+      "icon": "terminal",
+      "label": "ffmpeg -c copy"
+     },
+     {
+      "icon": "box",
+      "label": "Untouched, into mpegts"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A Reed–Solomon code with n − k parity symbols",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "What 32 parity symbols buy",
+    "caption": "With 32 parity symbols, 2e + f must stay within 32: 16 errors at unknown places, or 32 erasures at known ones.",
+    "unit": "symbols",
+    "bars": [
+     {
+      "label": "Errors, places unknown",
+      "value": 16,
+      "note": "each costs two"
+     },
+     {
+      "label": "Erasures, places known",
+      "value": 32,
+      "note": "each costs one"
+     },
+     {
+      "label": "8 errors, 16 erasures",
+      "value": 32,
+      "note": "2 × 8 + 16 = 32"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Newer designs make streaming authenticated encryption",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Marking the final chunk",
+    "caption": "age splits a payload into 64 KiB chunks and marks the final one, so truncation is detected; libsodium has a final tag for the same.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "age: 64 KiB chunks"
+     },
+     {
+      "icon": "flag",
+      "label": "Last chunk marked"
+     },
+     {
+      "icon": "cross",
+      "label": "Truncation detected"
+     },
+     {
+      "icon": "key",
+      "label": "libsodium: TAG_FINAL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Integrity without encryption has its own line:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Integrity, without encryption",
+    "caption": "Sealed journals, Merkle trees for certificates and torrents, SSH signatures over any data, and CRC-32C for accidental damage.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "journald: sealed logs"
+     },
+     {
+      "icon": "net",
+      "label": "Merkle trees: CT, torrents"
+     },
+     {
+      "icon": "seal",
+      "label": "ssh-keygen -Y sign"
+     },
+     {
+      "icon": "check",
+      "label": "CRC-32C: cheap checks"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A record header is 136 bytes on disk.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "A record header, 136 bytes",
+    "caption": "A record header is 136 bytes on disk: two copies, each a 4-byte sync marker, 32 header bytes and 32 parity bytes.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "Two sync markers",
+      "value": 8
+     },
+     {
+      "label": "Two header copies",
+      "value": 64,
+      "note": "32 bytes each"
+     },
+     {
+      "label": "Two RS parity sets",
+      "value": 64,
+      "note": "32 bytes each"
+     },
+     {
+      "label": "Header on disk",
+      "value": 136
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Five record types",
+    "caption": "Five record types: the stream header, data, parity, checkpoints and the end; the header, checkpoints and end are written twice.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "H: stream header"
+     },
+     {
+      "icon": "box",
+      "label": "D: payload bytes"
+     },
+     {
+      "icon": "shield",
+      "label": "P: XOR parity"
+     },
+     {
+      "icon": "key",
+      "label": "C and E: twice"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The header is one small codeword that is not interleaved",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two header copies",
+    "caption": "The header is written twice with different sync markers; a burst that ruins one copy leaves the other, and partly erased copies are merged.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "One small codeword"
+     },
+     {
+      "icon": "lightning",
+      "label": "A burst ruins one"
+     },
+     {
+      "icon": "check",
+      "label": "The other survives"
+     },
+     {
+      "icon": "wrench",
+      "label": "Or merge the two"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On a clean read the reader checks only",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Check first, decode if needed",
+    "caption": "On a clean read only the CRC-32 is checked; the decoder runs only when that fails.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Read a body"
+     },
+     {
+      "icon": "check",
+      "label": "CRC good: play it"
+     },
+     {
+      "icon": "gear",
+      "label": "Else run the decoder"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "plus 136 bytes per record header",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Redundancy by design, version 0",
+    "caption": "For full records: 1.1435 for the inner code times 1.0625 for the outer, 1.215, plus the headers and the small records.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Inner code",
+      "value": 1.1435,
+      "note": "1 + 32/223 = 1.1435"
+     },
+     {
+      "label": "Outer code",
+      "value": 1.0625,
+      "note": "1 + 1/16 = 1.0625"
+     },
+     {
+      "label": "Both",
+      "value": 1.215,
+      "note": "1.1435 × 1.0625 = 1.215"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Version 1, in the Rust implementation.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Version 1: a second row",
+    "caption": "Version 1, in the Rust implementation, keeps the record layout and entry table and gives the parity body two rows instead of one.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "staticstream, in Rust"
+     },
+     {
+      "icon": "list",
+      "label": "Same records, same table"
+     },
+     {
+      "icon": "box",
+      "label": "Parity: two rows"
+     },
+     {
+      "icon": "check",
+      "label": "Two lost, rebuilt"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "P[j] = the XOR of every body's byte j",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "P and Q",
+    "caption": "P is the XOR of every body's byte j, as in version 0; Q weights each body by its place in GF(256); two rows rebuild two erasures.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "P: each byte's XOR"
+     },
+     {
+      "icon": "gear",
+      "label": "Q: weighted by place"
+     },
+     {
+      "icon": "check",
+      "label": "Two rows, two erasures"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "and measured on 4 MiB with groups full",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Versions 0 and 1, by size",
+    "caption": "On 4 MiB at a 16 KiB chunk, version 1 came to 1.32 of the payload against version 0's 1.24; by design, 1.286 against 1.215.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Version 0, designed",
+      "value": 1.215,
+      "note": "1.215"
+     },
+     {
+      "label": "Version 1, designed",
+      "value": 1.286,
+      "note": "1.286"
+     },
+     {
+      "label": "Version 0, measured",
+      "value": 1.24,
+      "note": "1.24 at 16 KiB"
+     },
+     {
+      "label": "Version 1, measured",
+      "value": 1.32,
+      "note": "1.32 at 16 KiB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A version 0 reader can still read it**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Old reader, new file",
+    "caption": "A version 0 reader reads a version 1 capture: P comes first and is version 0's row, so the Q row behind it is never reached.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Version 0 reader"
+     },
+     {
+      "icon": "box",
+      "label": "Takes P, row one"
+     },
+     {
+      "icon": "eye",
+      "label": "Never reaches Q"
+     },
+     {
+      "icon": "check",
+      "label": "Rebuilds one, not two"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A checkpoint is written after every 64 hashed records",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When a checkpoint is written",
+    "caption": "A checkpoint is written after every 64 hashed records or 10 seconds, straight after a parity record, and at the end.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Every 64 records"
+     },
+     {
+      "icon": "clock",
+      "label": "Or every 10 seconds"
+     },
+     {
+      "icon": "shield",
+      "label": "Straight after parity"
+     },
+     {
+      "icon": "flag",
+      "label": "And at the end"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Four properties follow from the entry list:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four properties of the entries",
+    "caption": "One damaged record fails one entry, a truncated capture verifies to its last checkpoint, a missing checkpoint shows, and the header repeats.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "One bad entry only"
+     },
+     {
+      "icon": "clock",
+      "label": "Truncated: to a checkpoint"
+     },
+     {
+      "icon": "loop",
+      "label": "A missing one shows"
+     },
+     {
+      "icon": "document",
+      "label": "Header repeated"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The reader checks each signature against the header's key",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checking a signature",
+    "caption": "Each signature is checked against the header's key through a one-line temporary allowed signers file; given a list, the reader names the principal or exits 1.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Key from the header"
+     },
+     {
+      "icon": "document",
+      "label": "A one-line signers file"
+     },
+     {
+      "icon": "check",
+      "label": "Signature checked"
+     },
+     {
+      "icon": "person",
+      "label": "Or name the principal"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`play` and `verify` exit 1 in any of these cases:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When play exits 1",
+    "caption": "play and verify exit 1 on a lost data record, a wrong entry or digest, a bad or untrusted signature, or a bad end record.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "A data record lost"
+     },
+     {
+      "icon": "bug",
+      "label": "Entry or digest wrong"
+     },
+     {
+      "icon": "key",
+      "label": "Bad or untrusted key"
+     },
+     {
+      "icon": "flag",
+      "label": "End missing or wrong"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "-----BEGIN SSTR ARMOR v0-----",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One armor line",
+    "caption": "Each armor line holds its offset, 45 bytes as 60 base64url characters, and a CRC-32; the END line gives the length and a hash.",
+    "panels": [
+     {
+      "icon": "pin",
+      "label": "S and the offset"
+     },
+     {
+      "icon": "document",
+      "label": "45 bytes, 60 characters"
+     },
+     {
+      "icon": "check",
+      "label": "CRC-32, 8 hex"
+     },
+     {
+      "icon": "flag",
+      "label": "END: length, hash"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`recv` joins the lines back into the",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Lost lines become erasures",
+    "caption": "recv joins the lines back into the file and gives the reader each lost byte range as an erasure mask; unarmor does the same offline.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "recv joins the lines"
+     },
+     {
+      "icon": "cross",
+      "label": "Lost ranges: erasures"
+     },
+     {
+      "icon": "wrench",
+      "label": "The decoder fills them"
+     },
+     {
+      "icon": "document",
+      "label": "unarmor: the same, offline"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On an 8N1 line the armor carries 45 bytes in 81",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Payload rate on an 8N1 line",
+    "caption": "On an 8N1 line the armor carries 45 bytes in 81: a payload of about 5,230 bytes a second at 115200 baud, 436 at 9600.",
+    "unit": "B/s",
+    "bars": [
+     {
+      "label": "Line, 115200 baud",
+      "value": 11520
+     },
+     {
+      "label": "Payload, 115200 baud",
+      "value": 5230,
+      "note": "about"
+     },
+     {
+      "label": "Payload, 9600 baud",
+      "value": 436,
+      "note": "about"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On the live capture the bytes on disk break down as:",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Where the live capture's bytes went",
+    "caption": "On the live capture, data records came to 115.1 percent of the payload, parity 14.2, checkpoints 1.1, and the header and end 0.1.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "88 data records",
+      "value": 115.1
+     },
+     {
+      "label": "6 parity records",
+      "value": 14.2
+     },
+     {
+      "label": "4 checkpoint copies",
+      "value": 1.1
+     },
+     {
+      "label": "Header and end copies",
+      "value": 0.1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The data records ran from 9,776 to 65,424 bytes",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The live capture's record sizes",
+    "caption": "The live capture's data records ran from 9,776 to 65,424 bytes, 21,265 on average, all but the last whole 188-byte packets.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "Smallest",
+      "value": 9776
+     },
+     {
+      "label": "Average",
+      "value": 21265
+     },
+     {
+      "label": "Largest",
+      "value": 65424
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The server logged each player that left early",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A player leaves early",
+    "caption": "The server logged each player that left early as a broken pipe.",
+    "panels": [
+     {
+      "icon": "film",
+      "label": "A player leaves early"
+     },
+     {
+      "icon": "cross",
+      "label": "Broken pipe, errno 32"
+     },
+     {
+      "icon": "list",
+      "label": "The server logs it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The 4 MB signed capture unless marked",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Body bytes corrected, by bit errors",
+    "caption": "Scattered bit errors were corrected up to 3 in 1,000, 14,714 body bytes on the 500 KB capture; at 1 in 100 everything was lost.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "1e-5, 4 MB",
+      "value": 391,
+      "note": "identical"
+     },
+     {
+      "label": "1e-4, 4 MB",
+      "value": 3916,
+      "note": "identical"
+     },
+     {
+      "label": "1e-3, 500 KB",
+      "value": 4946,
+      "note": "identical"
+     },
+     {
+      "label": "3e-3, 500 KB",
+      "value": 14714,
+      "note": "identical"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first line decodes to the file signature",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Across the pty",
+    "caption": "The first line decodes to the file signature; sent at 115200 baud, the armor took 17.33 seconds, lost nothing and verified.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Line one: the signature"
+     },
+     {
+      "icon": "usb",
+      "label": "Paced at 115200 baud"
+     },
+     {
+      "icon": "clock",
+      "label": "17.33 seconds"
+     },
+     {
+      "icon": "check",
+      "label": "Nothing lost: exit 0"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "\"Line bytes lost\" is what `recv` had to mark",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Payload back under bit errors",
+    "caption": "With bit errors on the line, the payload came back whole at 1 in 10,000, in part at 2 in 10,000, and not at all at 5.",
+    "unit": "bytes",
+    "bars": [
+     {
+      "label": "Bit errors 1e-4",
+      "value": 78020,
+      "note": "identical, exit 0"
+     },
+     {
+      "label": "Bit errors 2e-4",
+      "value": 44932,
+      "note": "exit 1"
+     },
+     {
+      "label": "Bit errors 5e-4",
+      "value": 0,
+      "note": "nothing"
+     },
+     {
+      "label": "5 % dropped, 1e-4",
+      "value": 33088,
+      "note": "exit 1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Both expanded with `play -o` identical to the original.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Both came back",
+    "caption": "Both files expanded with play -o identical to the original.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Two files recorded"
+     },
+     {
+      "icon": "arrow",
+      "label": "play -o expands"
+     },
+     {
+      "icon": "check",
+      "label": "Identical to originals"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The docs tar, by size",
+    "caption": "On a tar of mostly compressed images, every tool stayed near the original; deflate per record came to 1.109 of it.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "record --deflate",
+      "value": 1.109
+     },
+     {
+      "label": "record",
+      "value": 1.223
+     },
+     {
+      "label": "gzip -6",
+      "value": 0.889
+     },
+     {
+      "label": "xz -6",
+      "value": 0.836
+     },
+     {
+      "label": "zstd -3",
+      "value": 0.873
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**One header copy.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One header copy, then two",
+    "caption": "With one header copy, 5 percent of lines dropped lost a record; with two copies, the same test lost nothing.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "One header copy"
+     },
+     {
+      "icon": "cross",
+      "label": "5 % lines dropped"
+     },
+     {
+      "icon": "bug",
+      "label": "1 record lost"
+     },
+     {
+      "icon": "check",
+      "label": "Two copies: none lost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A lost stream header counted as a bad signature.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No key, not a bad key",
+    "caption": "With both header copies lost, the signature was called bad; now every checkpoint carries the header.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Both header copies lost"
+     },
+     {
+      "icon": "cross",
+      "label": "Called a bad signature"
+     },
+     {
+      "icon": "document",
+      "label": "Header in each checkpoint"
+     },
+     {
+      "icon": "check",
+      "label": "One good signature"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The server makes a growing capture into",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Late, but time-shifted",
+    "caption": "play is the server and every player a client reading from the start, so a late viewer is time-shifted, not turned away.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "play is the server"
+     },
+     {
+      "icon": "people",
+      "label": "Every player a client"
+     },
+     {
+      "icon": "clock",
+      "label": "Late: time-shifted"
+     },
+     {
+      "icon": "document",
+      "label": "Header in checkpoints"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The 20 percent, and what it buys.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two codes, one budget",
+    "caption": "The inner code corrected scattered bit errors up to 3 in 1,000; the outer rebuilt any one record lost from a group.",
+    "panels": [
+     {
+      "icon": "shield",
+      "label": "Inner: RS(255,223)"
+     },
+     {
+      "icon": "bug",
+      "label": "Bit errors to 3e-3"
+     },
+     {
+      "icon": "box",
+      "label": "Outer: XOR per 16"
+     },
+     {
+      "icon": "wrench",
+      "label": "One lost record rebuilt"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The measured cliff is where the design says it is:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The cliff, where predicted",
+    "caption": "At 1 in 100, about 20 wrong bytes a codeword against a limit of 16; and a 200 KiB burst took three records of one group.",
+    "panels": [
+     {
+      "icon": "bug",
+      "label": "1e-2: 8 % wrong"
+     },
+     {
+      "icon": "target",
+      "label": "About 20 a codeword"
+     },
+     {
+      "icon": "cross",
+      "label": "Limit 16: all lost"
+     },
+     {
+      "icon": "lightning",
+      "label": "200 KiB: three lost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A different split of the same budget",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The same budget, split three ways",
+    "caption": "DVB-S spends about 8.5 percent on Reed–Solomon per packet; SMPTE's ten by ten matrix spends 20 percent on XOR parity alone.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "DVB-S: RS(204,188)",
+      "value": 8.5,
+      "note": "plus interleaver, convolutional code"
+     },
+     {
+      "label": "SMPTE 2022-1 matrix",
+      "value": 20,
+      "note": "L = D = 10, XOR alone"
+     },
+     {
+      "label": ".sstr, version 0",
+      "value": 21.5,
+      "note": "two codes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The outer code is the weak part, and the fix is known.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Parity's cost: nominal and real",
+    "caption": "A parity body is as long as its group's longest record: on the live capture it cost 14.2 percent of the payload, not the nominal 6.25.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "Nominal, 1 in 16",
+      "value": 6.25
+     },
+     {
+      "label": "Live capture",
+      "value": 14.2,
+      "note": "records a third of their maximum"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Replacing it with a Reed–Solomon erasure code",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The fix as proposed",
+    "caption": "The proposed fix: a Reed–Solomon erasure code over fixed-size stripes, or RaptorQ, rebuilding several records a group whatever their sizes.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "RS over fixed stripes"
+     },
+     {
+      "icon": "disk",
+      "label": "As PAR2 does"
+     },
+     {
+      "icon": "wave",
+      "label": "Or RaptorQ"
+     },
+     {
+      "icon": "check",
+      "label": "Several records a group"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What that fix turned out to be",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The fix as built",
+    "caption": "Version 1 is that replacement: a second parity row, Q, beside the XOR row, rebuilding two records per group instead of one.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Version 1, in Rust"
+     },
+     {
+      "icon": "list",
+      "label": "A second row, Q"
+     },
+     {
+      "icon": "check",
+      "label": "Two records a group"
+     },
+     {
+      "icon": "cross",
+      "label": "Predictions did not hold"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Not \"at the same cost\".**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three predictions, checked",
+    "caption": "Not at the same cost, about 6 percent more; not independent of record sizes, now paid twice; and several turned out to be two.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Not the same cost"
+     },
+     {
+      "icon": "cross",
+      "label": "Not size-independent"
+     },
+     {
+      "icon": "check",
+      "label": "Several: two"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A code that made parity independent of record sizes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "That would be version 2",
+    "caption": "Parity independent of record sizes would stripe bodies at a fixed width and change the entry table: a version 2, not measured here.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Padded to the longest"
+     },
+     {
+      "icon": "list",
+      "label": "Fixed-width stripes"
+     },
+     {
+      "icon": "document",
+      "label": "A new entry table"
+     },
+     {
+      "icon": "flag",
+      "label": "That is version 2"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Interleaving depth and the serial cliff.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The serial cliff, line bytes lost",
+    "caption": "The code takes 12.5 percent erasures, but lost lines cluster, so the line survived 5.4 and 6.8 percent and failed from 8.4.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "Survived: dropped lines",
+      "value": 5.4
+     },
+     {
+      "label": "Survived: bit errors",
+      "value": 6.8
+     },
+     {
+      "label": "Failed from",
+      "value": 8.4
+     },
+     {
+      "label": "The code's own limit",
+      "value": 12.5,
+      "note": "32 of 255"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two changes would push that up:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Raising the serial limit",
+    "caption": "Two changes would push the limit up: interleave across records, as DVB does across twelve packets, or use larger records at the price of latency.",
+    "panels": [
+     {
+      "icon": "loop",
+      "label": "Interleave across records"
+     },
+     {
+      "icon": "box",
+      "label": "Larger serial records"
+     },
+     {
+      "icon": "clock",
+      "label": "Costs latency"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A receiver with a return channel could also",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Ask again",
+    "caption": "With a return channel a receiver could ask for missing offsets again, as XMODEM and ZMODEM did; the armor already names each line's offset.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "A gap is seen"
+     },
+     {
+      "icon": "mail",
+      "label": "Ask for the offset"
+     },
+     {
+      "icon": "check",
+      "label": "No format change"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Is a block cipher with an IV and a seed a stream?**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A block cipher, made a stream",
+    "caption": "A block cipher alone is not a stream; its modes make it one: CTR continues a counter, and CBC chains each block to the last ciphertext.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Block in, block out"
+     },
+     {
+      "icon": "key",
+      "label": "CTR: a keystream"
+     },
+     {
+      "icon": "loop",
+      "label": "CBC: chained blocks"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Neither gives integrity, and neither is needed here",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The shape, not the cipher",
+    "caption": "What the format keeps from the idea is the shape, not the cipher: a random stream id, chained digests and an end marker.",
+    "panels": [
+     {
+      "icon": "dice",
+      "label": "Stream id: the IV"
+     },
+     {
+      "icon": "loop",
+      "label": "Digests chained"
+     },
+     {
+      "icon": "flag",
+      "label": "End record: finished"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "\"Seed\" fits a second way too.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Seeds, in a swarm",
+    "caption": "A checkpoint's entries are the per-piece hashes a BitTorrent-style swarm would need; that is not implemented.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Per-piece hashes"
+     },
+     {
+      "icon": "people",
+      "label": "Several seeders"
+     },
+     {
+      "icon": "cross",
+      "label": "Not implemented"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Signed, not encrypted, with keys people already have.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Validity and trust, apart",
+    "caption": "An SSH key is already on every developer's machine; verify reports a signature's validity and the key's trust apart.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "SSH keys: already there"
+     },
+     {
+      "icon": "seal",
+      "label": "Validity: checked"
+     },
+     {
+      "icon": "person",
+      "label": "Trust: allowed signers"
+     },
+     {
+      "icon": "cross",
+      "label": "Untrusted key fails"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`play` writes records as they come and verifies",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Verify before use",
+    "caption": "play writes records as they come and verifies at checkpoints, so in the tampering test it wrote the changed payload, then exited 1.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "play writes at once"
+     },
+     {
+      "icon": "key",
+      "label": "Verifies at checkpoints"
+     },
+     {
+      "icon": "cross",
+      "label": "Tampered: exit 1 after"
+     },
+     {
+      "icon": "check",
+      "label": "Archive: verify first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**No codecs, by design.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Records, not keyframes",
+    "caption": "With no codecs, start cuts at a record boundary, 10.42 seconds in and mid-GOP, so a decoder shows nothing until the next I-frame.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Bytes, never decoded"
+     },
+     {
+      "icon": "clock",
+      "label": "Cut at a record"
+     },
+     {
+      "icon": "film",
+      "label": "Mid-GOP: wait"
+     },
+     {
+      "icon": "search",
+      "label": "Later: index keyframes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Compression is for files, not streams.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Text: the gap to gzip",
+    "caption": "On text, deflate came to 0.443 against gzip's 0.335; most of the gap is the 22 percent redundancy, 0.335 × 1.22 ≈ 0.41.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "gzip -6",
+      "value": 0.335
+     },
+     {
+      "label": "gzip × 1.22",
+      "value": 0.41,
+      "note": "the redundancy alone"
+     },
+     {
+      "label": "record --deflate",
+      "value": 0.443
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Images, zstd, video",
+    "caption": "On mostly compressed images deflate saved 9 percent but stayed 11 percent above the original; zstd would do better but is a dependency.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Images: 9 % smaller"
+     },
+     {
+      "icon": "cross",
+      "label": "Still 11 % larger"
+     },
+     {
+      "icon": "box",
+      "label": "zstd: a dependency"
+     },
+     {
+      "icon": "film",
+      "label": "Video: not measured"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Speed.** The prototype is pure Python:",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Pure Python, three speeds",
+    "caption": "In pure Python: recording at 6.7 MB/s, clean playback at 125 MB/s, repair at about 1 MB/s at 1 in 10,000.",
+    "unit": "MB/s",
+    "bars": [
+     {
+      "label": "Recording",
+      "value": 6.7,
+      "note": "RS encoding"
+     },
+     {
+      "label": "Clean playback",
+      "value": 125,
+      "note": "one CRC a record"
+     },
+     {
+      "label": "Repair at 1e-4",
+      "value": 1,
+      "note": "about"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A C implementation of the same format",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Faster in another language",
+    "caption": "A C implementation would be one to two orders of magnitude faster; nothing in the format depends on the language.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "A C implementation"
+     },
+     {
+      "icon": "lightning",
+      "label": "10 to 100× faster"
+     },
+     {
+      "icon": "gear",
+      "label": "The format: any language"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What a static stream does not settle.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A copy is still a copy",
+    "caption": "A new container changes the form of a copy, not whether it may be made; a faithful copy is still a copy.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "A new container"
+     },
+     {
+      "icon": "scale",
+      "label": "Sony: home time-shifting"
+     },
+     {
+      "icon": "document",
+      "label": "Site terms: not broadcast"
+     },
+     {
+      "icon": "cross",
+      "label": "Still a copy"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A signature adds provenance",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Provenance, and no more",
+    "caption": "A signature adds provenance and nothing more; the source and license fields let a capture say where it came from and on what terms.",
+    "panels": [
+     {
+      "icon": "seal",
+      "label": "Who recorded, when"
+     },
+     {
+      "icon": "check",
+      "label": "Nothing changed since"
+     },
+     {
+      "icon": "document",
+      "label": "Source, license fields"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Where it sits among its neighbors.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each neighbor lacks a piece",
+    "caption": "Each neighbor has a piece and lacks another; the novelty of the format is the combination, not any piece.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "MPEG-TS: no file"
+     },
+     {
+      "icon": "disk",
+      "label": "PAR2: no streaming"
+     },
+     {
+      "icon": "lock",
+      "label": "age: encrypted"
+     },
+     {
+      "icon": "clock",
+      "label": "asciicast: unprotected"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`.sstr` is those pieces, chosen for a stream",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Those pieces, combined",
+    "caption": "The format is those pieces, chosen for a stream that must survive storage and a bad serial line and come back as the stream it was.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Survives storage"
+     },
+     {
+      "icon": "usb",
+      "label": "Survives a bad line"
+     },
+     {
+      "icon": "wave",
+      "label": "Comes back the same"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "tools/copal-sstr.py play cap.sstr -o cap.ts",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Let it go, three ways",
+    "caption": "Let it go again: into a new file, at its own pace into a player, or served to VLC over HTTP.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "-o: a new file"
+     },
+     {
+      "icon": "film",
+      "label": "--paced into mpv"
+     },
+     {
+      "icon": "server",
+      "label": "--serve on :8080"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "tools/copal-sstr.py verify cap.sstr --allowed-signers",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Whose capture is it?",
+    "caption": "Check a capture and whose it is: list your own public key under the sstr namespace, then verify against that list.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Your public key"
+     },
+     {
+      "icon": "document",
+      "label": "One allowed signers line"
+     },
+     {
+      "icon": "check",
+      "label": "verify names you"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "tools/copal-sstr.py record big.tar.sstr --input big.tar --deflate",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A file, compressed and back",
+    "caption": "Record a file compressed with deflate, and expand it again with play.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "big.tar"
+     },
+     {
+      "icon": "gear",
+      "label": "record --deflate"
+     },
+     {
+      "icon": "check",
+      "label": "play -o: big.tar"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "stty -F /dev/ttyS0 115200 raw -echo",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Over a serial line",
+    "caption": "Send a capture over a serial line: set both ends with stty, pace the sender, and run recv on the receiver.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "stty on both ends"
+     },
+     {
+      "icon": "usb",
+      "label": "armor --baud 115200"
+     },
+     {
+      "icon": "document",
+      "label": "recv on the receiver"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "tools/copal-sstr.py unarmor console.log",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "From a busy console",
+    "caption": "Over a console already in use, unarmor recovers the file from a log offline, and verify uses its lost ranges as erasures.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A console log"
+     },
+     {
+      "icon": "list",
+      "label": "unarmor: lost ranges"
+     },
+     {
+      "icon": "check",
+      "label": "verify with erasures"
+     }
+    ]
+   }
+  ]
+ }
+]

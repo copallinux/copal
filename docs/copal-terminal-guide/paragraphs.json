@@ -1,0 +1,406 @@
+[
+ {
+  "after": "- both output streams (ssh, resize2fs and orrery print usage on stderr);",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How check reads the help",
+    "caption": "Help is read as each program gives it: both streams, the extra help pages, colors and links stripped, shorthand forms accepted.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Both output streams"
+     },
+     {
+      "icon": "arrow",
+      "label": "Follows extra help"
+     },
+     {
+      "icon": "cross",
+      "label": "Strips colors, links"
+     },
+     {
+      "icon": "check",
+      "label": "Accepts shorthands"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "One hidden flag",
+    "caption": "coreutils 9.11 wraps each option in a link, which hid sha224sum's -b until the links were stripped.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "coreutils 9.11"
+     },
+     {
+      "icon": "globe",
+      "label": "Each option a link"
+     },
+     {
+      "icon": "cross",
+      "label": "sha224sum -b hidden"
+     },
+     {
+      "icon": "check",
+      "label": "Stripped: found"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Every widening of the checker was a response to a correct option",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Widened only for the right",
+    "caption": "Every widening answered a correct option the checker had refused; none let a wrong one through.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Correct option refused"
+     },
+     {
+      "icon": "wrench",
+      "label": "Checker widened"
+     },
+     {
+      "icon": "shield",
+      "label": "Wrong ones still refused"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first attempt used the existing gallery probe on workspace 2",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The first attempt",
+    "caption": "The gallery probe on workspace 2 took full-screen captures that included the author's terminal; they were deleted before any commit.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Probe, workspace 2"
+     },
+     {
+      "icon": "terminal",
+      "label": "Author's terminal caught"
+     },
+     {
+      "icon": "cross",
+      "label": "Deleted before commit"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The rules it taught",
+    "caption": "The rules that came from it: an own workspace, capture by window geometry, check the workspace, look at every picture.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Own workspace"
+     },
+     {
+      "icon": "target",
+      "label": "Capture by geometry"
+     },
+     {
+      "icon": "eye",
+      "label": "Check before shutter"
+     },
+     {
+      "icon": "check",
+      "label": "Look before keeping"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Five tool defects were fixed on the way",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Five tool defects, fixed",
+    "caption": "The tools' own defects: ip linked to the socket page, cargo credited to rustup, pdflatex's page empty, the checker blind to stderr and OSC 8 links.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "ip: the socket page"
+     },
+     {
+      "icon": "gear",
+      "label": "cargo: personal rustup"
+     },
+     {
+      "icon": "document",
+      "label": "pdflatex page empty"
+     },
+     {
+      "icon": "eye",
+      "label": "Blind: stderr, OSC 8"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- **Options from another version** (caught by `check`)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Caught before review",
+    "caption": "One of each kind: Syncthing 1's flags in Syncthing 2, aerc's reply keys, plain lua that does exist, and no vimtutor here.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Syncthing 1's flags"
+     },
+     {
+      "icon": "key",
+      "label": "aerc's reply keys"
+     },
+     {
+      "icon": "check",
+      "label": "lua exists: 5.1"
+     },
+     {
+      "icon": "search",
+      "label": "No vimtutor here"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Where a key or path could not be confirmed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Left out, not guessed",
+    "caption": "tty-solitaire ships no documentation, so a key or path that could not be confirmed was left out.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "No documentation"
+     },
+     {
+      "icon": "cross",
+      "label": "Cannot confirm"
+     },
+     {
+      "icon": "check",
+      "label": "Left out, not guessed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Documentation finds bugs.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Writing as an integration test",
+    "caption": "What it is for, with an example that works: an integration test with a human reason, which surfaced eleven installer defects.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "What it is for"
+     },
+     {
+      "icon": "terminal",
+      "label": "An example that works"
+     },
+     {
+      "icon": "bug",
+      "label": "Eleven defects surfaced"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Fix first, then describe",
+    "caption": "Fix it in the installer, then describe the fixed program; a workaround only where the fix is not Copal's, as wofi's scrolling.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Fix the installer"
+     },
+     {
+      "icon": "document",
+      "label": "Then describe it"
+     },
+     {
+      "icon": "cross",
+      "label": "Workaround: wofi only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Small, reviewed batches.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why about twenty",
+    "caption": "About twenty was small enough to review in one sitting and large enough to show a section's shared problems.",
+    "panels": [
+     {
+      "icon": "queue",
+      "label": "About twenty"
+     },
+     {
+      "icon": "person",
+      "label": "One sitting"
+     },
+     {
+      "icon": "search",
+      "label": "Shared problems seen"
+     },
+     {
+      "icon": "clock",
+      "label": "Minutes per review"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "One pattern, five programs",
+    "caption": "The group-permission pattern appeared in three games and two capture tools.",
+    "unit": "programs",
+    "bars": [
+     {
+      "label": "Games",
+      "value": 3
+     },
+     {
+      "label": "Capture tools",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Automation on a desktop someone is using.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three incidents on a shared screen",
+    "caption": "Three incidents shaped the rules: captures of the author's terminal, a quoted list that opened AbiWord, and pkill matching its own shell.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Terminal captured"
+     },
+     {
+      "icon": "document",
+      "label": "AbiWord opened"
+     },
+     {
+      "icon": "cross",
+      "label": "pkill hit itself"
+     },
+     {
+      "icon": "flag",
+      "label": "Each reported at once"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Working in one terminal.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "As the author asked",
+    "caption": "No background agents and commits only on instruction: both held for the whole session.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "One terminal"
+     },
+     {
+      "icon": "cross",
+      "label": "No background agents"
+     },
+     {
+      "icon": "check",
+      "label": "Commit on instruction"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Interruptions, and the answers",
+    "caption": "A garbled paste meant asking; a cut-off response meant keeping nothing half-written; a rejected command meant undoing its effects first.",
+    "panels": [
+     {
+      "icon": "mail",
+      "label": "Garbled paste: ask"
+     },
+     {
+      "icon": "shield",
+      "label": "Cut off: keep nothing"
+     },
+     {
+      "icon": "loop",
+      "label": "Rejected: undo first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What remains.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What remains",
+    "caption": "The rest of the catalog and the store's shelf, the program pictures, and a clean install that every fix still owes.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Rest of the catalog"
+     },
+     {
+      "icon": "box",
+      "label": "The store's shelf"
+     },
+     {
+      "icon": "camera",
+      "label": "Program pictures"
+     },
+     {
+      "icon": "disk",
+      "label": "A clean install"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Program pictures, so far",
+    "caption": "Of 126 program pictures for terminal commands, 31 were captured before the sweep was paused.",
+    "unit": "pictures",
+    "bars": [
+     {
+      "label": "Captured",
+      "value": 31
+     },
+     {
+      "label": "To take in all",
+      "value": 126
+     }
+    ]
+   }
+  ]
+ }
+]

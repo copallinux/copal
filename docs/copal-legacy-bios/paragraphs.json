@@ -1,0 +1,1962 @@
+[
+ {
+  "after": "1. **The hostname.** Four machines in a row",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three changes to a card",
+    "caption": "The hostname, legacy BIOS boot and the first login: three changes to how a Copal card is written, each with its cause.",
+    "panels": [
+     {
+      "icon": "dice",
+      "label": "Hostname: drawn later"
+     },
+     {
+      "icon": "disk",
+      "label": "Legacy BIOS: dd"
+     },
+     {
+      "icon": "document",
+      "label": "First login: a note"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Tested in QEMU on the Mac: SeaBIOS (a legacy BIOS)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tested in QEMU",
+    "caption": "SeaBIOS booted a freshly written card as a USB stick, through the new boot code, to Copal's login prompt.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "QEMU on the Mac"
+     },
+     {
+      "icon": "cpu",
+      "label": "SeaBIOS"
+     },
+     {
+      "icon": "usb",
+      "label": "Card as a stick"
+     },
+     {
+      "icon": "check",
+      "label": "Login, with message"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- `copal-prep.sh` takes `CFG_HOSTNAME` from",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three places the name stuck",
+    "caption": "answers.txt held the name, make answers offered the saved one back, and the card carried it to every machine.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "answers.txt held it"
+     },
+     {
+      "icon": "loop",
+      "label": "Offered back as default"
+     },
+     {
+      "icon": "usb",
+      "label": "Fixed on the card"
+     },
+     {
+      "icon": "people",
+      "label": "Every machine alike"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The fix moves the draw to where the install",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Before: drawn once",
+    "caption": "Before: a river drawn on the Mac, saved, and written into the card's answers file.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Drawn on the Mac"
+     },
+     {
+      "icon": "document",
+      "label": "Saved in answers"
+     },
+     {
+      "icon": "usb",
+      "label": "Written on card"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "After: drawn per machine",
+    "caption": "After: the card says random and carries the pool; stage 1 draws a river on the machine.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Card says random"
+     },
+     {
+      "icon": "list",
+      "label": "waters.txt: 298"
+     },
+     {
+      "icon": "dice",
+      "label": "Drawn at stage 1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The draw (`draw_water`): 16 bits from",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How a river is drawn",
+    "caption": "Sixteen bits from /dev/urandom, the biased tail drawn again, and the line picked with sed; no pool gives copal-XXXX.",
+    "panels": [
+     {
+      "icon": "dice",
+      "label": "16 bits, urandom"
+     },
+     {
+      "icon": "loop",
+      "label": "Tail drawn again"
+     },
+     {
+      "icon": "list",
+      "label": "Line picked, sed"
+     },
+     {
+      "icon": "box",
+      "label": "No pool: copal-XXXX"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Tested** in a shell harness on the Mac",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "600 draws over 298 names",
+    "caption": "The harness's 600 draws covered 254 of the 298 names; chance predicts about 258.",
+    "unit": "names",
+    "bars": [
+     {
+      "label": "Pool",
+      "value": 298
+     },
+     {
+      "label": "Expected",
+      "value": 258
+     },
+     {
+      "label": "Seen",
+      "value": 254
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "A bug caught before shipping",
+    "caption": "grep -c prints the count and fails on an empty file, so || echo 0 printed 0 twice.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Empty pool file"
+     },
+     {
+      "icon": "terminal",
+      "label": "grep -c prints 0"
+     },
+     {
+      "icon": "bug",
+      "label": "And fails: 0 twice"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Paul's own `answers.txt` was changed to",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Paul's own answers file",
+    "caption": "Paul's own answers.txt now says random; it is gitignored.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "answers.txt"
+     },
+     {
+      "icon": "dice",
+      "label": "Hostname: random"
+     },
+     {
+      "icon": "lock",
+      "label": "Kept out of git"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**2. Why those bytes are the same on every card.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Partition 1 at 2048, always",
+    "caption": "Both layouts Copal writes, diskutil on the Mac and sfdisk on Linux, put partition 1 at sector 2048.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "diskutil on the Mac"
+     },
+     {
+      "icon": "terminal",
+      "label": "sfdisk on Linux"
+     },
+     {
+      "icon": "pin",
+      "label": "Partition 1 at 2048"
+     },
+     {
+      "icon": "box",
+      "label": "2047 free sectors"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`grub-mkimage` already ends the first sector",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One patch, one prefix",
+    "caption": "The only patch grub-bios-setup would make is the drive-check NOP; the prefix names partition 1 of the boot disk.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Drive check: 90 90"
+     },
+     {
+      "icon": "usb",
+      "label": "Wrong drive number ok"
+     },
+     {
+      "icon": "pin",
+      "label": "(,msdos1)/boot/grub"
+     },
+     {
+      "icon": "check",
+      "label": "One core.img for all"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**3. Building them without installing anything.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Built as an ordinary user",
+    "caption": "On saskatchewan, as a user: apk fetch, unpack with tar, run grub-mkimage from the unpacked tree.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "saskatchewan, a user"
+     },
+     {
+      "icon": "box",
+      "label": "apk fetch, no install"
+     },
+     {
+      "icon": "wrench",
+      "label": "tar -xzf each .apk"
+     },
+     {
+      "icon": "gear",
+      "label": "grub-mkimage runs"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "core.img, in sectors",
+    "caption": "Every module grub.cfg needs is built in: 299 sectors, then 302 with linux16 and search_fs_file.",
+    "unit": "sectors",
+    "bars": [
+     {
+      "label": "First build",
+      "value": 299,
+      "note": "152,900 bytes"
+     },
+     {
+      "label": "With linux16",
+      "value": 302,
+      "note": "154,511 bytes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Not taken:** `grub-bios-setup` on a disk image",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The road not taken",
+    "caption": "grub-bios-setup on an image file found the Alpine machine's own NVMe and failed; reading the format was smaller.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "setup on an image"
+     },
+     {
+      "icon": "cross",
+      "label": "Found the NVMe"
+     },
+     {
+      "icon": "lock",
+      "label": "Loop needs root"
+     },
+     {
+      "icon": "check",
+      "label": "Write the bytes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**4. Writing them: `copal-disk.sh biosboot DISK DIR`.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A new verb, both backends",
+    "caption": "biosboot joins the disk layer with both backends; only the raw device's name differs.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "A new verb"
+     },
+     {
+      "icon": "laptop",
+      "label": "macOS: /dev/rdiskN"
+     },
+     {
+      "icon": "terminal",
+      "label": "Linux: /dev/sdX"
+     },
+     {
+      "icon": "check",
+      "label": "61 checks pass"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. reads sector 0 and refuses a disk with no",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "biosboot, in order",
+    "caption": "Read and check sector 0, check partition 1's start, build the new sector 0, then write the core and sector 0.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Check 0x55AA"
+     },
+     {
+      "icon": "pin",
+      "label": "p1 past core.img?"
+     },
+     {
+      "icon": "wrench",
+      "label": "Build sector 0"
+     },
+     {
+      "icon": "disk",
+      "label": "Core, then sector 0"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The active flag is set here, not by",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why biosboot sets the flag",
+    "caption": "bootflag's macOS form rewrites sector 0 itself, so biosboot sets the active flag and runs after it.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "fdisk -e rewrites"
+     },
+     {
+      "icon": "flag",
+      "label": "biosboot sets 0x80"
+     },
+     {
+      "icon": "usb",
+      "label": "Some BIOSes need it"
+     },
+     {
+      "icon": "cross",
+      "label": "UEFI ignores it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- The first write to sector 0 of a just-attached",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Retry, and unmount first",
+    "caption": "A just-attached image refused once; a real stick refused every time until each try unmounted the disk first.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Five tries, 1 s apart"
+     },
+     {
+      "icon": "disk",
+      "label": "Remounted in seconds"
+     },
+     {
+      "icon": "lock",
+      "label": "Sector 0 refused"
+     },
+     {
+      "icon": "check",
+      "label": "Unmount, then write"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "No sudo for an image",
+    "caption": "An image the user attached is writable without sudo; a real card goes through priv.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Image: user's own"
+     },
+     {
+      "icon": "key",
+      "label": "Card: through priv"
+     },
+     {
+      "icon": "gear",
+      "label": "--auto still writes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**5. Testing without the target PC.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A legacy PC, emulated",
+    "caption": "QEMU's -machine pc runs SeaBIOS; the image is a USB stick on xHCI; screens and keys go through the monitor.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "SeaBIOS: -machine pc"
+     },
+     {
+      "icon": "usb",
+      "label": "usb-storage on xHCI"
+     },
+     {
+      "icon": "lock",
+      "label": "-snapshot: unchanged"
+     },
+     {
+      "icon": "camera",
+      "label": "screendump, sendkey"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A control isolates what is new: the same image",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The control",
+    "caption": "The 10 September image stopped at the same line under UEFI as under BIOS: fault 4 of the PC install report.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "SeaBIOS: stops"
+     },
+     {
+      "icon": "computer",
+      "label": "EDK2: same stop"
+     },
+     {
+      "icon": "bug",
+      "label": "Old fault: no sd_mod"
+     },
+     {
+      "icon": "check",
+      "label": "Fresh image built"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The path is not written in: the script finds",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The path is found, not written",
+    "caption": "The script finds the medium by the copal-init.sh on it, so one message is right on a stick, an SD card or a disk.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Find copal-init.sh"
+     },
+     {
+      "icon": "usb",
+      "label": "/media/usb"
+     },
+     {
+      "icon": "disk",
+      "label": "/boot after stage 3"
+     },
+     {
+      "icon": "check",
+      "label": "One message, any medium"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "- Line 972: the default boot services",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Rule 1: line 972",
+    "caption": "An overlay without etc/.default_boot_services boots with no device manager and no network; the starter carries the file.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "An overlay"
+     },
+     {
+      "icon": "cross",
+      "label": "No services file"
+     },
+     {
+      "icon": "network",
+      "label": "No mdev, no network"
+     },
+     {
+      "icon": "check",
+      "label": "Starter carries it"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Rule 2: line 941",
+    "caption": "Only the first overlay found is loaded, so stage 1 deletes the starter before lbu commit.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Two overlays"
+     },
+     {
+      "icon": "search",
+      "label": "head -n 1"
+     },
+     {
+      "icon": "cross",
+      "label": "Starter deleted"
+     },
+     {
+      "icon": "check",
+      "label": "Saved one loads"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**3. Where it ends.** `copal-init.sh` removes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where the message ends",
+    "caption": "The message is removed when every stage is done or an automatic install completes; the starter no longer counts as stage 1.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Menu says v: done"
+     },
+     {
+      "icon": "gear",
+      "label": "auto_finish"
+     },
+     {
+      "icon": "cross",
+      "label": "Message removed"
+     },
+     {
+      "icon": "check",
+      "label": "Stage 1 check right"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`shellcheck` was not run: it is not installed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not run",
+    "caption": "shellcheck was not run: it is not installed on this Mac, and make shell-lint needs it.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "This Mac"
+     },
+     {
+      "icon": "cross",
+      "label": "No shellcheck"
+     },
+     {
+      "icon": "list",
+      "label": "Open item 3"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A DVD.** A hybrid ISO (El Torito for BIOS",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A DVD would be a hybrid",
+    "caption": "A hybrid ISO boots from a DVD and from a stick; a DVD is read-only, so it would be an installer or a live disc.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "El Torito + MBR"
+     },
+     {
+      "icon": "wrench",
+      "label": "xorriso builds it"
+     },
+     {
+      "icon": "lock",
+      "label": "Read-only disc"
+     },
+     {
+      "icon": "usb",
+      "label": "Save to a stick"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The GPL.** `vendor/grub-i386-pc/` is the first",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The first GRUB code kept",
+    "caption": "The BIOS GRUB files are the first GPL binaries in the repository; SOURCE names their packages and source.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Two GRUB files"
+     },
+     {
+      "icon": "document",
+      "label": "SOURCE names them"
+     },
+     {
+      "icon": "scale",
+      "label": "Or build at build time"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why not syslinux.** Alpine's own ISO boots",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One loader, one menu",
+    "caption": "A second boot loader means a second configuration and two menus to keep in step; GRUB for both keeps one.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "isolinux: second menu"
+     },
+     {
+      "icon": "list",
+      "label": "GRUB for both"
+     },
+     {
+      "icon": "check",
+      "label": "One grub.cfg"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "It asks for the sudo password unless sudo",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Raw reads need sudo",
+    "caption": "biosboot asks for the sudo password and prints nothing on success; raw reads of a real disk need sudo, an image does not.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "sudo password"
+     },
+     {
+      "icon": "terminal",
+      "label": "Silent on success"
+     },
+     {
+      "icon": "lock",
+      "label": "Real disk: sudo"
+     },
+     {
+      "icon": "disk",
+      "label": "Image: no sudo"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A sector 0 with no GRUB code reads all zeros",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What a stick without it reads",
+    "caption": "No GRUB code reads all zeros (a fresh diskutil MBR) or other bytes (another loader); then eject.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Second check"
+     },
+     {
+      "icon": "box",
+      "label": "All zeros: fresh"
+     },
+     {
+      "icon": "cross",
+      "label": "Other bytes: other"
+     },
+     {
+      "icon": "usb",
+      "label": "diskutil eject"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Confirmed on Paul's stick, 27 October:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Confirmed on Paul's stick",
+    "caption": "On 27 October biosboot was silent and fdisk showed partition 1 active from sector 2048.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Paul's stick"
+     },
+     {
+      "icon": "terminal",
+      "label": "biosboot: silent"
+     },
+     {
+      "icon": "check",
+      "label": "*1 at 2048"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "BIOS boot from GPT is possible, and is what",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "BIOS from GPT needs a partition",
+    "caption": "Linux installers boot BIOS from GPT with a 1 MiB BIOS boot partition; Copal's files load from sector 2, so they cannot.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "GPT disk"
+     },
+     {
+      "icon": "box",
+      "label": "bios_grub: 1 MiB"
+     },
+     {
+      "icon": "gear",
+      "label": "grub-install points it"
+     },
+     {
+      "icon": "cross",
+      "label": "Copal's files: no"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "So every card Copal writes boots both ways.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When stage 3 learns BIOS",
+    "caption": "Every card boots both ways; stage 3, on Linux, can use grub-install for MBR or GPT with bios_grub.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Every card: both"
+     },
+     {
+      "icon": "terminal",
+      "label": "Stage 3 on Linux"
+     },
+     {
+      "icon": "wrench",
+      "label": "grub-install i386-pc"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "1. **Stage 3 wrote a UEFI-only disk.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three causes",
+    "caption": "A UEFI-only disk, a diskless boot with no bash, and a starter message committed with the rest of /etc.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "UEFI-only disk"
+     },
+     {
+      "icon": "lock",
+      "label": "No bash, diskless"
+     },
+     {
+      "icon": "document",
+      "label": "Stale /etc/issue"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Why bash was missing",
+    "caption": "Bash lived only in RAM; a diskless boot could not reach the apk cache on the stick's p2.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "Bash in RAM only"
+     },
+     {
+      "icon": "box",
+      "label": "Cache on p2"
+     },
+     {
+      "icon": "cross",
+      "label": "Not mounted"
+     },
+     {
+      "icon": "lock",
+      "label": "No login"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The fixes, each only on a machine booted",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Only on a BIOS machine",
+    "caption": "firmware_mode reads /sys/firmware/efi; a BIOS machine gets MBR and the boot code, a UEFI one its old path.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "/sys/firmware/efi"
+     },
+     {
+      "icon": "disk",
+      "label": "MBR: FAT32 at 2048"
+     },
+     {
+      "icon": "wrench",
+      "label": "biosboot to sda"
+     },
+     {
+      "icon": "check",
+      "label": "UEFI unchanged"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The same `core.img` serves the installed disk",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One core.img for the disk too",
+    "caption": "The core's prefix finds partition 1 of whichever disk booted; stage 3 copies p1 and rewrites its grub.cfg.",
+    "panels": [
+     {
+      "icon": "pin",
+      "label": "(,msdos1)/boot/grub"
+     },
+     {
+      "icon": "disk",
+      "label": "Stick p1 to disk p1"
+     },
+     {
+      "icon": "document",
+      "label": "grub.cfg rewritten"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On Linux, `biosboot` writes sector 0 with",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Linux allows it",
+    "caption": "Linux writes sector 0 with partitions mounted, so the unmount before each try is macOS's alone.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Linux: allowed"
+     },
+     {
+      "icon": "disk",
+      "label": "/mnt mounted"
+     },
+     {
+      "icon": "laptop",
+      "label": "macOS: unmount first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Stage 1 now writes a plain `/etc/issue`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A plain issue after stage 1",
+    "caption": "Stage 1 replaces the starter's Not set up yet with a plain /etc/issue before it commits.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Not set up yet"
+     },
+     {
+      "icon": "wrench",
+      "label": "Plain /etc/issue"
+     },
+     {
+      "icon": "check",
+      "label": "Then lbu commit"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Tested on saskatchewan, under busybox `sh`**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tested under busybox",
+    "caption": "sfdisk laid out the BIOS script on a 3 GiB image; the Linux biosboot wrote it and every check read back right.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "saskatchewan"
+     },
+     {
+      "icon": "disk",
+      "label": "3 GiB image, MBR"
+     },
+     {
+      "icon": "check",
+      "label": "od, cmp: right"
+     },
+     {
+      "icon": "clock",
+      "label": "Whole stage 3: next"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**To recover the PC as it is now.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Recover the PC",
+    "caption": "Rewrite the stick from this commit and run the install again; stage 3 lays out sda again, MBR this time.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Rewrite the stick"
+     },
+     {
+      "icon": "loop",
+      "label": "Install again"
+     },
+     {
+      "icon": "disk",
+      "label": "sda, MBR this time"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Reproduced on an image, with both volumes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Reproduced on an image",
+    "caption": "With a file held open by tail -f, diskutil unmountDisk refused, and the check found no boot code.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "tail -f holds a file"
+     },
+     {
+      "icon": "cross",
+      "label": "unmountDisk refused"
+     },
+     {
+      "icon": "search",
+      "label": "Check: no GRUB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "One error on the way: `fsck.ext4: Unable",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A cache line by an old name",
+    "caption": "Stage 2 wrote the cache line as sdb2; the stick was sda2 at stage 3, so the line survived.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Stage 2: sdb2"
+     },
+     {
+      "icon": "usb",
+      "label": "Stage 3: sda2"
+     },
+     {
+      "icon": "cross",
+      "label": "Line survived"
+     },
+     {
+      "icon": "check",
+      "label": "Boot carries on"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The fix is by place, not by name: stage 3",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Dropped by place",
+    "caption": "Every automatic mount under /media/ is dropped; noauto lines, root, /boot, comments and tmpfs are kept.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "New /etc/fstab"
+     },
+     {
+      "icon": "cross",
+      "label": "Auto /media/ lines"
+     },
+     {
+      "icon": "check",
+      "label": "noauto lines kept"
+     },
+     {
+      "icon": "check",
+      "label": "Root, /boot kept"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On the PC as installed: `sed -i",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Fix the installed PC",
+    "caption": "As root, delete the /media/sdb2 line from /etc/fstab, then reboot.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "sed -i as root"
+     },
+     {
+      "icon": "cross",
+      "label": "/media/sdb2 line"
+     },
+     {
+      "icon": "power",
+      "label": "Reboot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Not reset when root went onto the stick itself",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When the stick is the computer",
+    "caption": "If root went onto the stick itself, the stick is not reset: it is the computer.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Root on the stick"
+     },
+     {
+      "icon": "computer",
+      "label": "Stick is the computer"
+     },
+     {
+      "icon": "lock",
+      "label": "Not reset"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Tested in QEMU under SeaBIOS** with a fresh",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The menu reaches the disk",
+    "caption": "A second disk with a marker stood in; the stick's menu listed the entry and showed that disk's menu.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Fresh stick image"
+     },
+     {
+      "icon": "disk",
+      "label": "Disk with marker"
+     },
+     {
+      "icon": "list",
+      "label": "Entry listed second"
+     },
+     {
+      "icon": "check",
+      "label": "Disk's menu shown"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**1. Network boot, netboot.xyz 3.0.3**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Network boot",
+    "caption": "One entry starts iPXE, which takes an address by DHCP and downloads netboot.xyz's menu of installers and tools.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "One menu entry"
+     },
+     {
+      "icon": "network",
+      "label": "iPXE, DHCP"
+     },
+     {
+      "icon": "globe",
+      "label": "netboot.xyz menu"
+     },
+     {
+      "icon": "disk",
+      "label": "Installers, live CDs"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The two files are downloaded at build time",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checked, or left out",
+    "caption": "The files are cached and checked against the release's sums; a mismatch or no network leaves the entry out.",
+    "panels": [
+     {
+      "icon": "cloud",
+      "label": "Downloaded, cached"
+     },
+     {
+      "icon": "check",
+      "label": "Sums pinned"
+     },
+     {
+      "icon": "cross",
+      "label": "Mismatch: no entry"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**2. A rescue system on the installed disk.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A rescue system",
+    "caption": "The disk's copy of the live system, booted with apkovl=none, starts a clean Alpine in RAM whatever the installed system's state.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Live system on disk"
+     },
+     {
+      "icon": "box",
+      "label": "apkovl=none"
+     },
+     {
+      "icon": "ram",
+      "label": "Clean Alpine in RAM"
+     },
+     {
+      "icon": "key",
+      "label": "Root, no password"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The build's verifier caught the first card.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The verifier was right",
+    "caption": "linux16 read as a kernel called 16, so the card was refused; the pattern now needs a space after the command.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Kernels in grub.cfg"
+     },
+     {
+      "icon": "bug",
+      "label": "linux16: kernel 16?"
+     },
+     {
+      "icon": "cross",
+      "label": "Card refused"
+     },
+     {
+      "icon": "check",
+      "label": "Pattern fixed, sed -E"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The fix makes the lockout impossible",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Before: bash or nothing",
+    "caption": "Before: /etc/passwd named /bin/bash, and a missing bash meant no login at all.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "passwd: /bin/bash"
+     },
+     {
+      "icon": "cross",
+      "label": "Bash missing"
+     },
+     {
+      "icon": "lock",
+      "label": "No login"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "After: sh, then bash",
+    "caption": "After: both accounts keep /bin/sh; .profile starts bash when it is there; stage 3 checks every shell.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "passwd: /bin/sh"
+     },
+     {
+      "icon": "terminal",
+      "label": ".profile: exec bash"
+     },
+     {
+      "icon": "check",
+      "label": "Stage 3 checks shells"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Tested under busybox `sh` on saskatchewan: an",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three logins tested",
+    "caption": "With bash: an interactive login ends in bash 5.3.9; sh -lc stays in sh; without bash the login works in sh.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Login: bash 5.3.9"
+     },
+     {
+      "icon": "code",
+      "label": "sh -lc: stays sh"
+     },
+     {
+      "icon": "check",
+      "label": "No bash: sh works"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**To recover the PC as installed:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Recover the locked PC",
+    "caption": "Boot the rescue entry, log in as root, mount sda2, set /bin/sh in passwd, unmount and reboot.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Copal rescue entry"
+     },
+     {
+      "icon": "key",
+      "label": "Root, no password"
+     },
+     {
+      "icon": "wrench",
+      "label": "passwd: /bin/sh"
+     },
+     {
+      "icon": "power",
+      "label": "Reboot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The 580 series is the last driver for Maxwell",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Which Ubuntu for a 1080",
+    "caption": "The 580 series and CUDA 12 are the last for Pascal, so a GTX 1080 wants Ubuntu 24.04 with CUDA 12.9.",
+    "panels": [
+     {
+      "icon": "gpu",
+      "label": "GTX 1080, 1080 Ti"
+     },
+     {
+      "icon": "cpu",
+      "label": "Driver 580: last"
+     },
+     {
+      "icon": "code",
+      "label": "CUDA 12.9: last"
+     },
+     {
+      "icon": "disk",
+      "label": "Ubuntu 24.04 LTS"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The entries.** Every PC stick carries Ubuntu's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two Ubuntu entries",
+    "caption": "Ubuntu's netboot kernel and initrd for two releases ride on the stick; the installer fetches the server ISO into RAM.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Netboot files"
+     },
+     {
+      "icon": "list",
+      "label": "26.04 and 24.04"
+     },
+     {
+      "icon": "cloud",
+      "label": "ISO into RAM"
+     },
+     {
+      "icon": "ram",
+      "label": "4 GB or more"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "RAM: needed and on hand",
+    "caption": "The ISO goes into RAM: 4 GB or more is needed, and the 5750G has 7.8 GB.",
+    "unit": "GB",
+    "bars": [
+     {
+      "label": "Needed, at least",
+      "value": 4
+     },
+     {
+      "label": "The 5750G has",
+      "value": 7.8
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**No browser downloads are needed.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nothing to download by hand",
+    "caption": "Driver and CUDA come from NVIDIA's apt repository; the CUDA installer is over 4 GB, too big for one FAT32 file.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "NVIDIA's apt repo"
+     },
+     {
+      "icon": "check",
+      "label": "No login needed"
+     },
+     {
+      "icon": "disk",
+      "label": "Installer over 4 GB"
+     },
+     {
+      "icon": "cross",
+      "label": "Too big for FAT32"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Tested in QEMU under SeaBIOS** (6 GB",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The 26.04 entry, tested",
+    "caption": "The 26.04 entry booted Ubuntu's kernel, took an address by DHCP and began downloading the ISO; stopped at 4%.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "SeaBIOS, 6 GB"
+     },
+     {
+      "icon": "gear",
+      "label": "Kernel 7.0.0-30"
+     },
+     {
+      "icon": "network",
+      "label": "10.0.2.15, DHCP"
+     },
+     {
+      "icon": "cloud",
+      "label": "ISO: 4%, stopped"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "netboot.xyz: <https://netboot.xyz>, releases",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "netboot.xyz, too",
+    "caption": "netboot.xyz 3.0.3 is on the stick; Ubuntu is under Linux Network Installs.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "netboot.xyz"
+     },
+     {
+      "icon": "usb",
+      "label": "3.0.3 on the stick"
+     },
+     {
+      "icon": "list",
+      "label": "Linux Network Installs"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "An iPXE script, the command line of Ubuntu's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "An iPXE script",
+    "caption": "dhcp, then the kernel with Ubuntu's command line, then the initrd, then boot.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "dhcp"
+     },
+     {
+      "icon": "gear",
+      "label": "kernel + iso-url"
+     },
+     {
+      "icon": "box",
+      "label": "initrd"
+     },
+     {
+      "icon": "power",
+      "label": "boot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Then, over SSH** (next): tick",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Then, over SSH",
+    "caption": "Install with the OpenSSH server, copy the Mac's key, then NVIDIA's packages and a check.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "OpenSSH server"
+     },
+     {
+      "icon": "key",
+      "label": "ssh-copy-id"
+     },
+     {
+      "icon": "gpu",
+      "label": "Driver 580, CUDA 12.9"
+     },
+     {
+      "icon": "terminal",
+      "label": "nvidia-smi, a sample"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": " byte/sector map of a Copal PC stick",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The stick's first sectors, counted",
+    "caption": "Sector 0 holds boot.img and the table, core.img fills sectors 1 to 302, and the rest of the gap is unused up to 2047.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Sector 0, MBR",
+      "value": 1,
+      "note": "sector 0"
+     },
+     {
+      "label": "core.img",
+      "value": 302,
+      "note": "sectors 1 to 302"
+     },
+     {
+      "label": "Unused",
+      "value": 1745,
+      "note": "sectors 303 to 2047"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "flowchart TD",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two roads, one menu",
+    "caption": "UEFI runs a file; a BIOS runs sector 0, which loads the core from the gap; both read the same grub.cfg.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "UEFI: a file"
+     },
+     {
+      "icon": "disk",
+      "label": "BIOS: sector 0"
+     },
+     {
+      "icon": "list",
+      "label": "One grub.cfg"
+     },
+     {
+      "icon": "gear",
+      "label": "Kernel, initramfs"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**2. Something else may be holding the volume.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Something holds the volume",
+    "caption": "Spotlight or a Finder window holds a new volume; a forced unmount is right only for a disk the build owns.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Spotlight indexes"
+     },
+     {
+      "icon": "eye",
+      "label": "Finder holds it"
+     },
+     {
+      "icon": "cross",
+      "label": "unmountDisk fails"
+     },
+     {
+      "icon": "wrench",
+      "label": "force, if ours"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**3. macOS protects sector 0 of a disk",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A half-done write",
+    "caption": "macOS refuses sector 0 while any partition is mounted, but not sectors 1 onward: the core written, the boot code not.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Sector 0: refused"
+     },
+     {
+      "icon": "check",
+      "label": "Sector 1 on: written"
+     },
+     {
+      "icon": "bug",
+      "label": "Half done"
+     },
+     {
+      "icon": "terminal",
+      "label": "Linux: no such rule"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**4. `/dev/rdiskN`, not `/dev/diskN`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The raw device",
+    "caption": "The r device is unbuffered and takes whole sectors only, so core.img is padded to 512-byte sectors.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "/dev/rdiskN"
+     },
+     {
+      "icon": "cross",
+      "label": "Part of a sector"
+     },
+     {
+      "icon": "box",
+      "label": "Pad to 512 bytes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**5. Who may write the device.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Who may write the device",
+    "caption": "A real stick's node is root's and needs sudo; an attached image is the user's, which is why the image builds never asked.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Stick: root:operator"
+     },
+     {
+      "icon": "key",
+      "label": "sudo to read, write"
+     },
+     {
+      "icon": "disk",
+      "label": "Image: the user's"
+     },
+     {
+      "icon": "check",
+      "label": "No password needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**6. Eject is unmount, then let go",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Eject, safely",
+    "caption": "Eject fails if a volume will not unmount; after sync a forced unmount is safe, before it a stick can hold truncated files.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Eject can fail"
+     },
+     {
+      "icon": "check",
+      "label": "sync first"
+     },
+     {
+      "icon": "wrench",
+      "label": "Then force"
+     },
+     {
+      "icon": "usb",
+      "label": "Pulled early: truncated"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**7. A warning is not a check.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A warning is not a check",
+    "caption": "One warning in a hundred lines scrolled past; the build now reads the code back, writes again, and ends in a box.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "One warning in 100"
+     },
+     {
+      "icon": "search",
+      "label": "Read back"
+     },
+     {
+      "icon": "loop",
+      "label": "Write again"
+     },
+     {
+      "icon": "box",
+      "label": "A box, not scrolled"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**8. A stick can wear out in the middle",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A stick wears out",
+    "caption": "The 64 GB stick went read-only after three writes in a day; the build now refuses a read-only stick by name.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "Written 3 times"
+     },
+     {
+      "icon": "lock",
+      "label": "Media Read-Only: Yes"
+     },
+     {
+      "icon": "search",
+      "label": "probe: read_only"
+     },
+     {
+      "icon": "cross",
+      "label": "Refused by name"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**9. Writing a card from Linux, the first time",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Root's FAT partition",
+    "caption": "The disk layer mounted FAT as root, so the build could not copy; it now mounts with the person's uid and gid.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "FAT mounted as root"
+     },
+     {
+      "icon": "cross",
+      "label": "Copy refused"
+     },
+     {
+      "icon": "person",
+      "label": "uid, gid of person"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The password, about ten times",
+    "caption": "OpenDoas remembers per parent process; the build now runs every step through doas from one process.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "persist: per parent"
+     },
+     {
+      "icon": "terminal",
+      "label": "A new sh per step"
+     },
+     {
+      "icon": "loop",
+      "label": "One process now"
+     },
+     {
+      "icon": "check",
+      "label": "One password"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "If it stops before the GRUB menu, a photo",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read the screen",
+    "caption": "A blinking cursor: sector 0 ran but the core did not load; GRUB and an error: the core ran but could not read partition 1.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "A photo"
+     },
+     {
+      "icon": "terminal",
+      "label": "Blinking cursor"
+     },
+     {
+      "icon": "cross",
+      "label": "GRUB + error"
+     }
+    ]
+   }
+  ]
+ }
+]

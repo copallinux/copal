@@ -1,0 +1,1841 @@
+{
+ "name": "copal-virgl-installer",
+ "category": "copal",
+ "series_title": "Putting virgl Into the Installer",
+ "one_line": "How the hand-built virgl Mesa became the copal virgl command, a stage 17 step and a login script that decides at every login, so every Copal guest whose host offers its GPU draws on it with no hand work.",
+ "prereqs": [
+  "copal-display-refresh",
+  "copal-virgl-hyprland"
+ ],
+ "keywords": [
+  "virgl",
+  "Mesa",
+  "virtio-gpu",
+  "Hyprland",
+  "installer",
+  "login script",
+  "UTM",
+  "make lint"
+ ],
+ "tldr": "The hand-built virgl Mesa that took Hyprland from 22.4 to 2.8 ms a frame is now in Copal's installer: a new copal virgl command builds it into /opt/copal/mesa-virgl, stage 17 runs it on any guest whose host offers VIRGL, and a login script chooses it at every login. The build ran end to end from the tool and the login script was checked both ways; a whole stage 17 on a fresh guest and the root build were not yet run.",
+ "question": "How does the hand fix that put Hyprland on the host's GPU become part of Copal's installer, so that every guest whose host offers virgl gets it with no hand work and every other machine is left as it was?",
+ "summary": "The previous report built Mesa 26.1.6 with the virgl driver into one user's home and selected it with three lines in ~/.profile, which took Hyprland on the bench, an Alpine 3.24.3 aarch64 guest under UTM on an Apple M1 Mac, from 22.4 ms to 2.8 ms a frame and from 71 out-of-order frames to none. This report moves it into the installer. A new POSIX sh program, tools/copal-virgl, is the copal virgl command (status, build, remove) and the only place that knows the Mesa version, its pinned SHA-512, the build options and the packages; copal-prep.sh installs it and writes a login script; stage 17 builds the prefix on a virgl guest after the Mesa drivers; and make lint fails when the copy embedded in copal-prep.sh drifts from the tool. The prefix moves to /opt/copal/mesa-virgl, shared by every user and the tty1 autologin. Three tests carry the decisions: VIRGL is offered when bit 0 of the virtio-gpu feature string is 1 (the bench's begins 1100); a Mesa has virgl when its libgallium holds virgl_bind_blend_state, because Alpine's holds only one string that begins with virgl and an underscore, and the prefix's hundreds; and the prefix is whole when it has both its driver file and such a library. The login script was run both ways in an empty environment: with the prefix it set the three library paths, without it only QT_QUICK_BACKEND=software. The build, run end to end from a copy of the tool as the user, exited 0 and left a 23 MB prefix whose libgallium is 21,703,488 bytes, the hand build's size; a second build did nothing. It took 39 seconds only because ccache held every object; a fresh guest should expect nine to ten minutes. Lint passes up to shell-lint, which stops on two older warnings. A whole stage 17 on a fresh guest and the root build were not yet run.",
+ "passes": [
+  {
+   "text": "Some computers live inside another computer. Ours lives inside a Mac, and it was drawing every picture on its screen by hand, slowly, because it did not know how to borrow the Mac's own drawing helper. In the last report, someone taught one little computer to borrow it, by hand, and its pictures became fast. This report writes that lesson into the book of instructions that builds every little computer. Now the builder asks: is the Mac offering its helper? If yes, it makes the special drawing kit and puts it where everyone on that computer can share it. Each time someone logs in, the computer asks again: is the helper offered, and is the kit there? If both answers are yes, it draws with the helper. If not, it draws by hand, as before, and nothing breaks.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "From one hand fix to every guest",
+     "caption": "The big picture: a guest inside the Mac drew by hand until it borrowed the Mac's GPU; now the installer teaches every guest the same.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "A guest inside the Mac"
+      },
+      {
+       "icon": "cpu",
+       "label": "It drew by hand, slowly"
+      },
+      {
+       "icon": "wrench",
+       "label": "Taught once, by hand"
+      },
+      {
+       "icon": "book",
+       "label": "Now in the installer"
+      },
+      {
+       "icon": "gpu",
+       "label": "Every guest borrows the GPU"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Each login asks two questions",
+     "caption": "A second picture: at every login the guest checks the host's offer and the built kit, and uses the GPU only when both are there.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "Someone logs in"
+      },
+      {
+       "icon": "eye",
+       "label": "Is the helper offered?"
+      },
+      {
+       "icon": "box",
+       "label": "Is the kit built?"
+      },
+      {
+       "icon": "gpu",
+       "label": "Both yes: the Mac's GPU"
+      },
+      {
+       "icon": "cpu",
+       "label": "Else: by hand, as before"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Copal builds a machine in numbered stages, all written in one installer script, copal-prep.sh. On a virtual machine under UTM, the Mac can offer its GPU through virgl, but Alpine's Mesa, the graphics library, comes without the virgl driver, so the desktop, Hyprland, drew every frame on the CPU. The previous report built Mesa with virgl by hand into one user's home folder, and a frame's render time fell from 22.4 to 2.8 milliseconds. This report turns that into code. A new command, copal virgl, reports, builds and removes a shared prefix in /opt. Stage 17, the Hyprland stage, calls it on any virtio-gpu guest, and it builds only where VIRGL is offered. A login script then chooses the new Mesa at each login when the offer and the build are both there. make lint checks that the copy inside the installer matches the tool. A Pi or a PC is untouched.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the virgl code, and for what",
+     "caption": "UML use cases, the outside: the user, stage 17, the login shell and make lint, and what each uses the new virgl code for.",
+     "system": "virgl in Copal's installer",
+     "actors": [
+      {
+       "id": "user",
+       "label": "The user",
+       "side": "left"
+      },
+      {
+       "id": "st17",
+       "label": "Stage 17",
+       "side": "left"
+      },
+      {
+       "id": "login",
+       "label": "The login shell",
+       "side": "right"
+      },
+      {
+       "id": "lint",
+       "label": "make lint",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "status",
+       "label": "Read copal virgl"
+      },
+      {
+       "id": "build",
+       "label": "Build the prefix"
+      },
+      {
+       "id": "remove",
+       "label": "Remove the prefix"
+      },
+      {
+       "id": "pick",
+       "label": "Choose the Mesa"
+      },
+      {
+       "id": "check",
+       "label": "Check the embedded copy"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "status"
+      ],
+      [
+       "user",
+       "build"
+      ],
+      [
+       "user",
+       "remove"
+      ],
+      [
+       "st17",
+       "build"
+      ],
+      [
+       "login",
+       "pick"
+      ],
+      [
+       "lint",
+       "check"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From the installer to the desktop",
+     "caption": "UML activity, one level in: from the installer's run to the desktop, with the host's offer as the one decision.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal-init runs",
+       "kind": "start"
+      },
+      {
+       "id": "st1",
+       "label": "Stage 1: login script",
+       "kind": "action"
+      },
+      {
+       "id": "st17",
+       "label": "Stage 17: Mesa drivers",
+       "kind": "action"
+      },
+      {
+       "id": "off",
+       "label": "VIRGL offered?",
+       "kind": "decision"
+      },
+      {
+       "id": "build",
+       "label": "Build the prefix",
+       "sub": "about ten minutes",
+       "kind": "action"
+      },
+      {
+       "id": "login",
+       "label": "Log in: script decides",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Desktop drawn",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "st1"
+      },
+      {
+       "from": "st1",
+       "to": "st17"
+      },
+      {
+       "from": "st17",
+       "to": "off"
+      },
+      {
+       "from": "off",
+       "to": "build",
+       "label": "yes"
+      },
+      {
+       "from": "off",
+       "to": "login",
+       "label": "no"
+      },
+      {
+       "from": "build",
+       "to": "login"
+      },
+      {
+       "from": "login",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Three tests decide. The offer is v = f₀, where f is the feature string sysfs prints for the device bound to virtio_gpu, bit 0 first, and f₀, its first character, is VIRTIO_GPU_F_VIRGL; the bench's begins 1100, so v = 1. A Mesa's virgl is proven by its libgallium, not its file names: Alpine's holds one string that begins with virgl and an underscore, the prefix's hundreds, so the tool searches for virgl_bind_blend_state. At each login the script computes G = v × p, where p is 1 when the prefix's virtio_gpu_dri.so is readable, and G = 1 means the host's GPU: it prepends the prefix to LD_LIBRARY_PATH and sets LIBGL_DRIVERS_PATH and GBM_BACKENDS_PATH. The build runs ninja with j = n − 1 jobs, where n is nproc, installs into a DESTDIR and swaps the prefix in with one mv. From the tool it exited 0 with a 23 MB prefix whose libgallium is 21,703,488 bytes, the hand build's size.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts, and what each hands the next",
+     "caption": "UML components, two levels in: the installer, the tool, the host's feature bits, the prefix, the login script and Hyprland.",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "the installer"
+      },
+      {
+       "id": "tool",
+       "label": "copal virgl",
+       "sub": "the new tool"
+      },
+      {
+       "id": "sysfs",
+       "label": "sysfs features",
+       "sub": "bit 0: VIRGL"
+      },
+      {
+       "id": "prefix",
+       "label": "The prefix",
+       "sub": "in /opt/copal"
+      },
+      {
+       "id": "login",
+       "label": "Login script",
+       "sub": "/etc/profile.d"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "on the GPU"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "login",
+       "label": "writes"
+      },
+      {
+       "from": "tool",
+       "to": "prefix",
+       "label": "builds"
+      },
+      {
+       "from": "sysfs",
+       "to": "login",
+       "label": "bit 0"
+      },
+      {
+       "from": "prefix",
+       "to": "login",
+       "label": "driver"
+      },
+      {
+       "from": "login",
+       "to": "hypr",
+       "label": "exports"
+      }
+     ],
+     "formulas": [
+      [
+       "v = f₀",
+       "offered: bit 0 of the virtio-gpu features"
+      ],
+      [
+       "G = v × p",
+       "the GPU at login: offered, and the driver there"
+      ],
+      [
+       "j = n − 1",
+       "ninja's jobs, where n is nproc"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One build, in order",
+     "caption": "UML sequence, the innermost level: stage 17 asks the tool to build; the tool reads the offer, builds, swaps the prefix in, and cleans up.",
+     "lifelines": [
+      {
+       "id": "st17",
+       "label": "Stage 17"
+      },
+      {
+       "id": "tool",
+       "label": "copal virgl"
+      },
+      {
+       "id": "sysfs",
+       "label": "sysfs"
+      },
+      {
+       "id": "apk",
+       "label": "apk"
+      },
+      {
+       "id": "ninja",
+       "label": "meson, ninja"
+      }
+     ],
+     "messages": [
+      {
+       "from": "st17",
+       "to": "tool",
+       "label": "build --if-offered"
+      },
+      {
+       "from": "tool",
+       "to": "sysfs",
+       "label": "features: bit 0?"
+      },
+      {
+       "from": "sysfs",
+       "to": "tool",
+       "label": "1: VIRGL",
+       "reply": true
+      },
+      {
+       "from": "tool",
+       "to": "apk",
+       "label": "add the virtual package"
+      },
+      {
+       "from": "tool",
+       "to": "ninja",
+       "label": "build, DESTDIR install"
+      },
+      {
+       "from": "ninja",
+       "to": "tool",
+       "label": "staged prefix",
+       "reply": true
+      },
+      {
+       "from": "tool",
+       "to": "st17",
+       "label": "installed: one mv",
+       "reply": true
+      },
+      {
+       "from": "tool",
+       "to": "apk",
+       "label": "del, at exit (trap)"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Every check ran on the bench, an Alpine 3.24.3 aarch64 guest under UTM on an Apple M1 Mac whose virtio-gpu offers VIRGL, on 30 November 2026. make lint was run, and because shell-lint stops it, the new drift check was run by hand. The login script was extracted from copal-prep.sh and sourced in an empty environment (env -i), once with a prefix present, the hand-built one with its path substituted, and once with none. The build was run end to end as the user, from a copy of tools/copal-virgl that pointed PREFIX, WORK and LOG into the session's scratch directory and dropped the root check, apk add and apk del; then copal virgl read the result, and build was run a second time.",
+  "table": {
+   "head": [
+    "Check (bench, 30 November)",
+    "Result"
+   ],
+   "rows": [
+    [
+     "make lint",
+     "passes every step up to shell-lint; two older warnings, lines 1070 and 39212"
+    ],
+    [
+     "Embedded scripts under busybox sh",
+     "58 parse; shellcheck clean on the tool and the login script"
+    ],
+    [
+     "Login script, prefix present",
+     "LD_LIBRARY_PATH, LIBGL_DRIVERS_PATH, GBM_BACKENDS_PATH set to the prefix; QT_QUICK_BACKEND=software"
+    ],
+    [
+     "Login script, prefix absent",
+     "QT_QUICK_BACKEND=software only, as the old file"
+    ],
+    [
+     "Build from the tool",
+     "exit status 0; sha512 matched; prefix of VERSION and lib/ only, 23 MB"
+    ],
+    [
+     "libgallium-26.1.6.so",
+     "21,703,488 bytes, the same size as the hand build's; virgl_bind_blend_state present"
+    ],
+    [
+     "Build time",
+     "39 s, every object in ccache; a fresh guest: nine to ten minutes"
+    ],
+    [
+     "build a second time",
+     "\"Mesa 26.1.6 with virgl is already in …\", nothing done"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Render time a frame, before and after virgl",
+    "caption": "Test data from the previous report: Hyprland's render time a frame on the CPU and on the host's GPU, the gain the installer now brings.",
+    "unit": "ms",
+    "bars": [
+     {
+      "label": "llvmpipe, the CPU",
+      "value": 22.4
+     },
+     {
+      "label": "virgl, the host's GPU",
+      "value": 2.8
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Build time: a warm cache against a fresh build",
+    "caption": "Test data: the build from the tool took 39 seconds because every object was cached; a fresh guest should expect the hand build's nine minutes.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "This run, ccache warm",
+      "value": 39
+     },
+     {
+      "label": "Hand build, fresh",
+      "value": 540,
+      "note": "about nine minutes"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation, and the report runs no model forward. Fig. T1 is a replay of the two render times the Abstract quotes from the previous report, 22.4 and 2.8 milliseconds a frame. Fig. T2 is a replay of Section IV.C's measured build time, 39 seconds with every object already in ccache, beside the nine minutes, 540 seconds, that the previous report measured for the hand build and that Section IV.C says a fresh guest should expect."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five aims for the installer",
+     "caption": "The big picture: the five objectives, from a guest that gets the GPU with no question to the day Alpine ships virgl itself.",
+     "panels": [
+      {
+       "icon": "gpu",
+       "label": "Offered: stage 17 builds it"
+      },
+      {
+       "icon": "check",
+       "label": "Every other machine untouched"
+      },
+      {
+       "icon": "key",
+       "label": "Decided at each login"
+      },
+      {
+       "icon": "wrench",
+       "label": "Build tools leave"
+      },
+      {
+       "icon": "flag",
+       "label": "Alpine ships it: step aside"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Either half undoes it",
+     "caption": "UML states: the prefix is used only at a login with both halves, and removing either half returns the machine to llvmpipe.",
+     "states": [
+      {
+       "id": "sys",
+       "label": "System Mesa, llvmpipe",
+       "initial": true
+      },
+      {
+       "id": "built",
+       "label": "Prefix built, not in use"
+      },
+      {
+       "id": "gpu",
+       "label": "Drawing on the host's GPU"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "sys",
+       "to": "built",
+       "label": "build"
+      },
+      {
+       "from": "built",
+       "to": "gpu",
+       "label": "login, VIRGL"
+      },
+      {
+       "from": "gpu",
+       "to": "built",
+       "label": "login, no VIRGL"
+      },
+      {
+       "from": "built",
+       "to": "sys",
+       "label": "remove"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. The hand fix, and what each step becomes",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Each hand step becomes code",
+     "caption": "The big picture: each hand step of the previous report becomes code: the tools, the checksum, the prefix, the exports and the check.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Tools: one virtual package"
+      },
+      {
+       "icon": "lock",
+       "label": "Checksum pinned, checked"
+      },
+      {
+       "icon": "disk",
+       "label": "Prefix in /opt, staged"
+      },
+      {
+       "icon": "document",
+       "label": "Exports: /etc/profile.d"
+      },
+      {
+       "icon": "terminal",
+       "label": "Check: copal virgl"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The hand steps, as one command",
+     "caption": "UML activity, one level in: the previous report's hand steps, run in order by one command, with the checksum as the gate.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal virgl build",
+       "kind": "start"
+      },
+      {
+       "id": "add",
+       "label": "apk add --virtual",
+       "kind": "action"
+      },
+      {
+       "id": "get",
+       "label": "Download Mesa",
+       "sub": "26.1.6",
+       "kind": "action"
+      },
+      {
+       "id": "sum",
+       "label": "sha512 matches?",
+       "kind": "decision"
+      },
+      {
+       "id": "ninja",
+       "label": "meson, ninja",
+       "kind": "action"
+      },
+      {
+       "id": "mv",
+       "label": "Stage, then one mv",
+       "sub": "DESTDIR",
+       "kind": "action"
+      },
+      {
+       "id": "del",
+       "label": "apk del, work tree gone",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "add"
+      },
+      {
+       "from": "add",
+       "to": "get"
+      },
+      {
+       "from": "get",
+       "to": "sum"
+      },
+      {
+       "from": "sum",
+       "to": "ninja",
+       "label": "yes"
+      },
+      {
+       "from": "sum",
+       "to": "del",
+       "label": "no: stop"
+      },
+      {
+       "from": "ninja",
+       "to": "mv"
+      },
+      {
+       "from": "mv",
+       "to": "del"
+      },
+      {
+       "from": "del",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. The changes, file by file",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Four files: three changed, one new",
+     "caption": "UML components, two levels in: the new tool, the installer script with two functions changed, the stage 17 playbook and the Makefile.",
+     "parts": [
+      {
+       "id": "tool",
+       "label": "copal-virgl",
+       "sub": "new: the tool"
+      },
+      {
+       "id": "make",
+       "label": "Makefile",
+       "sub": "make sync-virgl"
+      },
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "two functions"
+      },
+      {
+       "id": "play",
+       "label": "Stage 17 playbook",
+       "sub": "the new step"
+      },
+      {
+       "id": "bin",
+       "label": "The installed guest",
+       "sub": "copal virgl, login"
+      }
+     ],
+     "links": [
+      {
+       "from": "tool",
+       "to": "make",
+       "label": "copied by"
+      },
+      {
+       "from": "make",
+       "to": "prep",
+       "label": "embeds"
+      },
+      {
+       "from": "play",
+       "to": "prep",
+       "label": "synced into"
+      },
+      {
+       "from": "prep",
+       "to": "bin",
+       "label": "installs"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who runs the new code",
+     "caption": "UML use cases: the installer's front door, stage 17, the user and make, and what each uses the changed files for.",
+     "system": "Copal's installer",
+     "actors": [
+      {
+       "id": "init",
+       "label": "copal-init",
+       "side": "left"
+      },
+      {
+       "id": "st17",
+       "label": "Stage 17",
+       "side": "left"
+      },
+      {
+       "id": "user",
+       "label": "The user",
+       "side": "right"
+      },
+      {
+       "id": "make",
+       "label": "make",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "door",
+       "label": "Write the copal command"
+      },
+      {
+       "id": "gfx",
+       "label": "Write the login script"
+      },
+      {
+       "id": "build",
+       "label": "Build the prefix"
+      },
+      {
+       "id": "run",
+       "label": "Run copal virgl"
+      },
+      {
+       "id": "sync",
+       "label": "Sync and lint the copy"
+      }
+     ],
+     "links": [
+      [
+       "init",
+       "door"
+      ],
+      [
+       "init",
+       "gfx"
+      ],
+      [
+       "st17",
+       "gfx"
+      ],
+      [
+       "st17",
+       "build"
+      ],
+      [
+       "user",
+       "run"
+      ],
+      [
+       "make",
+       "sync"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. `tools/copal-virgl` (new)",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The one place that knows",
+     "caption": "UML components: the tool reads the host's offer and the library's symbols, checks the pinned tarball, and builds or removes the prefix.",
+     "parts": [
+      {
+       "id": "sysfs",
+       "label": "sysfs features",
+       "sub": "bit 0: VIRGL"
+      },
+      {
+       "id": "lib",
+       "label": "libgallium",
+       "sub": "virgl_ symbols"
+      },
+      {
+       "id": "tar",
+       "label": "Mesa tarball",
+       "sub": "sha512 pinned"
+      },
+      {
+       "id": "tool",
+       "label": "copal virgl",
+       "sub": "three verbs"
+      },
+      {
+       "id": "prefix",
+       "label": "The prefix",
+       "sub": "in /opt/copal"
+      }
+     ],
+     "links": [
+      {
+       "from": "sysfs",
+       "to": "tool",
+       "label": "offered?"
+      },
+      {
+       "from": "lib",
+       "to": "tool",
+       "label": "has virgl?"
+      },
+      {
+       "from": "tar",
+       "to": "tool",
+       "label": "checked"
+      },
+      {
+       "from": "tool",
+       "to": "prefix",
+       "label": "builds"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. `copal-prep.sh`: `configure_vm_graphics_env`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The login script, at every login",
+     "caption": "UML activity: at each login the script uses the prefix only when it is there and the host offers VIRGL; the Qt line stays either way.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A login",
+       "kind": "start"
+      },
+      {
+       "id": "p",
+       "label": "Prefix driver there?",
+       "kind": "decision"
+      },
+      {
+       "id": "v",
+       "label": "VIRGL bit is 1?",
+       "kind": "decision"
+      },
+      {
+       "id": "gpu",
+       "label": "Three exports",
+       "sub": "to the prefix",
+       "kind": "action"
+      },
+      {
+       "id": "sys",
+       "label": "System Mesa",
+       "sub": "as before",
+       "kind": "action"
+      },
+      {
+       "id": "qt",
+       "label": "Qt: software backend",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Shell ready",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "v",
+       "label": "yes"
+      },
+      {
+       "from": "p",
+       "to": "sys",
+       "label": "no"
+      },
+      {
+       "from": "v",
+       "to": "gpu",
+       "label": "yes"
+      },
+      {
+       "from": "v",
+       "to": "sys",
+       "label": "no"
+      },
+      {
+       "from": "gpu",
+       "to": "qt"
+      },
+      {
+       "from": "sys",
+       "to": "qt"
+      },
+      {
+       "from": "qt",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. `copal-prep.sh`: `install_frontdoor`",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The front door, rewritten at each run",
+     "caption": "UML sequence: each run of the installer writes the copal command with its new verb and moves the tool into place.",
+     "lifelines": [
+      {
+       "id": "init",
+       "label": "copal-init"
+      },
+      {
+       "id": "door",
+       "label": "install_frontdoor"
+      },
+      {
+       "id": "bin",
+       "label": "/usr/local/bin"
+      },
+      {
+       "id": "user",
+       "label": "The user"
+      }
+     ],
+     "messages": [
+      {
+       "from": "init",
+       "to": "door",
+       "label": "runs"
+      },
+      {
+       "from": "door",
+       "to": "bin",
+       "label": "copal, with virgl"
+      },
+      {
+       "from": "door",
+       "to": "bin",
+       "label": "copal-virgl.new"
+      },
+      {
+       "from": "door",
+       "to": "bin",
+       "label": "chmod, mv -f"
+      },
+      {
+       "from": "user",
+       "to": "bin",
+       "label": "copal virgl"
+      },
+      {
+       "from": "bin",
+       "to": "user",
+       "label": "exec copal-virgl",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. `playbooks/Stages/17-stage-hyprland.sh`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Stage 17's new step",
+     "caption": "UML activity: after the Mesa drivers, a virtio-gpu guest rewrites its login script and builds if offered; a failure only warns.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Mesa drivers installed",
+       "kind": "start"
+      },
+      {
+       "id": "g",
+       "label": "virtio-gpu guest?",
+       "kind": "decision"
+      },
+      {
+       "id": "gfx",
+       "label": "Rewrite login script",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "build --if-offered",
+       "kind": "action"
+      },
+      {
+       "id": "ok",
+       "label": "Build failed?",
+       "kind": "decision"
+      },
+      {
+       "id": "warn",
+       "label": "Warn: stays on llvmpipe",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Stage carries on",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "gfx",
+       "label": "yes"
+      },
+      {
+       "from": "g",
+       "to": "e",
+       "label": "no: Pi, PC"
+      },
+      {
+       "from": "gfx",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "ok"
+      },
+      {
+       "from": "ok",
+       "to": "warn",
+       "label": "yes"
+      },
+      {
+       "from": "ok",
+       "to": "e",
+       "label": "no"
+      },
+      {
+       "from": "warn",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. `Makefile`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The drift check in make lint",
+     "caption": "UML activity: make lint takes the embedded copy out, parses it, and fails unless it matches the tool byte for byte.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "make lint",
+       "kind": "start"
+      },
+      {
+       "id": "x",
+       "label": "Extract the heredoc",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "Parse with\nsh -n",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Same as the tool?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Lint goes on",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "Fail: make sync-virgl",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Lint done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "x"
+      },
+      {
+       "from": "x",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three checks done, two runs open",
+     "caption": "The big picture: the lint, the login script and the build were checked on the bench; a fresh stage 17 and a root build were not yet run.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Lint: up to shell-lint"
+      },
+      {
+       "icon": "check",
+       "label": "Login script: both ways"
+      },
+      {
+       "icon": "check",
+       "label": "Build: end to end"
+      },
+      {
+       "icon": "clock",
+       "label": "Open: a fresh stage 17"
+      },
+      {
+       "icon": "clock",
+       "label": "Open: the root build"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "What the build leaves on disk",
+     "caption": "Test data: the work tree the trap removes, against the installed prefix and the graphics library that is most of it.",
+     "unit": "MB",
+     "bars": [
+      {
+       "label": "Work tree, while building",
+       "value": 530,
+       "note": "removed by the trap"
+      },
+      {
+       "label": "Installed prefix",
+       "value": 23
+      },
+      {
+       "label": "libgallium in it",
+       "value": 21.7,
+       "note": "21,703,488 bytes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Lint",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The lint, step by step",
+     "caption": "The lint passes up to shell-lint, which stops on two older warnings; the drift check, run by hand, found the copy equal to the tool.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Passes up to shell-lint"
+      },
+      {
+       "icon": "bug",
+       "label": "Two older warnings"
+      },
+      {
+       "icon": "search",
+       "label": "Drift check, by hand: equal"
+      },
+      {
+       "icon": "terminal",
+       "label": "58 scripts parse"
+      },
+      {
+       "icon": "check",
+       "label": "shellcheck: clean"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The login script, both ways",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The login script, both ways",
+     "caption": "With the prefix present, the script set the three library paths to it; with the prefix absent, only the Qt line, as the old file did.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "Prefix present"
+      },
+      {
+       "icon": "gpu",
+       "label": "Three paths to the prefix"
+      },
+      {
+       "icon": "cross",
+       "label": "Prefix absent"
+      },
+      {
+       "icon": "cpu",
+       "label": "The Qt line only"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The build, end to end from the tool",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The build, run from a copy of the tool",
+     "caption": "The big picture of the test: a copy of the tool, run as the user into a scratch directory, exited cleanly, and a second build did nothing.",
+     "panels": [
+      {
+       "icon": "code",
+       "label": "A copy of the tool"
+      },
+      {
+       "icon": "person",
+       "label": "Run as the user"
+      },
+      {
+       "icon": "disk",
+       "label": "Paths in scratch"
+      },
+      {
+       "icon": "check",
+       "label": "Exit status 0"
+      },
+      {
+       "icon": "loop",
+       "label": "Second build: nothing done"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four questions the design answers",
+     "caption": "The big picture: where to build, how versions drift, what the prefix leaves out, and what happens when Alpine ships virgl.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "Why build on the guest"
+      },
+      {
+       "icon": "loop",
+       "label": "Version drift"
+      },
+      {
+       "icon": "cross",
+       "label": "What it does not cover"
+      },
+      {
+       "icon": "flag",
+       "label": "When Alpine ships virgl"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The prefix's life",
+     "caption": "UML states: the prefix falls behind at an upgrade until a bump and a rebuild, and steps aside once Alpine ships virgl.",
+     "states": [
+      {
+       "id": "cur",
+       "label": "Prefix current",
+       "initial": true
+      },
+      {
+       "id": "old",
+       "label": "Behind the system Mesa"
+      },
+      {
+       "id": "alp",
+       "label": "Alpine has virgl"
+      },
+      {
+       "id": "gone",
+       "label": "Prefix removed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "cur",
+       "to": "old",
+       "label": "apk upgrade"
+      },
+      {
+       "from": "old",
+       "to": "cur",
+       "label": "bump, rebuild"
+      },
+      {
+       "from": "cur",
+       "to": "alp",
+       "label": "Alpine ships virgl"
+      },
+      {
+       "from": "alp",
+       "to": "gone",
+       "label": "copal virgl remove"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Why build on the guest",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Build on the guest, not ship a binary",
+     "caption": "A pre-built prefix would save about ten minutes, but building on the guest keeps binaries out of the repository and uses the source Alpine audited.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Pre-built: ten minutes saved"
+      },
+      {
+       "icon": "cross",
+       "label": "But binaries in the repository"
+      },
+      {
+       "icon": "lock",
+       "label": "Alpine's own sha512"
+      },
+      {
+       "icon": "globe",
+       "label": "Needs the network anyway"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Version drift",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A prefix that cannot break",
+     "caption": "The prefix carries its own four libraries of one release, so an upgrade cannot break it; it only falls behind until two lines are bumped.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Its own four libraries"
+      },
+      {
+       "icon": "check",
+       "label": "apk upgrade: no break"
+      },
+      {
+       "icon": "clock",
+       "label": "But an older Mesa"
+      },
+      {
+       "icon": "wrench",
+       "label": "Bump two lines, rebuild"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What the prefix does not cover",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the prefix leaves out",
+     "caption": "Desktop OpenGL still stops at 2.1, the prefix falls back to softpipe, and the Super Micro server is not touched at all.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Desktop OpenGL: 2.1"
+      },
+      {
+       "icon": "gear",
+       "label": "Its fallback: softpipe"
+      },
+      {
+       "icon": "cpu",
+       "label": "Elsewhere: llvmpipe"
+      },
+      {
+       "icon": "server",
+       "label": "Super Micro: untouched"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. When Alpine ships virgl",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The day Alpine ships virgl",
+     "caption": "UML activity: when Alpine's own Mesa has virgl, the build has nothing to do, and removing the prefix is the clean-up.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal virgl build",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Alpine's Mesa has virgl?",
+       "kind": "decision"
+      },
+      {
+       "id": "n",
+       "label": "Nothing to build",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "copal virgl remove",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "Build the prefix",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "yes"
+      },
+      {
+       "from": "n",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      },
+      {
+       "from": "d",
+       "to": "b",
+       "label": "no"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What is left to run",
+     "caption": "The big picture: four open runs, from the root build on the bench to the previous report's tests, and the way to bump Mesa.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Root build on the bench"
+      },
+      {
+       "icon": "gpu",
+       "label": "Stage 17 on a rebuilt VM"
+      },
+      {
+       "icon": "cross",
+       "label": "A guest without VIRGL"
+      },
+      {
+       "icon": "star",
+       "label": "The older open tests"
+      },
+      {
+       "icon": "key",
+       "label": "Bumping Mesa"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Which machine runs which test",
+     "caption": "UML use cases: the bench, a rebuilt VM, a guest without VIRGL and Alpine's package recipe, and what each test asks of them.",
+     "system": "The open runs",
+     "actors": [
+      {
+       "id": "bench",
+       "label": "The bench",
+       "side": "left"
+      },
+      {
+       "id": "vm",
+       "label": "A rebuilt VM",
+       "side": "left"
+      },
+      {
+       "id": "novirgl",
+       "label": "A guest without VIRGL",
+       "side": "right"
+      },
+      {
+       "id": "alpine",
+       "label": "Alpine's APKBUILD",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "root",
+       "label": "Root build, log in again"
+      },
+      {
+       "id": "old",
+       "label": "MuseScore, cm_enabled"
+      },
+      {
+       "id": "st17",
+       "label": "Stage 17 builds it"
+      },
+      {
+       "id": "quiet",
+       "label": "Says without VIRGL"
+      },
+      {
+       "id": "bump",
+       "label": "Version and sha512"
+      }
+     ],
+     "links": [
+      [
+       "bench",
+       "root"
+      ],
+      [
+       "bench",
+       "old"
+      ],
+      [
+       "vm",
+       "st17"
+      ],
+      [
+       "novirgl",
+       "quiet"
+      ],
+      [
+       "alpine",
+       "bump"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Open runs",
+   "after": "**The previous report's open tests**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The root build on the bench, in order",
+     "caption": "UML activity: update the installer, rerun stage 1, build as root, log in again, then remove the hand fix; the stage 1 run later cost the keyboard (see the update).",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal -U --from",
+       "kind": "start"
+      },
+      {
+       "id": "st1",
+       "label": "copal --stage 1 --auto",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "copal virgl build",
+       "kind": "action"
+      },
+      {
+       "id": "l",
+       "label": "Log out, log in",
+       "kind": "action"
+      },
+      {
+       "id": "p",
+       "label": "~/.profile lines win",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Restore ~/.profile",
+       "sub": ".profile.before-virgl",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "On the prefix",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "st1"
+      },
+      {
+       "from": "st1",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Bumping Mesa",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Bumping Mesa, in order",
+     "caption": "UML activity: read the version and checksum from Alpine, set both in the tool, sync and commit, then update and rebuild each guest.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Read Alpine's APKBUILD",
+       "kind": "start"
+      },
+      {
+       "id": "set",
+       "label": "Set version and sha512",
+       "kind": "action"
+      },
+      {
+       "id": "sync",
+       "label": "make sync-virgl",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Commit",
+       "kind": "action"
+      },
+      {
+       "id": "u",
+       "label": "copal -U on each guest",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "doas copal virgl build",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Guest on the new Mesa",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "set"
+      },
+      {
+       "from": "set",
+       "to": "sync"
+      },
+      {
+       "from": "sync",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "u"
+      },
+      {
+       "from": "u",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "Four files change and one is new:",
+   "note": "the table below names four files in all, not five: copal-prep.sh, in two rows, the stage 17 playbook and the Makefile change, and tools/copal-virgl is new. Three files change and one is new."
+  },
+  {
+   "find": "changed in five lines:",
+   "note": "the list names six changes: PREFIX, WORK and LOG, which tools/copal-virgl sets on three lines; the root check; apk add; and apk del. And in Section III.A's listing apk del stands inside the trap line, so with apk del dropped, the trap did not run exactly as written, as the next paragraph says it did."
+  },
+  {
+   "find": "`lib/dri/virtio_gpu_dri.so` present; 23 MB",
+   "note": "Section III.A's transcript shows the root build reporting the installed prefix as 25M, but this run, the one build made from the tool, measured 23 MB; and the Abstract and Section VI.A say the root build had not yet been run, so 25M is not a size the report measured."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "On the bench, `/sys/bus/virtio/devices/virtio1/features`",
+   "done": "the first test: the host's offer",
+   "next": "the second: does Alpine's Mesa have virgl",
+   "icon": "search"
+  },
+  {
+   "after": "**Is the prefix there and whole?**",
+   "done": "the three tests that make the decisions",
+   "next": "the build, and the reason for each line",
+   "icon": "wrench"
+  },
+  {
+   "after": "**Only on a virtio-gpu guest.**",
+   "done": "how stage 17 calls the build",
+   "next": "the machines stage 17 does not reach",
+   "icon": "map"
+  },
+  {
+   "after": "`PREFIX`, `WORK` and `LOG` pointed into",
+   "done": "what the test copy changed",
+   "next": "what ran as written, and what it left",
+   "icon": "check"
+  }
+ ],
+ "update": "Later reports changed parts of this story. On 1 December, *A Late Desktop With No Keyboard* found that the first open run of Section VI.A had done harm: at about 17:00 on 30 November, doas copal --stage 1 --auto re-ran setup-alpine, because --auto answered yes to its question whether to run setup-alpine again, and setup-alpine, which always starts the device manager on mdev and moves to udev only when the answers file names it, left the bench on mdev; after the next boot, Hyprland took no keystrokes, since libinput sees devices only through udev. The installer now writes DEVDOPTS=\"udev\" into answers.txt, and stages 4 and 17 call ensure_udev. That report still found the desktop drawing from the hand build in ~/opt/mesa-virgl and put finishing this installer build first among its optimizations; the commit that added this work to Copal later that day records that stage 17 then built the prefix on the bench, a second run skipped it, and Hyprland drew on the M1. On 5 December, *The Ping-Pong* and *Typing That Runs Backwards on a Server's Console* found the cause of the out-of-order frames that virgl had cured: before 0.57, Hyprland judges a software renderer by the kernel driver's name, so on llvmpipe it commits a frame that is still being drawn. The installer gained copal glfinish for machines that draw in software, such as the server bosporus, whose Matrox has no virgl to offer; for a guest, virgl remains the better fix, and eight times faster."
+}
