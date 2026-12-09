@@ -1,0 +1,2075 @@
+{
+ "name": "copal-display-refresh",
+ "category": "copal",
+ "series_title": "The Display That Does Not Finish Drawing",
+ "one_line": "Why typing on Copal's software-drawn Hyprland desktop lags and leaves stale patches, why no setting or upgrade fixes it, and how a screen recording caught two buffers taking turns on the glass.",
+ "prereqs": [
+  "copal-visual-debugging"
+ ],
+ "keywords": [
+  "Hyprland",
+  "llvmpipe",
+  "frame budget",
+  "damage tracking",
+  "aquamarine",
+  "page flip",
+  "virgl",
+  "Super Micro"
+ ],
+ "tldr": "Copal's desktop lags because Hyprland draws every frame on the CPU through llvmpipe: 22.4 ms of rendering against a 13.3 ms budget at 75 Hz, 31 frames a second, and no setting trims it. A screen recording caught two buffers taking turns on the glass, 71 backward steps in 826 frames; moving Hyprland to the host GPU through virgl took render time to 2.8 ms and the backward steps to 0.",
+ "question": "Why does typing on Copal's Hyprland desktop lag, tear and leave regions stale until the mouse passes over them, and can a setting or an upgrade fix it?",
+ "summary": "On the bench, an Alpine 3.24.3 aarch64 guest under UTM, Hyprland 0.54.3 renders through Mesa's llvmpipe on the CPU, because Alpine's Mesa carries no virgl driver; the same symptoms appeared on a bare-metal Super Micro server. Under a steady load of 20 characters a second, Hyprland's overlay showed 31 frames a second against a 75 Hz output whose budget is 13.3 ms: frames averaged 31.9 ms, rendering 22.4 ms with a variance of 42.5 ms, and the animation clock ticked 20.8 times a second. Blur, shadows, animations and terminal opacity moved the cost both ways with no steady effect, while whole-frame rendering cost 234 % and 232 % of a CPU against baselines of 76 % and 66 %, so partial damage already does its job. The log held 2 refused commits, the signature of aquamarine issue #343. Thirty grim shots inside the guest advanced in order, but two macOS recordings of the UTM window caught the cursor stepping back 53 times in 647 clean frames and 71 times in 826, almost always by 2 characters: two pictures alternating, one about 100 ms behind. Monitor-level damage tracking cost 239 % at 5 frames a second and was withdrawn. The server's display was inferred to be an ASPEED with no 3D engine (it later proved to be a Matrox, also without one; see the update). There is no GPU buffer to enlarge, and the upgrades on offer bring known stalls; the remedies are a real card for the server and virgl for the VM, which on 30 November took render time from 22.4 to 2.8 ms and the backward steps from 71 to 0 in 1,368 frames.",
+ "passes": [
+  {
+   "text": "A computer screen is like a flip book: the computer draws a new page many times a second, and you see them one after another. This computer has no drawing helper, so its main brain draws every page by hand, and it is too slow: when you type, the letters come late. Sometimes it even shows an older page after a newer one, so the letters seem to jump back and forth. And a patch of the screen can stay old until you move the mouse over it, because moving the mouse makes the computer draw that spot again. Making the pictures plainer did not help. The real fix is a drawing helper: the server needs a graphics card, and the little computer inside the Mac can borrow the Mac's own helper, which made it fast and in order.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A flip book drawn by hand",
+     "caption": "The big picture: the main chip draws every page itself, so typing comes late, pages swap back and forth, and the mouse repairs patches.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "You type a letter"
+      },
+      {
+       "icon": "cpu",
+       "label": "The main chip draws every page"
+      },
+      {
+       "icon": "clock",
+       "label": "Each page comes late"
+      },
+      {
+       "icon": "loop",
+       "label": "Old and new pages swap"
+      },
+      {
+       "icon": "eye",
+       "label": "The mouse fixes a patch"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What helps, and what does not",
+     "caption": "Before and after: plainer pictures do not help; a drawing helper, a card for the server or the Mac's own for the VM, does.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Drawn by hand: late"
+      },
+      {
+       "icon": "cross",
+       "label": "Plainer pictures: no help"
+      },
+      {
+       "icon": "gpu",
+       "label": "A drawing helper"
+      },
+      {
+       "icon": "check",
+       "label": "Fast and in order"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The bench is Copal, an Alpine Linux machine running inside UTM on a Mac, and the same symptoms appeared on a bare-metal Super Micro server. Hyprland, the compositor, gathers the windows into one frame; Mesa's llvmpipe paints every pixel of it on the CPU, because Alpine's Mesa has no virgl driver to reach the host's GPU. A terminal printing twenty characters a second was the fixed load. Hyprland's own overlay gave the frame rate and render time, /proc gave its CPU, and its log gave the refused commits; every setting was flipped live with hyprctl, measured and restored. The frames take longer than the screen allows, trimming the desktop's looks does not change that, and there is no GPU buffer to enlarge. A recording of the Mac's window then showed what lateness cannot: the cursor going backwards, two pictures taking turns. The remedies are a real graphics card for the server and virgl for the VM.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the desktop, and for what",
+     "caption": "UML use cases, the outside: the author types and records, the load generator types steadily, and the assistant measures and toggles settings.",
+     "system": "Copal's Hyprland desktop",
+     "actors": [
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "left"
+      },
+      {
+       "id": "typer",
+       "label": "typer.sh",
+       "side": "left"
+      },
+      {
+       "id": "claude",
+       "label": "the AI assistant",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "type",
+       "label": "Type in a terminal"
+      },
+      {
+       "id": "mouse",
+       "label": "Move the mouse"
+      },
+      {
+       "id": "record",
+       "label": "Record the screen"
+      },
+      {
+       "id": "measure",
+       "label": "Measure frames and CPU"
+      },
+      {
+       "id": "toggle",
+       "label": "Toggle a setting live"
+      },
+      {
+       "id": "log",
+       "label": "Read the log"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "type"
+      ],
+      [
+       "author",
+       "mouse"
+      ],
+      [
+       "author",
+       "record"
+      ],
+      [
+       "typer",
+       "type"
+      ],
+      [
+       "claude",
+       "measure"
+      ],
+      [
+       "claude",
+       "toggle"
+      ],
+      [
+       "claude",
+       "log"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a symptom to the remedies",
+     "caption": "UML activity, one level in: a fixed load, the frames measured, the settings tried, the log read, the glass recorded, the remedies ranked.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Lag and stale patches",
+       "kind": "start"
+      },
+      {
+       "id": "load",
+       "label": "Fixed load",
+       "kind": "action",
+       "sub": "20 a second"
+      },
+      {
+       "id": "frame",
+       "label": "Measure the frame",
+       "kind": "action",
+       "sub": "overlay, /proc"
+      },
+      {
+       "id": "set",
+       "label": "Toggle each setting",
+       "kind": "action",
+       "sub": "hyprctl keyword"
+      },
+      {
+       "id": "help",
+       "label": "Does one help?",
+       "kind": "decision"
+      },
+      {
+       "id": "log",
+       "label": "Read the log",
+       "kind": "action",
+       "sub": "refused commits"
+      },
+      {
+       "id": "rec",
+       "label": "Record the glass",
+       "kind": "action",
+       "sub": "about 57 fps"
+      },
+      {
+       "id": "e",
+       "label": "Remedies ranked",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "load"
+      },
+      {
+       "from": "load",
+       "to": "frame"
+      },
+      {
+       "from": "frame",
+       "to": "set"
+      },
+      {
+       "from": "set",
+       "to": "help"
+      },
+      {
+       "from": "help",
+       "to": "log",
+       "label": "no"
+      },
+      {
+       "from": "log",
+       "to": "rec"
+      },
+      {
+       "from": "rec",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "A frame's budget is B = 1000 ÷ f milliseconds, where f is the output's refresh rate: 13.3 ms at 75 Hz. With render time r = 22.4 ms and the overlay's variance v = 42.5 ms, a changed character costs r ÷ B ≈ 1.7 budgets, and (r + v) ÷ B ≈ 4.9 at the variance's edge. Hyprland's CPU is U = Δc ÷ (h × T), where Δc is the change in utime plus stime, h the clock ticks a second and T = 6 s. A step back of s = 2 characters at a typing rate w = 20 characters a second is a lag of s ÷ w = 100 ms; the backward share b ÷ N, with b backward steps among N clean frames, was 53 ÷ 647 = 8.2 % and 71 ÷ 826 = 8.6 %. The stale-patch mechanism, a commit refused during a page flip, was a hypothesis (see the update).",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From the terminal to the glass",
+     "caption": "UML components, two levels in: foot hands a surface to Hyprland, llvmpipe draws it on the CPU, and aquamarine flips dumb buffers toward UTM.",
+     "system": "the bench",
+     "parts": [
+      {
+       "id": "foot",
+       "label": "foot",
+       "sub": "the load"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "compositor"
+      },
+      {
+       "id": "mesa",
+       "label": "Mesa llvmpipe",
+       "sub": "on the CPU"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine 0.12.0",
+       "sub": "atomic commits"
+      },
+      {
+       "id": "kms",
+       "label": "virtio_gpu",
+       "sub": "dumb buffers"
+      },
+      {
+       "id": "utm",
+       "label": "UTM window",
+       "sub": "on the Mac"
+      }
+     ],
+     "links": [
+      {
+       "from": "foot",
+       "to": "hypr"
+      },
+      {
+       "from": "hypr",
+       "to": "mesa",
+       "label": "draw"
+      },
+      {
+       "from": "mesa",
+       "to": "hypr",
+       "label": "frame"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "commit"
+      },
+      {
+       "from": "aq",
+       "to": "kms",
+       "label": "page flip"
+      },
+      {
+       "from": "kms",
+       "to": "utm"
+      }
+     ],
+     "formulas": [
+      [
+       "B = 1000 ÷ f = 13.3 ms",
+       "a frame's budget at f = 75 Hz"
+      ],
+      [
+       "r ÷ B = 22.4 ÷ 13.3 ≈ 1.7",
+       "budgets one changed character costs"
+      ],
+      [
+       "U = Δc ÷ (h × T)",
+       "Hyprland's CPU share over T = 6 s"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Two buffers taking turns on the glass",
+     "caption": "UML sequence, the innermost level: frames are committed in order, yet the older buffer reaches the glass again, 2 characters behind.",
+     "lifelines": [
+      {
+       "id": "foot",
+       "label": "foot"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine"
+      },
+      {
+       "id": "glass",
+       "label": "the glass (UTM)"
+      }
+     ],
+     "messages": [
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "a character: damage"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "commit buffer A"
+      },
+      {
+       "from": "aq",
+       "to": "glass",
+       "label": "flip to A"
+      },
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "the next character"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "commit buffer B"
+      },
+      {
+       "from": "aq",
+       "to": "glass",
+       "label": "flip to B"
+      },
+      {
+       "from": "glass",
+       "to": "aq",
+       "label": "A shown again",
+       "reply": true
+      },
+      {
+       "from": "aq",
+       "to": "hypr",
+       "label": "rarely: commit refused",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "s ÷ w = 2 ÷ 20 = 0.1 s",
+       "the older picture's lag: 100 ms"
+      ],
+      [
+       "b ÷ N = 71 ÷ 826 = 8.6 %",
+       "backward steps among clean frames"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Every number was measured on the bench's live session on 30 November 2026 under one fixed load: a foot window printing 20 characters a second on workspace 3, shown while measuring. Frame rate, frame time and render time were read from Hyprland's debug overlay in a grim capture taken after 4 to 5 s. Hyprland's CPU was read from utime plus stime in /proc/PID/stat over 6 s, after 2 s to settle, in two interleaved rounds without the overlay. Commit failures were counted in the session's hyprland.log. Every setting was changed with hyprctl keyword and restored on exit. Frame order was tested with 30 grim shots 0.15 s apart inside the guest and with two macOS recordings of the UTM window at about 57 frames a second, the cursor found in every frame by eroding the image down to its solid block.",
+  "table": {
+   "head": [
+    "Measured (bench, typing load)",
+    "Value"
+   ],
+   "rows": [
+    [
+     "Frames per second",
+     "31 (output is 75 Hz)"
+    ],
+    [
+     "Average frame time",
+     "31.9 ms, variance 61.8 ms"
+    ],
+    [
+     "Average render time, overlay excluded",
+     "22.4 ms, variance 42.5 ms"
+    ],
+    [
+     "Animation tick",
+     "48.0 ms, 20.8 ticks/s"
+    ],
+    [
+     "Hyprland CPU, baseline then whole frames",
+     "76 % then 234 %; 66 % then 232 %"
+    ],
+    [
+     "Monitor-level damage (level 1)",
+     "5 FPS, 167–191 ms per frame, 239 %"
+    ],
+    [
+     "Backward steps, 09:28 recording (Mesa build running)",
+     "53 of 647 clean frames (8.2 %)"
+    ],
+    [
+     "Backward steps, 09:46 recording (no load)",
+     "71 of 826 clean frames (8.6 %)"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Where a frame's time goes, against its budget",
+    "caption": "Test data: render time, frame time and the animation tick against the 75 Hz frame budget; even a 60 Hz budget is shorter.",
+    "unit": "ms",
+    "bars": [
+     {
+      "label": "Render time",
+      "value": 22.4,
+      "note": "average"
+     },
+     {
+      "label": "Frame time",
+      "value": 31.9,
+      "note": "average"
+     },
+     {
+      "label": "Animation tick",
+      "value": 48.0
+     },
+     {
+      "label": "Budget at 60 Hz",
+      "value": 16.7,
+      "note": "not tried"
+     }
+    ],
+    "ref": {
+     "value": 13.3,
+     "label": "budget at 75 Hz"
+    }
+   },
+   {
+    "kind": "bars",
+    "title": "Backward steps, by what was watched",
+    "caption": "Test data: backward steps of the cursor in two recordings of the glass, none in the guest's own grim shots, and none after virgl.",
+    "unit": "steps",
+    "bars": [
+     {
+      "label": "grim, 30 shots",
+      "value": 0,
+      "note": "in order"
+     },
+     {
+      "label": "09:28 recording",
+      "value": 53,
+      "note": "of 647 frames"
+     },
+     {
+      "label": "09:46 recording",
+      "value": 71,
+      "note": "of 826 frames"
+     },
+     {
+      "label": "After virgl",
+      "value": 0,
+      "note": "of 1,368 frames"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation, and the report runs no model forward. Fig. T1 is a replay of the overlay's measured numbers in Section IV.B's table, set against the frame budget B = 1000 ÷ f computed for f = 75 Hz and, as Section VI.E does, for 60 Hz. Fig. T2 is a replay of the backward steps counted in Section IV.F: the 30 grim shots inside the guest, the two recordings of the UTM window, and the zero in 1,368 frames that the report's outcome note gives for Hyprland on virgl."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five objectives",
+     "caption": "The big picture of Section I: measure the delay, find the layer at fault, weigh settings and upgrades, explain the mouse, leave procedures.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "Put numbers on the delay"
+      },
+      {
+       "icon": "search",
+       "label": "VM, compositor or renderer?"
+      },
+      {
+       "icon": "gear",
+       "label": "A setting or an upgrade?"
+      },
+      {
+       "icon": "eye",
+       "label": "Why the mouse fixes it"
+      },
+      {
+       "icon": "list",
+       "label": "Procedures for both"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Two machines, one set of questions",
+     "caption": "UML use cases of the objective: the same questions are asked of the bench under UTM and of the bare-metal Super Micro.",
+     "system": "the display questions",
+     "actors": [
+      {
+       "id": "bench",
+       "label": "the bench (UTM)",
+       "side": "left"
+      },
+      {
+       "id": "sm",
+       "label": "the Super Micro",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "num",
+       "label": "Measure the delay"
+      },
+      {
+       "id": "layer",
+       "label": "Find the layer at fault"
+      },
+      {
+       "id": "fix",
+       "label": "Try settings, upgrades"
+      },
+      {
+       "id": "proc",
+       "label": "Run the procedures"
+      }
+     ],
+     "links": [
+      [
+       "bench",
+       "num"
+      ],
+      [
+       "bench",
+       "layer"
+      ],
+      [
+       "bench",
+       "fix"
+      ],
+      [
+       "sm",
+       "layer"
+      ],
+      [
+       "bench",
+       "proc"
+      ],
+      [
+       "sm",
+       "proc"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The bench, from terminal to the Mac",
+     "caption": "UML components of Section II: the terminals hand surfaces to Hyprland, llvmpipe draws them, and the virtual card carries the frame to UTM.",
+     "system": "Alpine 3.24.3 aarch64 under UTM",
+     "parts": [
+      {
+       "id": "term",
+       "label": "foot, alacritty, kitty",
+       "sub": "terminals"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "aquamarine 0.12.0"
+      },
+      {
+       "id": "mesa",
+       "label": "Mesa 26.1.6",
+       "sub": "llvmpipe"
+      },
+      {
+       "id": "gpu",
+       "label": "virtio_gpu",
+       "sub": "card0, renderD128"
+      },
+      {
+       "id": "out",
+       "label": "Virtual-1",
+       "sub": "1280x800"
+      }
+     ],
+     "links": [
+      {
+       "from": "term",
+       "to": "hypr",
+       "label": "surfaces"
+      },
+      {
+       "from": "hypr",
+       "to": "mesa",
+       "label": "draw"
+      },
+      {
+       "from": "hypr",
+       "to": "gpu",
+       "label": "commit"
+      },
+      {
+       "from": "gpu",
+       "to": "out",
+       "label": "scan out"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The two machines and the load",
+     "caption": "The materials as a picture: the bench under UTM, the Super Micro not yet probed, and a terminal printing 20 characters a second.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Bench: UTM on a Mac"
+      },
+      {
+       "icon": "server",
+       "label": "Super Micro: not probed"
+      },
+      {
+       "icon": "terminal",
+       "label": "Load: 20 characters a second"
+      },
+      {
+       "icon": "gear",
+       "label": "Settings in force noted"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "One measurement, start to end",
+     "caption": "UML activity of Section III: a setting changed live, workspace 3 shown, a wait to settle, the reading, and a trap that restores it.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Session running",
+       "kind": "start"
+      },
+      {
+       "id": "set",
+       "label": "Change a setting",
+       "kind": "action",
+       "sub": "hyprctl keyword"
+      },
+      {
+       "id": "ws",
+       "label": "Show workspace 3",
+       "kind": "action",
+       "sub": "only what is visible"
+      },
+      {
+       "id": "wait",
+       "label": "Let it settle",
+       "kind": "action",
+       "sub": "2 s"
+      },
+      {
+       "id": "read",
+       "label": "Read CPU or overlay",
+       "kind": "action",
+       "sub": "6 s, or 4 to 5 s"
+      },
+      {
+       "id": "trap",
+       "label": "Restore on exit",
+       "kind": "action",
+       "sub": "a trap"
+      },
+      {
+       "id": "e",
+       "label": "Window closed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "set"
+      },
+      {
+       "from": "set",
+       "to": "ws"
+      },
+      {
+       "from": "ws",
+       "to": "wait"
+      },
+      {
+       "from": "wait",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "trap"
+      },
+      {
+       "from": "trap",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who does what in a measurement",
+     "caption": "UML use cases of the method: the assistant changes and reads, the load generator types, and a trap on exit restores each setting.",
+     "system": "the live session",
+     "actors": [
+      {
+       "id": "claude",
+       "label": "the assistant",
+       "side": "left"
+      },
+      {
+       "id": "typer",
+       "label": "the load generator",
+       "side": "left"
+      },
+      {
+       "id": "trap",
+       "label": "a trap on exit",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "change",
+       "label": "Change a setting"
+      },
+      {
+       "id": "type",
+       "label": "Type 20 a second"
+      },
+      {
+       "id": "read",
+       "label": "Read the numbers"
+      },
+      {
+       "id": "restore",
+       "label": "Restore the setting"
+      }
+     ],
+     "links": [
+      [
+       "claude",
+       "change"
+      ],
+      [
+       "claude",
+       "read"
+      ],
+      [
+       "typer",
+       "type"
+      ],
+      [
+       "trap",
+       "restore"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What was found, outside in",
+     "caption": "The big picture of Section IV: the CPU still renders, frames overrun their budget, the looks barely matter, and two buffers take turns.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Still drawn on the CPU"
+      },
+      {
+       "icon": "clock",
+       "label": "Frames over budget"
+      },
+      {
+       "icon": "gear",
+       "label": "Looks barely matter"
+      },
+      {
+       "icon": "loop",
+       "label": "Two buffers take turns"
+      },
+      {
+       "icon": "server",
+       "label": "Server: inferred"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Where the fault was thought to be",
+     "caption": "UML states of the suspect: the UTM host, then the software renderer once bare metal showed it, then commits and flips (see the update).",
+     "states": [
+      {
+       "id": "utm",
+       "label": "the UTM host",
+       "initial": true
+      },
+      {
+       "id": "render",
+       "label": "the software renderer"
+      },
+      {
+       "id": "flips",
+       "label": "commits and flips",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "utm",
+       "to": "render",
+       "label": "bare metal too"
+      },
+      {
+       "from": "render",
+       "to": "flips",
+       "label": "log, recording"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The renderer is still the CPU",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Still llvmpipe",
+     "caption": "Section IV.A: the log names llvmpipe, Alpine's Mesa has no virgl driver, the library present is a stub, and color management stays off.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Log: Renderer llvmpipe"
+      },
+      {
+       "icon": "cross",
+       "label": "Alpine's Mesa: no virgl"
+      },
+      {
+       "icon": "box",
+       "label": "virgl library: a stub"
+      },
+      {
+       "icon": "gear",
+       "label": "Color management off"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The frame budget, measured",
+   "after": "| Quantity (Hyprland overlay) | Value |",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Shown each second, against the output",
+     "caption": "Section IV.B's overlay: the output refreshes 75 times a second, Hyprland shows 31 frames, and its animation clock ticks 20.8 times.",
+     "unit": "per second",
+     "bars": [
+      {
+       "label": "Output refresh",
+       "value": 75,
+       "note": "74.99 Hz"
+      },
+      {
+       "label": "Frames shown",
+       "value": 31
+      },
+      {
+       "label": "Animation ticks",
+       "value": 20.8,
+       "note": "48.0 ms each"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What the settings buy",
+   "after": "| Setting | Round 1 | Round 2 |",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Hyprland CPU by setting, two rounds",
+     "caption": "Section IV.C: the looks move Hyprland's CPU both ways, while whole frames cost more than three times the baseline in both rounds.",
+     "unit": "% CPU",
+     "bars": [
+      {
+       "label": "baseline, 1",
+       "value": 76
+      },
+      {
+       "label": "baseline, 2",
+       "value": 66
+      },
+      {
+       "label": "blur off, 1",
+       "value": 76
+      },
+      {
+       "label": "blur off, 2",
+       "value": 61
+      },
+      {
+       "label": "shadow off, 1",
+       "value": 92
+      },
+      {
+       "label": "shadow off, 2",
+       "value": 63
+      },
+      {
+       "label": "whole frames, 1",
+       "value": 234
+      },
+      {
+       "label": "whole frames, 2",
+       "value": 232
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Dropped commits",
+   "after": "6  ERR from aquamarine ]: atomic drm",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "A commit refused while a flip is awaited",
+     "caption": "UML sequence of aquamarine issue 343 as Section IV.D reads it: a commit refused during a page flip loses its frame (see the update).",
+     "lifelines": [
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine"
+      },
+      {
+       "id": "kms",
+       "label": "DRM (virtio_gpu)"
+      }
+     ],
+     "messages": [
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "frame n: commit"
+      },
+      {
+       "from": "aq",
+       "to": "kms",
+       "label": "atomic commit, page flip"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "frame n+1: commit"
+      },
+      {
+       "from": "aq",
+       "to": "hypr",
+       "label": "refused: flip awaiting",
+       "reply": true
+      },
+      {
+       "from": "kms",
+       "to": "aq",
+       "label": "flip done",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "frame n+2: commit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Why the mouse repairs the screen (hypothesis)",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "One screen region, by the hypothesis",
+     "caption": "UML states, Section IV.E's hypothesis: a frame lost after its damage is counted stays stale until the cursor passes (see the update).",
+     "states": [
+      {
+       "id": "cur",
+       "label": "current",
+       "initial": true
+      },
+      {
+       "id": "dam",
+       "label": "damaged"
+      },
+      {
+       "id": "lost",
+       "label": "frame lost"
+      },
+      {
+       "id": "stale",
+       "label": "stale on the glass"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "cur",
+       "to": "dam",
+       "label": "keystroke"
+      },
+      {
+       "from": "dam",
+       "to": "cur",
+       "label": "shown"
+      },
+      {
+       "from": "dam",
+       "to": "lost",
+       "label": "refused"
+      },
+      {
+       "from": "lost",
+       "to": "stale",
+       "label": "marked done"
+      },
+      {
+       "from": "stale",
+       "to": "dam",
+       "label": "cursor passes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Frames out of order: two buffers ping-pong on the glass (bench, 30 Nov)",
+   "after": "+2  0  +4  +5  +3  +7",
+   "diagrams": [
+    {
+     "kind": "line",
+     "title": "The cursor's position, frames 536 to 582",
+     "caption": "Section IV.F's excerpt, 0.8 seconds of the recording: each drop is the older picture shown again, two characters behind.",
+     "x_label": "value, in order shown",
+     "y_label": "characters",
+     "series": [
+      {
+       "label": "cursor position",
+       "points": [
+        [
+         1,
+         2
+        ],
+        [
+         2,
+         0
+        ],
+        [
+         3,
+         4
+        ],
+        [
+         4,
+         5
+        ],
+        [
+         5,
+         3
+        ],
+        [
+         6,
+         7
+        ],
+        [
+         7,
+         5
+        ],
+        [
+         8,
+         9
+        ],
+        [
+         9,
+         7
+        ],
+        [
+         10,
+         11
+        ],
+        [
+         11,
+         9
+        ],
+        [
+         12,
+         13
+        ],
+        [
+         13,
+         11
+        ],
+        [
+         14,
+         15
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Monitor-level damage is not usable (bench)",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Hyprland CPU by damage-tracking level",
+     "caption": "Section IV.G: monitor-level damage cost 239 percent at 5 frames a second, against 58 at level 2; whole frames cost 232 in Section IV.C.",
+     "unit": "% CPU",
+     "bars": [
+      {
+       "label": "level 2, damage",
+       "value": 58,
+       "note": "43 FPS"
+      },
+      {
+       "label": "level 1, monitor",
+       "value": 239,
+       "note": "5 FPS"
+      },
+      {
+       "label": "level 0, whole",
+       "value": 232,
+       "note": "Section IV.C"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. The Super Micro (inferred, to be probed)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The server, by inference",
+     "caption": "Section IV.H's inference: a display chip with no 3D engine leaves Mesa on llvmpipe; it proved a Matrox, not an ASPEED (see the update).",
+     "panels": [
+      {
+       "icon": "server",
+       "label": "Super Micro board"
+      },
+      {
+       "icon": "search",
+       "label": "BMC chip: ASPEED, inferred"
+      },
+      {
+       "icon": "cross",
+       "label": "No 3D engine"
+      },
+      {
+       "icon": "cpu",
+       "label": "Mesa falls back: llvmpipe"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the results mean",
+     "caption": "The big picture of Section V: not the looks, no buffer to enlarge, a card for the server, virgl for the VM, no upgrade.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Not the looks"
+      },
+      {
+       "icon": "ram",
+       "label": "No GPU buffer to grow"
+      },
+      {
+       "icon": "gpu",
+       "label": "Server: a real card"
+      },
+      {
+       "icon": "wrench",
+       "label": "VM: virgl Mesa"
+      },
+      {
+       "icon": "clock",
+       "label": "Upgrades: not now"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Which remedy, for which machine",
+     "caption": "UML activity of the discussion: a real card for the server, a virgl Mesa for the VM; either way llvmpipe leaves the path.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Software renderer",
+       "kind": "start"
+      },
+      {
+       "id": "which",
+       "label": "Which machine?",
+       "kind": "decision"
+      },
+      {
+       "id": "card",
+       "label": "Add an AMD card",
+       "kind": "action",
+       "sub": "radeonsi, amdgpu"
+      },
+      {
+       "id": "bios",
+       "label": "Point the BIOS at the slot",
+       "kind": "action",
+       "sub": "VGA priority"
+      },
+      {
+       "id": "virgl",
+       "label": "Build Mesa with virgl",
+       "kind": "action",
+       "sub": "for Hyprland only"
+      },
+      {
+       "id": "e",
+       "label": "llvmpipe out of the path",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "which"
+      },
+      {
+       "from": "which",
+       "to": "card",
+       "label": "server"
+      },
+      {
+       "from": "card",
+       "to": "bios"
+      },
+      {
+       "from": "bios",
+       "to": "e"
+      },
+      {
+       "from": "which",
+       "to": "virgl",
+       "label": "VM"
+      },
+      {
+       "from": "virgl",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. One symptom, one cause, two machines",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The common factor on both machines",
+     "caption": "UML components of Section V.A: on both machines the software renderer feeds a dumb-buffer kernel driver, under the compositor's frame scheduling.",
+     "parts": [
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "scheduling"
+      },
+      {
+       "id": "cpu",
+       "label": "llvmpipe",
+       "sub": "on the CPU"
+      },
+      {
+       "id": "dumb",
+       "label": "dumb buffers",
+       "sub": "ordinary memory"
+      },
+      {
+       "id": "vm",
+       "label": "virtio_gpu to UTM",
+       "sub": "the bench"
+      },
+      {
+       "id": "bm",
+       "label": "the server's driver",
+       "sub": "bare metal"
+      }
+     ],
+     "links": [
+      {
+       "from": "hypr",
+       "to": "cpu",
+       "label": "draw"
+      },
+      {
+       "from": "cpu",
+       "to": "dumb",
+       "label": "write"
+      },
+      {
+       "from": "dumb",
+       "to": "vm",
+       "label": "copy"
+      },
+      {
+       "from": "dumb",
+       "to": "bm",
+       "label": "copy"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. \"The GPU buffer\"",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "There is no GPU buffer to enlarge",
+     "caption": "Section V.B: the framebuffers are ordinary memory, buffer knobs trade delay for smoothness on a real GPU, and the real upgrade is a GPU.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Asked: a bigger GPU buffer"
+      },
+      {
+       "icon": "ram",
+       "label": "Framebuffers: plain memory"
+      },
+      {
+       "icon": "clock",
+       "label": "More buffers: more delay"
+      },
+      {
+       "icon": "gpu",
+       "label": "The real upgrade: a GPU"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The server: a real card",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Fitting a card to the server",
+     "caption": "UML activity of Section V.C: a low-profile AMD card, its firmware, the BIOS pointed at the slot, and render time expected under 1 millisecond.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A free PCIe slot",
+       "kind": "start"
+      },
+      {
+       "id": "card",
+       "label": "Low-profile AMD card",
+       "kind": "action"
+      },
+      {
+       "id": "fw",
+       "label": "Add amdgpu firmware",
+       "kind": "action"
+      },
+      {
+       "id": "bios",
+       "label": "Set VGA priority",
+       "kind": "action",
+       "sub": "Offboard"
+      },
+      {
+       "id": "e",
+       "label": "Expected: under 1 ms",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "card"
+      },
+      {
+       "from": "card",
+       "to": "fw"
+      },
+      {
+       "from": "fw",
+       "to": "bios"
+      },
+      {
+       "from": "bios",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Upgrades: why not now",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two upgrades, both declined",
+     "caption": "Section V.D: Hyprland 0.57 turned Omarchy's VMs black, and the kernel's damage patches skip dumb buffers; 0.57 also fixes the ping-pong (see the update).",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Hyprland 0.57: black VMs"
+      },
+      {
+       "icon": "clock",
+       "label": "Fix still open, 10 Nov"
+      },
+      {
+       "icon": "cross",
+       "label": "Damage patches: not dumb buffers"
+      },
+      {
+       "icon": "lock",
+       "label": "Not for 6.18 LTS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. The VM: virgl is still the only GPU",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Route 2: a virgl Mesa for Hyprland",
+     "caption": "Section V.E: UTM offers virgl, Alpine's Mesa declines it, so a private build serves Hyprland alone; the GLES risk is lower than feared.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "UTM offers VIRGL"
+      },
+      {
+       "icon": "cross",
+       "label": "Alpine's Mesa declines"
+      },
+      {
+       "icon": "wrench",
+       "label": "Build Mesa with virgl"
+      },
+      {
+       "icon": "terminal",
+       "label": "For Hyprland only"
+      },
+      {
+       "icon": "check",
+       "label": "GLES 3.0 floor"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five procedures",
+     "caption": "The big picture of Section VI: probe the server first, then the bench's damage test, legacy modesetting, a virgl Mesa and 60 Hz.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Probe the Super Micro"
+      },
+      {
+       "icon": "eye",
+       "label": "Damage test"
+      },
+      {
+       "icon": "plug",
+       "label": "Legacy modesetting"
+      },
+      {
+       "icon": "wrench",
+       "label": "virgl Mesa"
+      },
+      {
+       "icon": "clock",
+       "label": "A 60 Hz mode"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Which procedure runs where",
+     "caption": "UML use cases of Section VI: the Super Micro is probed and measured; the bench runs the damage test, legacy flips, virgl, 60 Hz.",
+     "system": "the procedures",
+     "actors": [
+      {
+       "id": "sm",
+       "label": "the Super Micro",
+       "side": "left"
+      },
+      {
+       "id": "bench",
+       "label": "the bench",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "probe",
+       "label": "Probe the graphics"
+      },
+      {
+       "id": "measure",
+       "label": "Measure the typing load"
+      },
+      {
+       "id": "damage",
+       "label": "Damage test"
+      },
+      {
+       "id": "legacy",
+       "label": "Legacy modesetting"
+      },
+      {
+       "id": "virgl",
+       "label": "virgl Mesa"
+      },
+      {
+       "id": "hz",
+       "label": "A 60 Hz mode"
+      }
+     ],
+     "links": [
+      [
+       "sm",
+       "probe"
+      ],
+      [
+       "sm",
+       "measure"
+      ],
+      [
+       "bench",
+       "damage"
+      ],
+      [
+       "bench",
+       "legacy"
+      ],
+      [
+       "bench",
+       "virgl"
+      ],
+      [
+       "bench",
+       "hz"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Probe the Super Micro (first, five minutes)",
+   "after": "Expect `ASPEED ... driver: ast`",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Probing the server",
+     "caption": "UML activity of Section VI.A: the card, the renderer, the probe, then the typing load; the chip later proved a Matrox (see the update).",
+     "steps": [
+      {
+       "id": "s",
+       "label": "In the server's session",
+       "kind": "start"
+      },
+      {
+       "id": "pci",
+       "label": "List the display card",
+       "kind": "action",
+       "sub": "lspci"
+      },
+      {
+       "id": "log",
+       "label": "Read the renderer",
+       "kind": "action",
+       "sub": "hyprland.log"
+      },
+      {
+       "id": "probe",
+       "label": "Run the probe",
+       "kind": "action",
+       "sub": "copal-gfx-probe.sh"
+      },
+      {
+       "id": "q",
+       "label": "llvmpipe?",
+       "kind": "decision"
+      },
+      {
+       "id": "card",
+       "label": "Section V.C applies",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Measure the typing load",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "pci"
+      },
+      {
+       "from": "pci",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "probe"
+      },
+      {
+       "from": "probe",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "card",
+       "label": "yes"
+      },
+      {
+       "from": "card",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Is the stale region a damage-accounting fault? (bench, reversible)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The damage test, as written",
+     "caption": "Section VI.B: level 1 repaints the whole output on any change, so a lost region cannot last; Section IV.G withdrew it (see the correction).",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "Level 1: repaint everything"
+      },
+      {
+       "icon": "clock",
+       "label": "Use it for an hour"
+      },
+      {
+       "icon": "check",
+       "label": "Stale patches stop?"
+      },
+      {
+       "icon": "cross",
+       "label": "Withdrawn: 5 FPS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Legacy modesetting (bench, one session)",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Trying legacy flips",
+     "caption": "UML activity of Section VI.C: one environment line, a fresh login, the log checked for the legacy interface and the page-flip error, then reverted.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Bench session",
+       "kind": "start"
+      },
+      {
+       "id": "env",
+       "label": "Add AQ_NO_ATOMIC",
+       "kind": "action",
+       "sub": "local.conf"
+      },
+      {
+       "id": "login",
+       "label": "Log out and in",
+       "kind": "action"
+      },
+      {
+       "id": "iface",
+       "label": "Log: legacy drm iface",
+       "kind": "action"
+      },
+      {
+       "id": "q",
+       "label": "Flip error in a day?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "Remove the line",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "env"
+      },
+      {
+       "from": "env",
+       "to": "login"
+      },
+      {
+       "from": "login",
+       "to": "iface"
+      },
+      {
+       "from": "iface",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "e",
+       "label": "recorded"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. virgl Mesa (bench, an afternoon)",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Building and trying a virgl Mesa",
+     "caption": "UML activity of Section VI.D: two build tools, Mesa built into a private prefix, Hyprland started on it, the renderer read from the log.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Source in hand",
+       "kind": "start"
+      },
+      {
+       "id": "apk",
+       "label": "Add bison and flex",
+       "kind": "action"
+      },
+      {
+       "id": "build",
+       "label": "Build Mesa 26.1.6",
+       "kind": "action",
+       "sub": "virgl"
+      },
+      {
+       "id": "env",
+       "label": "Point Hyprland at it",
+       "kind": "action"
+      },
+      {
+       "id": "q",
+       "label": "Renderer: virgl?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "Record the result",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "apk"
+      },
+      {
+       "from": "apk",
+       "to": "build"
+      },
+      {
+       "from": "build",
+       "to": "env"
+      },
+      {
+       "from": "env",
+       "to": "q"
+      },
+      {
+       "from": "q",
+       "to": "e",
+       "label": "either way"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. A 60 Hz mode (bench, optional)",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Budgets at 75 and 60 Hz, against the render",
+     "caption": "Section VI.E: a 60 Hz mode gives a frame 16.7 milliseconds instead of 13.3, still short of the 22 measured: smoother, not faster.",
+     "unit": "ms",
+     "bars": [
+      {
+       "label": "Budget at 75 Hz",
+       "value": 13.3
+      },
+      {
+       "label": "Budget at 60 Hz",
+       "value": 16.7
+      },
+      {
+       "label": "Render time",
+       "value": 22.4,
+       "note": "measured"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Measurement scripts",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "A measurement script's life",
+     "caption": "UML activity of Section VII: each script changes only hyprctl keyword values, measures, restores them on exit and closes its own windows.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Script starts",
+       "kind": "start"
+      },
+      {
+       "id": "trap",
+       "label": "Set the exit trap",
+       "kind": "action"
+      },
+      {
+       "id": "kw",
+       "label": "Change a keyword",
+       "kind": "action",
+       "sub": "hyprctl"
+      },
+      {
+       "id": "m",
+       "label": "Measure",
+       "kind": "action",
+       "sub": "CPU or overlay"
+      },
+      {
+       "id": "back",
+       "label": "Restore the values",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Own windows closed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "trap"
+      },
+      {
+       "from": "trap",
+       "to": "kw"
+      },
+      {
+       "from": "kw",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "back"
+      },
+      {
+       "from": "back",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Three scripts and what they feed",
+     "caption": "UML components of Section VII: the typer makes the load, and the two A/B scripts read CPU and the overlay from Hyprland.",
+     "parts": [
+      {
+       "id": "typer",
+       "label": "typer.sh",
+       "sub": "the load"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "workspace 3"
+      },
+      {
+       "id": "ab2",
+       "label": "ab2.sh",
+       "sub": "CPU A/B"
+      },
+      {
+       "id": "ab3",
+       "label": "ab3.sh",
+       "sub": "overlay A/B"
+      }
+     ],
+     "links": [
+      {
+       "from": "typer",
+       "to": "hypr",
+       "label": "load"
+      },
+      {
+       "from": "hypr",
+       "to": "ab2",
+       "label": "CPU"
+      },
+      {
+       "from": "hypr",
+       "to": "ab3",
+       "label": "overlay"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "two runs of the baseline.",
+   "note": "not every move is smaller than that spread. In round 1, shadow off read 92 % against the baseline's 76 %, 16 points, more than the 10 points between the two baseline runs (76 % and 66 %); in round 2, animations off read 18.3 ms against 31.7 ms, 13.4 ms, more than the 7.7 ms between the two baseline runs (24.0 and 31.7 ms). The moves go both ways, which reads as noise, but two of them exceed the baseline's spread."
+  },
+  {
+   "find": "rendering costs 3.5 times as much.",
+   "note": "234 % ÷ 76 % is 3.1 in round 1 and 232 % ÷ 66 % is 3.5 in round 2: whole frames cost 3.1 to 3.5 times as much, and 3.5 is round 2's figure."
+  },
+  {
+   "find": "characters each time it reappears",
+   "note": "in the sequence printed above, the leading picture reads +5, +7, +9, +11, +13, +15 and the trailing one +3, +5, +7, +9, +11, so each advances 2 characters each time it reappears; 4 is the size of each forward step, from the trailing picture to the leading one (+3 to +7, +5 to +9)."
+  },
+  {
+   "find": "costs less than level 0's 232 %, but it has not been measured.",
+   "note": "Section IV.G measured level 1 at 239 %, more than level 0's 232 % (234 % in round 1), not less, at 5 FPS, and withdrew this test."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "All experiments ran live on the bench's running session.",
+   "done": "every change made live and restored",
+   "next": "the instruments that measured it",
+   "icon": "gear"
+  },
+  {
+   "after": "Blur, shadows and animations each move cost",
+   "done": "the looks make no steady difference",
+   "next": "a reading with no fixed load",
+   "icon": "gear"
+  },
+  {
+   "after": "Conclusion from the stills:",
+   "done": "the stills fit steady typing",
+   "next": "a recording that settles it",
+   "icon": "film"
+  },
+  {
+   "after": "The window alternates between **two pictures**.",
+   "done": "two pictures take turns on the glass",
+   "next": "a clean baseline with no load",
+   "icon": "loop"
+  },
+  {
+   "after": "`apk add bison flex`, then build Mesa 26.1.6 with",
+   "done": "how the virgl build should go",
+   "next": "where it stood on 30 November",
+   "icon": "clock"
+  }
+ ],
+ "update": "Later reports changed parts of this story. The same morning, at 10:04, *Giving Hyprland the Host's GPU on Alpine* carried out Section VI.D: Mesa 26.1.6 was built with virgl and softpipe in about nine minutes, Hyprland accepted ANGLE's GLES 3.0, and under the same typing load the frame rate rose from 31 to 59 FPS, render time fell from 22.4 to 2.8 ms, and the backward steps fell from 71 in 826 frames to 0 in 1,368; *Putting virgl Into the Installer* then moved that build into copal-prep.sh, for every Copal guest whose host offers virgl. On 5 December, *Typing That Runs Backwards on a Server's Console* probed the Super Micro, bosporus, an X8DT3: its display is not an ASPEED but the BMC's Matrox G200eW, driven by mgag200, with no 3D engine and no render node, so Section IV.H's conclusion held while its chip did not; stock, it gave 35 FPS and 28.3 ms a frame under the fleet's load. It found the ping-pong's cause in Hyprland itself: before 0.57, Hyprland judges a software renderer by the kernel driver's name, so on llvmpipe it calls glFlush where it means glFinish and commits a buffer the CPU is still drawing into, which still holds a frame from three frames before. A preloaded library, now copal glfinish in the installer, restored the order at no cost in frame rate; Hyprland 0.57.0 carries the upstream fix, and Alpine 3.24 ships 0.54.3. *The Ping-Pong*, the post-mortem of the same day, counts this report's suspect, the page-flip path, as a wrong one: the refused commits were too rare to explain a fault on every line of typing, though a rectangle copied stale does stay stale until the software cursor damages it again, as Section IV.E supposed. It also found that Copal's hyprland.conf, which Section IV.A credits with turning color management off on llvmpipe, looks for a Renderer line that is never written on bare metal."
+}
