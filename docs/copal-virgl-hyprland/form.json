@@ -1,0 +1,1895 @@
+{
+ "name": "copal-virgl-hyprland",
+ "category": "copal",
+ "series_title": "Giving Hyprland the Host's GPU",
+ "one_line": "How a virgl build of Mesa moved a Copal guest's desktop from the CPU to the Mac's GPU, what it measured, and how Copal can ship it.",
+ "prereqs": [
+  "copal-visual-debugging",
+  "copal-display-refresh"
+ ],
+ "keywords": [
+  "virgl",
+  "Mesa",
+  "Hyprland",
+  "llvmpipe",
+  "virtio-gpu",
+  "UTM",
+  "ANGLE on Metal",
+  "Alpine Linux"
+ ],
+ "tldr": "Alpine's Mesa has no virgl driver, so a Copal guest under UTM drew its Hyprland desktop on the CPU with llvmpipe. Mesa 26.1.6 built with virgl in about nine minutes, and chosen at login by three variables, put Hyprland on the M1's GPU: 31 to 59 frames a second, render time from 22.4 to 2.8 ms, and backward steps from 71 in 826 frames to none in 1,368.",
+ "question": "Can a Copal guest's Hyprland desktop draw on the host's GPU without replacing any Alpine package, and does that cure its lag and its out-of-order frames?",
+ "summary": "Alpine builds Mesa without the virgl gallium driver on every architecture, so a Copal guest under UTM on an Apple M1 Mac drew its whole Hyprland desktop on the CPU with llvmpipe, although the host offers 3D through virtio-gpu. Typing lagged, with frames of 22 ms against a budget of 13.3 ms, and a screen recording caught the cursor stepping backward 71 times in 826 frames. Mesa 26.1.6, the version Alpine ships, from a tarball whose sha512 matches Alpine's APKBUILD, was built with virgl and softpipe in about 8 minutes 45 seconds, 1,054 steps, on the bench's four vCPUs, installed to a private prefix of 25 MB, and chosen for the Hyprland session by three environment variables at login. Hyprland asked for GLES 3.2, accepted 3.0, and reported its renderer as virgl on ANGLE over Metal. Under the same typing load, frames a second rose from 31 to 59, render time fell from 22.4 to 2.8 ms and its variance from 42.5 to 5.2 ms, Hyprland's CPU from between 61 and 92 % to 2 %, and the backward steps to 0 in 1,368 frames. The page-flip error still appeared under virgl, so it was not the cause. Desktop OpenGL stops at 2.1, and the prefix's fallback is softpipe. Of three routes to make it standard, the report recommends a prefix that Copal's installer puts in when the host offers VIRGL, alongside an Alpine merge request.",
+ "passes": [
+  {
+   "text": "Paul's computer has a pretend computer living inside it, and the pretend computer shows a desktop, the screen where you type. To draw that screen, it needs a helper that hands the drawing to the real computer's picture chip, which is very good at drawing. That helper had been left out, so the pretend computer drew every picture by itself, slowly, and the letters Paul typed sometimes jumped back and forward. So the helper was built from its recipe, kept in a box of its own, and switched on when Paul logs in. Now the picture chip does the drawing: twice as many pictures each second, and the letters never jump back. Paul said it worked perfectly. Next, Copal can give that helper to every pretend computer it sets up.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A desktop drawn the slow way",
+     "caption": "The big picture: the pretend computer draws every picture itself, slowly, while the real computer's drawing chip sits idle.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "A pretend computer"
+      },
+      {
+       "icon": "cross",
+       "label": "Drawing helper left out"
+      },
+      {
+       "icon": "cpu",
+       "label": "Draws every picture itself"
+      },
+      {
+       "icon": "clock",
+       "label": "Slow; letters jump back"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The helper built, the chip drawing",
+     "caption": "A second picture, before and after: the helper is built and switched on, and the chip draws, fast and in order.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "Build the helper"
+      },
+      {
+       "icon": "box",
+       "label": "Keep it in its box"
+      },
+      {
+       "icon": "key",
+       "label": "Switch on at login"
+      },
+      {
+       "icon": "gpu",
+       "label": "The chip draws"
+      },
+      {
+       "icon": "check",
+       "label": "Twice as fast, in order"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The bench is a Copal guest: Alpine Linux under UTM on an Apple M1 Mac. Its desktop, Hyprland, draws through Mesa, the library that turns drawing calls into pixels. The Mac offers its GPU through a virtual device, virtio-gpu, but only Mesa's virgl driver can use it, and Alpine leaves virgl out. So Mesa drew on the CPU with llvmpipe: typing lagged, and a recording caught the cursor stepping backward. Mesa 26.1.6, the version Alpine ships, was built with virgl into a private folder in about nine minutes, tried in a nested Hyprland, then switched on by three lines in the login profile. Measured as before, frames a second rose from 31 to 59, render time fell from 22.4 to 2.8 ms, and no frame went backward. Desktop OpenGL stops at 2.1. The report recommends that Copal's installer build it wherever the host offers VIRGL, and that Alpine be asked to build virgl too.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the virgl desktop, and for what",
+     "caption": "UML use cases, the outside: Paul, the assistant, Hyprland and the M1's GPU, and what each does on the bench.",
+     "system": "the bench: a Copal guest",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul",
+       "side": "left"
+      },
+      {
+       "id": "ai",
+       "label": "the assistant",
+       "side": "left"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "side": "right"
+      },
+      {
+       "id": "m1",
+       "label": "the M1's GPU",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "type",
+       "label": "Type and judge"
+      },
+      {
+       "id": "login",
+       "label": "Log out and in"
+      },
+      {
+       "id": "build",
+       "label": "Build Mesa with virgl"
+      },
+      {
+       "id": "measure",
+       "label": "Measure and score"
+      },
+      {
+       "id": "draw",
+       "label": "Draw the desktop"
+      },
+      {
+       "id": "render",
+       "label": "Render on Metal"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "type"
+      ],
+      [
+       "paul",
+       "login"
+      ],
+      [
+       "ai",
+       "build"
+      ],
+      [
+       "ai",
+       "measure"
+      ],
+      [
+       "hypr",
+       "draw"
+      ],
+      [
+       "m1",
+       "render"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From llvmpipe to virgl, step by step",
+     "caption": "UML activity, one level in: build Mesa with virgl, verify it, switch at login, measure as before, then weigh three routes.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Desktop on llvmpipe",
+       "kind": "start"
+      },
+      {
+       "id": "b",
+       "label": "Build Mesa 26.1.6",
+       "kind": "action",
+       "sub": "virgl, softpipe"
+      },
+      {
+       "id": "v",
+       "label": "Verify",
+       "kind": "action",
+       "sub": "nested Hyprland"
+      },
+      {
+       "id": "w",
+       "label": "Switch at login",
+       "kind": "action",
+       "sub": "three variables"
+      },
+      {
+       "id": "m",
+       "label": "Measure, same load",
+       "kind": "action",
+       "sub": "overlay, recording"
+      },
+      {
+       "id": "r",
+       "label": "Weigh three routes",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Route 2, and 1",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The prefix is Mesa 26.1.6 built with -Dgallium-drivers=virgl,softpipe and -Dllvm=disabled: 1,054 steps in Δt = 09:27:48 − 09:19:03 = 8 min 45 s, 25 MB installed. Three variables choose it: LD_LIBRARY_PATH = m, where m is the prefix's lib folder, and LIBGL_DRIVERS_PATH and GBM_BACKENDS_PATH, the dri and gbm folders inside m. Refused GLES 3.2, Hyprland takes 3.0 from virgl on ANGLE over Metal. A frame's budget in milliseconds is b = 1000 ÷ f, where f is the output's refresh rate in hertz: a budget of 13.3 ms is f = 75 Hz. Render time fell from r₀ = 22.4 ms on llvmpipe to r₁ = 2.8 ms on virgl, so r₀ ÷ r₁ = 8. The backward share is p = k ÷ n, where k is the cursor's steps back and n the frames scored: 71 ÷ 826 = 8.6 % before, 0 ÷ 1,368 after. The installer's test is bit 0, VIRGL, of the device's features.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From the login to the M1's GPU",
+     "caption": "UML components, two levels in: three variables send Hyprland to the prefix, whose virgl driver hands its drawing to the host through virtio-gpu.",
+     "parts": [
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "GLES 3.0"
+      },
+      {
+       "id": "profile",
+       "label": "~/.profile",
+       "sub": "three variables"
+      },
+      {
+       "id": "prefix",
+       "label": "Mesa prefix",
+       "sub": "25 MB"
+      },
+      {
+       "id": "virgl",
+       "label": "virgl driver",
+       "sub": "libgallium"
+      },
+      {
+       "id": "vgpu",
+       "label": "virtio-gpu",
+       "sub": "VIRGL, bit 0"
+      },
+      {
+       "id": "host",
+       "label": "UTM on the M1",
+       "sub": "ANGLE on Metal"
+      }
+     ],
+     "links": [
+      {
+       "from": "hypr",
+       "to": "prefix",
+       "label": "EGL, GBM"
+      },
+      {
+       "from": "profile",
+       "to": "prefix",
+       "label": "selects"
+      },
+      {
+       "from": "prefix",
+       "to": "virgl",
+       "label": "gallium"
+      },
+      {
+       "from": "virgl",
+       "to": "vgpu",
+       "label": "virtio"
+      },
+      {
+       "from": "vgpu",
+       "to": "host",
+       "label": "3D"
+      }
+     ],
+     "formulas": [
+      [
+       "b = 1000 ÷ f = 13.3 ms",
+       "a frame's budget at f = 75 Hz"
+      ],
+      [
+       "r₀ ÷ r₁ = 22.4 ÷ 2.8 = 8",
+       "render time, llvmpipe over virgl"
+      ],
+      [
+       "p = k ÷ n = 71 ÷ 826 = 8.6 %",
+       "the share of steps back on llvmpipe"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Login to first frame, in order",
+     "caption": "UML sequence, the innermost level: the profile exports the variables, Hyprland is refused GLES 3.2, takes 3.0 on virgl, and the host renders.",
+     "lifelines": [
+      {
+       "id": "profile",
+       "label": "~/.profile"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "egl",
+       "label": "prefix EGL"
+      },
+      {
+       "id": "host",
+       "label": "the M1's GPU"
+      }
+     ],
+     "messages": [
+      {
+       "from": "profile",
+       "to": "hypr",
+       "label": "three variables"
+      },
+      {
+       "from": "hypr",
+       "to": "egl",
+       "label": "a GLES 3.2 context?"
+      },
+      {
+       "from": "egl",
+       "to": "hypr",
+       "label": "failed",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "egl",
+       "label": "retry GLES 3.0"
+      },
+      {
+       "from": "egl",
+       "to": "hypr",
+       "label": "Renderer: virgl (ANGLE)",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "egl",
+       "label": "draw a frame"
+      },
+      {
+       "from": "egl",
+       "to": "host",
+       "label": "through virtio-gpu"
+      },
+      {
+       "from": "host",
+       "to": "hypr",
+       "label": "rendered in 2.8 ms",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "r₁ = 2.8 ms < b = 13.3 ms",
+       "virgl's render time fits the budget"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. On the bench, under the companion report's load, a foot window printing 20 characters a second on workspace 3, three things were read: Hyprland's debug overlay, for frames a second, frame time, render time and its variance; Hyprland's CPU, from /proc/PID/stat; and a macOS ⌘⇧5 recording of the UTM window, at about 57 frames a second, scored frame by frame by cropping the text lines, eroding each frame to the cursor block and counting its steps forward, held and back (Section VII). The llvmpipe column is the companion report's baseline, taken with the same load and scoring; the virgl column was taken after the switch. The build was timed by the clock, from the end of configure at 09:19:03 to the end of the build at 09:27:48.",
+  "table": {
+   "head": [
+    "Measure",
+    "CPU (llvmpipe)",
+    "GPU (virgl)"
+   ],
+   "rows": [
+    [
+     "Frames per second (overlay)",
+     "31",
+     "59"
+    ],
+    [
+     "Average frame time",
+     "31.9 ms",
+     "16.7 ms"
+    ],
+    [
+     "Average render time, overlay excluded",
+     "22.4 ms",
+     "2.8 ms"
+    ],
+    [
+     "Render-time variance",
+     "42.5 ms",
+     "5.2 ms"
+    ],
+    [
+     "Hyprland CPU while typing",
+     "61–92 %",
+     "2 %"
+    ],
+    [
+     "Recording: frames scored",
+     "826",
+     "1,368"
+    ],
+    [
+     "Recording: cursor stepped back",
+     "71 (8.6 %)",
+     "0"
+    ],
+    [
+     "Recording: cursor stepped forward / held",
+     "195 / 559",
+     "428 / 939"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Render time against the frame budget",
+    "caption": "Test data: render time was 22.4 ms on llvmpipe, over the budget of 13.3 ms, and 2.8 ms on virgl, well inside it.",
+    "unit": "ms",
+    "bars": [
+     {
+      "label": "llvmpipe\n(CPU)",
+      "value": 22.4
+     },
+     {
+      "label": "virgl\n(GPU)",
+      "value": 2.8
+     }
+    ],
+    "ref": {
+     "value": 13.3,
+     "label": "budget, 13.3 ms"
+    }
+   },
+   {
+    "kind": "bars",
+    "title": "The recording, step by step",
+    "caption": "Test data: on llvmpipe the cursor stepped back 71 times; on virgl it stepped only forward or held, never back.",
+    "unit": "steps",
+    "bars": [
+     {
+      "label": "llvmpipe\nforward",
+      "value": 195
+     },
+     {
+      "label": "llvmpipe\nheld",
+      "value": 559
+     },
+     {
+      "label": "llvmpipe\nback",
+      "value": 71
+     },
+     {
+      "label": "virgl\nforward",
+      "value": 428
+     },
+     {
+      "label": "virgl\nheld",
+      "value": 939
+     },
+     {
+      "label": "virgl\nback",
+      "value": 0
+     }
+    ],
+    "note": "826 frames scored on llvmpipe, 1,368 on virgl"
+   }
+  ],
+  "simulation": "Figs. T1 and T2 are a replay of the measured numbers in the table above, not a simulation: the render times on llvmpipe and on virgl, drawn against the budget of 13.3 ms that the Abstract gives, 1000 ÷ 75 milliseconds; and the recordings' steps forward, held and back under each. The report models nothing, so nothing here is run forward."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four aims for the bench",
+     "caption": "Section I's aims: a GPU under Hyprland with no Alpine package replaced, measured the same way, frames in order, and a way to ship.",
+     "panels": [
+      {
+       "icon": "gpu",
+       "label": "A GPU, Alpine untouched"
+      },
+      {
+       "icon": "chart",
+       "label": "Measure, same scoring"
+      },
+      {
+       "icon": "search",
+       "label": "Frames back in order?"
+      },
+      {
+       "icon": "box",
+       "label": "Ship it in Copal"
+      },
+      {
+       "icon": "globe",
+       "label": "What Alpine could change"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The aims, in order",
+     "caption": "UML activity of Section I: get the GPU, measure it against the CPU baseline, settle the frame order, then plan the shipping.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Desktop on the CPU",
+       "kind": "start"
+      },
+      {
+       "id": "g",
+       "label": "Get a GPU",
+       "kind": "action"
+      },
+      {
+       "id": "m",
+       "label": "Measure",
+       "kind": "action"
+      },
+      {
+       "id": "o",
+       "label": "Settle frame order",
+       "kind": "action"
+      },
+      {
+       "id": "p",
+       "label": "Lay out shipping",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Four answers",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "o"
+      },
+      {
+       "from": "o",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The bench",
+     "caption": "Section II's bench: an Apple M1 Mac running UTM, an Alpine guest with four virtual CPUs, Hyprland, and a Mesa without virgl.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Apple M1 Mac, UTM"
+      },
+      {
+       "icon": "box",
+       "label": "Alpine 3.24.3 guest"
+      },
+      {
+       "icon": "cpu",
+       "label": "4 vCPU, 7.6 GiB"
+      },
+      {
+       "icon": "eye",
+       "label": "Hyprland 0.54.3"
+      },
+      {
+       "icon": "cross",
+       "label": "System Mesa: no virgl"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Host, guest, compositor, Mesa and the load",
+     "caption": "UML components of Section II: UTM offers virtio-gpu with VIRGL; the guest's Hyprland draws through a Mesa without virgl, under a typing load.",
+     "parts": [
+      {
+       "id": "mac",
+       "label": "UTM on the M1",
+       "sub": "virtio-gpu, VIRGL"
+      },
+      {
+       "id": "guest",
+       "label": "Alpine guest",
+       "sub": "4 vCPU, 7.6 GiB"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "aquamarine 0.12.0"
+      },
+      {
+       "id": "mesa",
+       "label": "System Mesa",
+       "sub": "no virgl"
+      },
+      {
+       "id": "foot",
+       "label": "foot window",
+       "sub": "20 a second"
+      }
+     ],
+     "links": [
+      {
+       "from": "mac",
+       "to": "guest",
+       "label": "virtio"
+      },
+      {
+       "from": "guest",
+       "to": "hypr",
+       "label": "runs"
+      },
+      {
+       "from": "foot",
+       "to": "hypr",
+       "label": "load"
+      },
+      {
+       "from": "hypr",
+       "to": "mesa",
+       "label": "draws"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Build, verify, switch, measure",
+     "caption": "Section III in a picture: build Mesa with virgl, verify it without touching the session, switch at login, and measure as before.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "Build with virgl"
+      },
+      {
+       "icon": "eye",
+       "label": "Verify, session untouched"
+      },
+      {
+       "icon": "key",
+       "label": "Switch at login"
+      },
+      {
+       "icon": "chart",
+       "label": "Measure as before"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The method, in order",
+     "caption": "UML activity of Section III: the source tarball, meson and ninja, a private prefix, a nested check, the switch, then the same measurements.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Mesa 26.1.6 tarball",
+       "kind": "start"
+      },
+      {
+       "id": "c",
+       "label": "meson setup",
+       "kind": "action",
+       "sub": "virgl, softpipe"
+      },
+      {
+       "id": "n",
+       "label": "ninja, 3 jobs",
+       "kind": "action",
+       "sub": "1,054 steps"
+      },
+      {
+       "id": "i",
+       "label": "Install the prefix",
+       "kind": "action",
+       "sub": "25 MB"
+      },
+      {
+       "id": "v",
+       "label": "Verify",
+       "kind": "action",
+       "sub": "nested Hyprland"
+      },
+      {
+       "id": "w",
+       "label": "Switch at login",
+       "kind": "action",
+       "sub": "three variables"
+      },
+      {
+       "id": "m",
+       "label": "Measure",
+       "kind": "action",
+       "sub": "as before"
+      },
+      {
+       "id": "e",
+       "label": "Comparable numbers",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Build",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the build is made of",
+     "caption": "UML components of Section III-A: Alpine's own tarball and two added tools go through meson and ninja into a 25 MB prefix.",
+     "parts": [
+      {
+       "id": "tar",
+       "label": "mesa-26.1.6.tar.xz",
+       "sub": "sha512 as Alpine's"
+      },
+      {
+       "id": "tools",
+       "label": "bison and flex",
+       "sub": "the two added"
+      },
+      {
+       "id": "meson",
+       "label": "meson setup",
+       "sub": "virgl, softpipe"
+      },
+      {
+       "id": "ninja",
+       "label": "ninja",
+       "sub": "3 jobs, nice 10"
+      },
+      {
+       "id": "prefix",
+       "label": "~/opt/mesa-virgl",
+       "sub": "25 MB"
+      }
+     ],
+     "links": [
+      {
+       "from": "tar",
+       "to": "meson",
+       "label": "source"
+      },
+      {
+       "from": "tools",
+       "to": "meson",
+       "label": "parsers"
+      },
+      {
+       "from": "meson",
+       "to": "ninja",
+       "label": "build-virgl"
+      },
+      {
+       "from": "ninja",
+       "to": "prefix",
+       "label": "install"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Verification before touching the session",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Checked before the session was touched",
+     "caption": "UML sequence of Section III-B: eglinfo and a nested Hyprland both reach virgl through the prefix; the user's session is never touched.",
+     "lifelines": [
+      {
+       "id": "t",
+       "label": "terminal, variables set"
+      },
+      {
+       "id": "e",
+       "label": "eglinfo"
+      },
+      {
+       "id": "h",
+       "label": "nested Hyprland"
+      },
+      {
+       "id": "m",
+       "label": "prefix Mesa"
+      }
+     ],
+     "messages": [
+      {
+       "from": "t",
+       "to": "e",
+       "label": "eglinfo -B -p gbm"
+      },
+      {
+       "from": "e",
+       "to": "m",
+       "label": "open GBM"
+      },
+      {
+       "from": "m",
+       "to": "e",
+       "label": "virgl (ANGLE), GLES 3.0",
+       "reply": true
+      },
+      {
+       "from": "t",
+       "to": "h",
+       "label": "start, minimal config"
+      },
+      {
+       "from": "h",
+       "to": "m",
+       "label": "GLES 3.2?"
+      },
+      {
+       "from": "m",
+       "to": "h",
+       "label": "failed; retry 3.0",
+       "reply": true
+      },
+      {
+       "from": "h",
+       "to": "t",
+       "label": "Renderer: virgl, no errors",
+       "reply": true
+      },
+      {
+       "from": "t",
+       "to": "h",
+       "label": "stop"
+      },
+      {
+       "from": "h",
+       "to": "t",
+       "label": "clean shutdown",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The switch",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The session: llvmpipe, then virgl, and back",
+     "caption": "UML states of Section III-C: three lines in the login profile and a new login move the session to virgl; the backup undoes it.",
+     "states": [
+      {
+       "id": "cpu",
+       "label": "On llvmpipe",
+       "initial": true
+      },
+      {
+       "id": "ins",
+       "label": "Lines inserted"
+      },
+      {
+       "id": "gpu",
+       "label": "On virgl"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "cpu",
+       "to": "ins",
+       "label": "insert"
+      },
+      {
+       "from": "ins",
+       "to": "gpu",
+       "label": "new login"
+      },
+      {
+       "from": "gpu",
+       "to": "cpu",
+       "label": "restore backup"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Measurement",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Measured as the companion measured",
+     "caption": "UML activity of Section III-D: the companion's load, overlay capture, CPU sampling and recording, unchanged, so the numbers compare directly.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Typing load",
+       "kind": "start"
+      },
+      {
+       "id": "o",
+       "label": "Overlay capture",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "CPU sampling",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Screen recording",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Scoring",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Direct comparison",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "o"
+      },
+      {
+       "from": "o",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the GPU changed",
+     "caption": "Section IV in a picture: the renderer is virgl, frames a second nearly double, render time falls eightfold, and no frame goes back.",
+     "panels": [
+      {
+       "icon": "gpu",
+       "label": "Renderer: virgl"
+      },
+      {
+       "icon": "chart",
+       "label": "31 to 59 FPS"
+      },
+      {
+       "icon": "clock",
+       "label": "22.4 to 2.8 ms"
+      },
+      {
+       "icon": "check",
+       "label": "No frame backward"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Render-time variance, before and after",
+     "caption": "Section IV's variance: render time varied by 42.5 ms on llvmpipe and by 5.2 ms on virgl.",
+     "unit": "ms",
+     "bars": [
+      {
+       "label": "llvmpipe\n(CPU)",
+       "value": 42.5
+      },
+      {
+       "label": "virgl\n(GPU)",
+       "value": 5.2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The renderer",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "Asking for GLES 3.2, taking 3.0",
+     "caption": "UML states of Section IV-A: Hyprland asks for GLES 3.2, the context fails, it retries 3.0, and renders correctly on virgl.",
+     "states": [
+      {
+       "id": "ask",
+       "label": "Asks for GLES 3.2",
+       "initial": true
+      },
+      {
+       "id": "fail",
+       "label": "Context failed"
+      },
+      {
+       "id": "retry",
+       "label": "Retries GLES 3.0"
+      },
+      {
+       "id": "ok",
+       "label": "Renders on virgl",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "ask",
+       "to": "fail",
+       "label": "refused"
+      },
+      {
+       "from": "fail",
+       "to": "retry",
+       "label": "retry"
+      },
+      {
+       "from": "retry",
+       "to": "ok",
+       "label": "ANGLE"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Before and after",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Frames a second, before and after",
+     "caption": "Section IV-B's frame rate: 31 frames a second on llvmpipe and 59 on virgl, with the same guest, load and output.",
+     "unit": "FPS",
+     "bars": [
+      {
+       "label": "llvmpipe\n(CPU)",
+       "value": 31
+      },
+      {
+       "label": "virgl\n(GPU)",
+       "value": 59
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What did not change",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "An error that was not the cause",
+     "caption": "Section IV-C: under virgl the page-flip error still came three times, yet no frame went back; the mechanism was isolated later.",
+     "panels": [
+      {
+       "icon": "bug",
+       "label": "3 page-flip errors"
+      },
+      {
+       "icon": "check",
+       "label": "No frame backward"
+      },
+      {
+       "icon": "cross",
+       "label": "Not the cause"
+      },
+      {
+       "icon": "search",
+       "label": "Mechanism not isolated"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why it worked, its limits, its routes",
+     "caption": "Section V in a picture: why the GPU was the fix, the limits, the three routes, and the one recommended.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Why it is the fix"
+      },
+      {
+       "icon": "cross",
+       "label": "Six limits"
+      },
+      {
+       "icon": "map",
+       "label": "Three routes"
+      },
+      {
+       "icon": "star",
+       "label": "Recommend route 2"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "Where a guest can stand, route by route",
+     "caption": "UML states of Section V: a stock guest moves to virgl by hand or by the installer, which steps aside once Alpine builds virgl.",
+     "states": [
+      {
+       "id": "stock",
+       "label": "Stock: llvmpipe",
+       "initial": true
+      },
+      {
+       "id": "r3",
+       "label": "Route 3: per user"
+      },
+      {
+       "id": "r2",
+       "label": "Route 2: installer"
+      },
+      {
+       "id": "r1",
+       "label": "Route 1: Alpine's virgl",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "stock",
+       "to": "r3",
+       "label": "three lines, by hand"
+      },
+      {
+       "from": "stock",
+       "to": "r2",
+       "label": "VIRGL offered"
+      },
+      {
+       "from": "r2",
+       "to": "r1",
+       "label": "Alpine merges; step aside"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Why this is the fix and the settings were not",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The cost was the CPU, not the settings",
+     "caption": "Section V-A: the settings moved nothing beyond the noise; drawing every damaged pixel on the CPU was the cost, and the GPU removed it.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "Blur, shadows: noise"
+      },
+      {
+       "icon": "gear",
+       "label": "Animations, damage: noise"
+      },
+      {
+       "icon": "cpu",
+       "label": "CPU drew every pixel"
+      },
+      {
+       "icon": "gpu",
+       "label": "Host GPU: path removed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Limits",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four limits of the prefix",
+     "caption": "Section V-B's first four limits: desktop OpenGL 2.1, a softpipe fallback, a library path every program inherits, and no Mesa fixes until rebuilt.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "GL 2.1 only"
+      },
+      {
+       "icon": "cpu",
+       "label": "softpipe fallback"
+      },
+      {
+       "icon": "terminal",
+       "label": "Path inherited by all"
+      },
+      {
+       "icon": "clock",
+       "label": "Rebuild when Mesa moves"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Three ways to make it standard",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Three routes: who changes what",
+     "caption": "UML use cases of Section V-C: Alpine adds virgl to its build, Copal's installer puts in a prefix, or a user switches by hand.",
+     "system": "virgl for every guest",
+     "actors": [
+      {
+       "id": "alpine",
+       "label": "Alpine",
+       "side": "left"
+      },
+      {
+       "id": "user",
+       "label": "a user",
+       "side": "left"
+      },
+      {
+       "id": "inst",
+       "label": "Copal's installer",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "apk",
+       "label": "Add virgl to APKBUILD"
+      },
+      {
+       "id": "hand",
+       "label": "Three lines in .profile"
+      },
+      {
+       "id": "pre",
+       "label": "Unpack /opt prefix"
+      },
+      {
+       "id": "prof",
+       "label": "Write profile.d file"
+      }
+     ],
+     "links": [
+      [
+       "alpine",
+       "apk"
+      ],
+      [
+       "user",
+       "hand"
+      ],
+      [
+       "inst",
+       "pre"
+      ],
+      [
+       "inst",
+       "prof"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four procedures",
+     "caption": "Section VI's procedures: confirm the GPU, enable it on another guest, measure again, and the tests still open.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Confirm: on the GPU"
+      },
+      {
+       "icon": "wrench",
+       "label": "Enable: another guest"
+      },
+      {
+       "icon": "camera",
+       "label": "Re-measure: record"
+      },
+      {
+       "icon": "list",
+       "label": "Open tests"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Enable, confirm, re-measure",
+     "caption": "UML activity of Section VI: build and paste, log in, confirm the renderer is virgl, then record and score the recording.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Build the prefix",
+       "kind": "start"
+      },
+      {
+       "id": "p",
+       "label": "Paste the snippet",
+       "kind": "action"
+      },
+      {
+       "id": "l",
+       "label": "Log out and in",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Confirm: virgl",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Record 10 to 15 s",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Score the recording",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Pass: none backward",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Confirm a session is on the GPU",
+   "after": "Expect `virgl",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "What the log's renderer line says",
+     "caption": "UML states of Section VI-A: a new session reads virgl when the variables reach it; llvmpipe means check the profile and log in again.",
+     "states": [
+      {
+       "id": "new",
+       "label": "New session",
+       "initial": true
+      },
+      {
+       "id": "v",
+       "label": "Renderer: virgl",
+       "final": true
+      },
+      {
+       "id": "l",
+       "label": "Renderer: llvmpipe"
+      },
+      {
+       "id": "c",
+       "label": "Profile checked"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "new",
+       "to": "v",
+       "label": "variables reached it"
+      },
+      {
+       "from": "new",
+       "to": "l",
+       "label": "they did not"
+      },
+      {
+       "from": "l",
+       "to": "c",
+       "label": "check the profile"
+      },
+      {
+       "from": "c",
+       "to": "new",
+       "label": "log out and in"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Enable it on another Copal guest (per user, route 3)",
+   "after": "Log out and in. If the desktop",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Pasting the switch on another guest",
+     "caption": "UML activity of Section VI-B: back up the profile, insert the lines, check them, log in, and restore the backup if the desktop fails.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Prefix built",
+       "kind": "start"
+      },
+      {
+       "id": "b",
+       "label": "Back up the profile",
+       "kind": "action"
+      },
+      {
+       "id": "a",
+       "label": "Insert the lines",
+       "kind": "action",
+       "sub": "above autostart"
+      },
+      {
+       "id": "c",
+       "label": "Check them",
+       "kind": "action",
+       "sub": "sh -n, grep"
+      },
+      {
+       "id": "l",
+       "label": "Log out and in",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Desktop up?",
+       "kind": "decision"
+      },
+      {
+       "id": "r",
+       "label": "Restore the backup",
+       "kind": "action",
+       "sub": "Ctrl-C at the prompt"
+      },
+      {
+       "id": "e",
+       "label": "A working desktop",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "no"
+      },
+      {
+       "from": "r",
+       "to": "l",
+       "label": "log in again"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Re-measure",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Recording on the Mac, scoring in the guest",
+     "caption": "UML sequence of Section VI-C: the Mac records the guest's typing, opens the file to the guest's group, and the guest scores it.",
+     "lifelines": [
+      {
+       "id": "g",
+       "label": "guest: typing load"
+      },
+      {
+       "id": "m",
+       "label": "the Mac"
+      },
+      {
+       "id": "f",
+       "label": "shared folder"
+      },
+      {
+       "id": "s",
+       "label": "guest: scorer"
+      }
+     ],
+     "messages": [
+      {
+       "from": "g",
+       "to": "m",
+       "label": "typing in UTM's window"
+      },
+      {
+       "from": "m",
+       "to": "f",
+       "label": "recording, mode 600"
+      },
+      {
+       "from": "m",
+       "to": "f",
+       "label": "chmod -R go+rX"
+      },
+      {
+       "from": "s",
+       "to": "f",
+       "label": "read, through group 20"
+      },
+      {
+       "from": "f",
+       "to": "s",
+       "label": "the frames",
+       "reply": true
+      },
+      {
+       "from": "s",
+       "to": "m",
+       "label": "pass: zero backward",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Open tests",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five open tests",
+     "caption": "Section VI-D's open tests: MuseScore without the Qt setting, cm_enabled back on, a GL 3.3 program, an x86_64 guest, and a prefix with LLVM.",
+     "panels": [
+      {
+       "icon": "speaker",
+       "label": "MuseScore, Qt unset"
+      },
+      {
+       "icon": "gear",
+       "label": "cm_enabled back on"
+      },
+      {
+       "icon": "cross",
+       "label": "A GL 3.3 program"
+      },
+      {
+       "icon": "computer",
+       "label": "An x86_64 guest"
+      },
+      {
+       "icon": "wrench",
+       "label": "Prefix with LLVM"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Measurement scripts",
+   "after": "**Scoring a recording.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Scoring a recording, frame by frame",
+     "caption": "UML activity of Section VII: crop, threshold and erode each frame to the cursor block, then count each step as forward, held or back.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "The recording",
+       "kind": "start"
+      },
+      {
+       "id": "c",
+       "label": "Crop, half scale",
+       "kind": "action",
+       "sub": "ffmpeg"
+      },
+      {
+       "id": "t",
+       "label": "Chop, threshold, erode",
+       "kind": "action",
+       "sub": "magick"
+      },
+      {
+       "id": "k",
+       "label": "Cursor block",
+       "kind": "action",
+       "sub": "width 5"
+      },
+      {
+       "id": "d",
+       "label": "Position moved?",
+       "kind": "decision"
+      },
+      {
+       "id": "b",
+       "label": "Back",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "Forward",
+       "kind": "action"
+      },
+      {
+       "id": "h",
+       "label": "Held",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Counts",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "b",
+       "label": "earlier"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "later"
+      },
+      {
+       "from": "d",
+       "to": "h",
+       "label": "same"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      },
+      {
+       "from": "h",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "From typing to counts",
+     "caption": "UML components of Section VII: the typer prints in foot, the Mac records UTM's window, and ffmpeg, magick and awk turn it into counts.",
+     "parts": [
+      {
+       "id": "typer",
+       "label": "typer.sh",
+       "sub": "in a foot window"
+      },
+      {
+       "id": "rec",
+       "label": "Recording",
+       "sub": "about 57 fps"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg, magick",
+       "sub": "crop, erode"
+      },
+      {
+       "id": "awk",
+       "label": "awk",
+       "sub": "forward, held, back"
+      }
+     ],
+     "links": [
+      {
+       "from": "typer",
+       "to": "rec",
+       "label": "recorded"
+      },
+      {
+       "from": "rec",
+       "to": "ff",
+       "label": "frames"
+      },
+      {
+       "from": "ff",
+       "to": "awk",
+       "label": "positions"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "holds 60 Hz",
+   "note": "At 16.7 ms a frame, 1000 ÷ 16.7 ≈ 60 frames a second, as the overlay's 59 shows. But the budget the Abstract gives, 13.3 ms, is 1000 ÷ 75: a 75 Hz output, as the companion report measured it. So under virgl the desktop held about 60 frames a second, not the output's 75; it is the render time, 2.8 ms, that fits inside 13.3 ms."
+  },
+  {
+   "find": "reached the glass in its own frame, in order.",
+   "note": "at 20 characters a second and about 57 frames a second, 20 frames in 57 would step forward and 37 hold, a ratio of 1 to 1.85; the recording's 428 forward to 939 held is 1 to 2.19, and 428 forward steps in 1,367, at 57 frames a second, are about 17.8 a second. Both are near 1 to 2, but the match is not exact."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "frame rate: **31 → 59 FPS**",
+   "done": "five measures, before and after",
+   "next": "the verdict, the limits and the routes",
+   "icon": "chart"
+  },
+  {
+   "after": "`-Dgallium-vdpau` no longer exists in 26.1",
+   "done": "what configure needed, and what it lacked",
+   "next": "how long the build took, and its size",
+   "icon": "clock"
+  },
+  {
+   "after": "Hyprland 0.54.3 asks for GLES 3.2, accepts 3.0",
+   "done": "Hyprland renders correctly on GLES 3.0",
+   "next": "what Xwayland programs get",
+   "icon": "eye"
+  },
+  {
+   "after": "Under virgl, aquamarine still logged",
+   "done": "the page-flip error was not the cause",
+   "next": "the cause, found five days later",
+   "icon": "search"
+  },
+  {
+   "after": "install the prefix and write",
+   "done": "what the installer does, offered or not",
+   "next": "how the prefix is built, and where",
+   "icon": "box"
+  }
+ ],
+ "update": "Later reports carried this one forward. *Putting virgl Into the Installer*, committed on 1 December, built route 2: a copal virgl command, a build in stage 17 into /opt/copal/mesa-virgl on a guest whose host offers VIRGL, and a login script that chooses the prefix at every login, so taking the host's GPU away, or removing the prefix, puts the guest back on llvmpipe. Against Section V.C's advice it kept virgl and softpipe, without LLVM, because the prefix is chosen only where VIRGL is offered and llvmpipe stays the fallback everywhere else; QT_QUICK_BACKEND=software stays until MuseScore has been tried. The same day, *A Late Desktop With No Keyboard* found the bench's next two faults outside the graphics, a getty on tty0 and a switch from udev to mdev, and recorded the bench still on this report's hand build, with UTM offering VIRGL and EDID but neither RESOURCE_BLOB nor CONTEXT_INIT. On 5 December, *Typing That Runs Backwards on a Server's Console* isolated the mechanism Section IV.C left open: Hyprland before 0.57 judges a software renderer by the kernel driver's name, so on llvmpipe it calls glFlush where it means glFinish and commits a buffer that is still being drawn; virgl cured the bench by taking llvmpipe out of the path, not through a difference in buffers. It also found the Super Micro server's display to be a Matrox G200eW, not an ASPEED, and likewise without 3D; its fix, copal glfinish, went into the installer. *The Ping-Pong*, the post-mortem of the same day, keeps virgl as the better fix on a VM, being eight times faster, and counts five days with a cure and no cause among its lessons. No later report records route 1's merge request to Alpine, or the open tests of Section VI.D being run."
+}
