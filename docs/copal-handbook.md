@@ -3252,12 +3252,23 @@ dtoverlay=vc4-kms-v3d
 max_framebuffers=2
 ```
 
-Cards written from 9 December 2026 carry them, and stage 17 adds them to an
-older card. Since then `copal-session` starts X with a message instead of
-Hyprland when there is no `/dev/dri/card*`. Press Ctrl-C during the
+Stage 17 adds them at the end of the install (not when the card is written:
+see the next entry). Since 9 December 2026 `copal-session` starts X with a
+message instead of Hyprland when there is no `/dev/dri/card*`. Press Ctrl-C during the
 five-second countdown for a shell. Afterwards `/dev/dri` holds `card0`,
 `card1` and `renderD128`, and `/proc/fb` says `vc4drmfb`. See
 `docs/cm4-nvme-log.md`, 19:28 to 19:33.
+
+**A Pi 4 or CM4 shows the rainbow, then the screen turns off (no signal),
+and the machine never appears on the network.** Most likely the boot has
+stopped before root was mounted, and `dtoverlay=vc4-kms-v3d` in `usercfg.txt` is hiding the
+reason. With that line the firmware hands the screen to the kernel's `vc4`
+driver, which loads only from the mounted root, so there is nothing to draw
+with. Put the card in a Mac, put a `#` in front of `dtoverlay=vc4-kms-v3d` in
+`usercfg.txt`, and boot again: the firmware's console shows the last line,
+often `link down` (next entry). Stage 17 puts the line back. Cards written on
+9 December 2026 between 19:36 and the fix that followed carry the line from
+the start; later cards do not.
 
 **A Pi whose root is on an NVMe stops after the kernel's line `brcm-pcie
 fd500000.pcie: link down`.** The drive did not answer at start-up, so root

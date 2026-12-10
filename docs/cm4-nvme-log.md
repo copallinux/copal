@@ -534,3 +534,35 @@ originals are not restored), and deletes `/root/copal-rescue-net.sh`,
 `/root/.ssh/authorized_keys`, the two saved originals and `~/copal-lab`.
 Then stage 14 runs in tmux (`copal --stage 14 --auto`) and restarts the queue
 when it ends.
+
+## 19:45 to 20:20 · The next card: a dark screen, and the GPU line moved
+
+`make sd-cm4` at 19:45 (`build/copal-prep-20261209-194535.log`), from the
+installer as of 19:36 (`002155d`): a 31.9 GB card, Alpine 3.24.1, checksum
+verified, 340 s. It went into another machine (not pukaki: pukaki stayed up
+on its old card, compiling darktable). Paul chose the full monty; stages 1 to
+3 ran with a picture.
+
+Paul: "This time no display after reboot. It shows a rainbow screen for a
+short time, then the screen turns off."
+
+- A ping sweep of 192.168.8.0/24 found no Raspberry Pi but pukaki
+  (`e4:5f:01:e2:e1:a8`, .175). The new machine is not on the network: its
+  boot most likely stopped before userspace.
+- **Why the screen is dark (theory, from the kernel config):** this card was
+  the first written with `[pi4] dtoverlay=vc4-kms-v3d` in `usercfg.txt`
+  (`002155d`). With it the firmware hands the screen to the kernel's `vc4`
+  driver, a module (`CONFIG_DRM_VC4=m`), which loads only from the mounted
+  root or the live system's modloop. Stages 1 to 3 ran from the modloop, so
+  they had a picture. A boot that stops in the initramfs has no driver to draw
+  with, and the monitor loses its signal. pukaki's 19:00 stop showed its
+  `link down` line only because the firmware's framebuffer (`FB_BCM2708`)
+  still had the console.
+- **Fixed in the installer:** the card no longer carries the line. Stage 17
+  adds it at the end of the install, as it already did for older cards. The
+  handbook has the dark-screen entry: put a `#` before the line on the Mac and
+  boot again to read the console.
+
+Next: the new card in the Mac (the card in the reader at 20:15 was a 128 GB
+Raspberry Pi OS card, 2023-05-03, left untouched). Take the line out, boot,
+photograph the console.

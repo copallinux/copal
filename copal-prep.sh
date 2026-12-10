@@ -2551,15 +2551,14 @@ dtparam=audio=on
 [cm4]
 otg_mode=1
 
-# The GPU's display driver, KMS: vc4, with v3d for 3D. Without it there is no
-# /dev/dri, only the firmware's framebuffer, and Hyprland quits the moment it
-# starts -- which, from tty1's autologin, is a login loop (a CM4, 9 December:
-# fixed by these two lines). Raspberry Pi OS sets them on every board; only
-# the BCM2711 boards have been booted with them here, so only [pi4] has them,
-# and a CM4 reads [pi4] too.
-[pi4]
-dtoverlay=vc4-kms-v3d
-max_framebuffers=2
+# NOT HERE: dtoverlay=vc4-kms-v3d, the GPU's display driver (KMS), which
+# Hyprland needs. With it the firmware hands the screen to the kernel's vc4
+# module, which loads only once root is mounted -- so a boot that stops before
+# that (an NVMe at "link down", a missing root) shows NOTHING: the rainbow,
+# then no signal (a CM4, 9 December, the first card written with it here).
+# Without it the firmware's framebuffer keeps the console, and its last line
+# says why the boot stopped. Stage 17 adds the two lines at the end of the
+# install, once this card has booted its own system.
 [all]
 USERCFG
 
@@ -32498,9 +32497,11 @@ CURSORENV
     # AND A SCREEN IT CAN DRAW ON. Hyprland needs a KMS device, /dev/dri/card*;
     # without one it quits at once, and tty1's autologin loops (a CM4, 9
     # December). A Pi 4 or CM4 gets one only when its firmware loads the vc4
-    # KMS overlay: cards written from 9 December carry it in usercfg.txt, and
-    # an older card gets it here. It takes effect at the next boot, which the
-    # install ends with, so the session is claimed now.
+    # KMS overlay, and it is added HERE, not when the card is written: with it,
+    # a boot that stops before root is mounted shows no picture at all, so the
+    # card keeps the firmware's console until its own system has booted (see
+    # the note in copal-prep.sh's usercfg.txt). It takes effect at the next
+    # boot, which the install ends with, so the session is claimed now.
     _drm=no
     ls /dev/dri/card* >/dev/null 2>&1 && _drm=yes
     if [ "$_drm" = no ] && is_pi_boot \

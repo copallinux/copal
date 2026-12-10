@@ -1733,9 +1733,11 @@ CURSORENV
     # AND A SCREEN IT CAN DRAW ON. Hyprland needs a KMS device, /dev/dri/card*;
     # without one it quits at once, and tty1's autologin loops (a CM4, 9
     # December). A Pi 4 or CM4 gets one only when its firmware loads the vc4
-    # KMS overlay: cards written from 9 December carry it in usercfg.txt, and
-    # an older card gets it here. It takes effect at the next boot, which the
-    # install ends with, so the session is claimed now.
+    # KMS overlay, and it is added HERE, not when the card is written: with it,
+    # a boot that stops before root is mounted shows no picture at all, so the
+    # card keeps the firmware's console until its own system has booted (see
+    # the note in copal-prep.sh's usercfg.txt). It takes effect at the next
+    # boot, which the install ends with, so the session is claimed now.
     _drm=no
     ls /dev/dri/card* >/dev/null 2>&1 && _drm=yes
     if [ "$_drm" = no ] && is_pi_boot \
