@@ -511,3 +511,26 @@ quick."
   from this change.
 - Documented in the handbook's troubleshooting section: the login loop, and
   "link down".
+
+## 19:55 · The app queue, stage 14 and the cleanup
+
+After the desktop came up, stage 18's queue (`copal-apps-queue`, started at
+boot, process group 2815) was compiling darktable, with focuswriter,
+pencil2d, ardour9, k3b, czkawka_gui, fdupes, jdupes, rdfind, xsane and
+skanlite after it. Paul: "We can cancel and resume later? What command?"
+
+The queue is safe to stop: `/var/lib/copal/apps-queue` is deleted only after
+`copal-store install` returns, and the service stays in the default
+runlevel, so it resumes at the next boot or with `doas rc-service
+copal-apps-queue restart`; `copal-store pending` skips what is installed.
+Stage 14 and the queue both use apk, so the queue is paused while stage 14
+runs.
+
+Prepared for Paul to run with doas: `/tmp/copal-finish.sh` pauses the queue
+(waiting for any apk to finish, then TERM to its process group), deletes the
+`rc_logger`/`rc_verbose` lines from `/etc/rc.conf` and the `::once` rescue line
+from `/etc/inittab` (lines only: later stages changed both files, so the saved
+originals are not restored), and deletes `/root/copal-rescue-net.sh`,
+`/root/.ssh/authorized_keys`, the two saved originals and `~/copal-lab`.
+Then stage 14 runs in tmux (`copal --stage 14 --auto`) and restarts the queue
+when it ends.
