@@ -5261,7 +5261,13 @@ disk_parts() {  # <disk> -> its partitions' names
 }
 
 disk_kind() {  # <disk> -> NVMe | eMMC | USB | SSD | HDD
-    case "$1" in nvme*) echo NVMe; return ;; mmcblk*) echo eMMC; return ;; esac
+    # mmcblk* is an SD card or an eMMC, and the kernel says which: a CM4's card
+    # slot reports removable=0 like an eMMC does, so the name alone called a
+    # 128 GB card "eMMC" (yamdrok, 9 December).
+    case "$1" in
+        nvme*) echo NVMe; return ;;
+        mmcblk*) [ "$(cat "/sys/block/$1/device/type" 2>/dev/null)" = SD ] && echo SD || echo eMMC; return ;;
+    esac
     case "$(readlink -f "/sys/block/$1/device" 2>/dev/null)" in *usb*) echo USB; return ;; esac
     if [ "$(cat "/sys/block/$1/queue/rotational" 2>/dev/null)" = 0 ]; then echo SSD; else echo HDD; fi
 }
@@ -23431,9 +23437,17 @@ FSTAB
     # platform's file.
     if is_pi_boot; then
         note "cmdline.txt before: $CMDLINE_BEFORE"
-        note "cmdline.txt after : $(cat "$BOOT/cmdline.txt")"
         grep -q 'root=' "$BOOT/cmdline.txt" \
             || die "cmdline.txt has no root= -- setup-disk did not finish"
+        # THE SCREEN, KEPT. setup-disk writes a new line without the live
+        # one's console=tty1, and without it /dev/console is the serial port
+        # the device tree names: the initramfs's messages, its emergency shell
+        # and OpenRC's whole boot go there, and the screen shows only kernel
+        # text -- a panic with no reason above it (yamdrok, 9 December).
+        if ! grep -q 'console=' "$BOOT/cmdline.txt"; then
+            sed -i '1s/[[:space:]]*$/ console=tty1/' "$BOOT/cmdline.txt"
+        fi
+        note "cmdline.txt after : $(cat "$BOOT/cmdline.txt")"
     else
         note "boot config before: $CMDLINE_BEFORE"
         note "boot config after : $(grep -c menuentry "$BOOTCFG") entries, root= set"
@@ -23533,6 +23547,37 @@ FSTAB
     fi
 
     sync
+    # THE NEW ROOT, READ BACK FROM THE DISK before the reboot depends on it.
+    # yamdrok (9 December) rebooted into a root whose every file was there
+    # with ZERO bytes -- 5.8 MB used of 232 GB, /bin/busybox empty -- and the
+    # initramfs's switch_root died with "Exec format error": the directory
+    # entries had reached the NVMe, the contents had not. Drop the page cache
+    # so these reads come from the disk, and stop here if what the next boot
+    # needs is empty or not a program, while the card still boots this
+    # system and the transcript can still be read.
+    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+    _bad=''
+    # Alpine 3.24 is usr-merged (bin -> usr/bin, lib -> usr/lib); read the
+    # real directories, so an absolute link could never send these reads to
+    # the live system's own files.
+    _bd=/mnt/bin; [ -L "$_bd" ] && _bd=/mnt/usr/bin
+    _ld=/mnt/lib; [ -L "$_ld" ] && _ld=/mnt/usr/lib
+    for _f in "$_bd/busybox" "$_ld"/ld-musl-*.so.1; do
+        if [ ! -s "$_f" ] || [ "$(head -c 4 "$_f" 2>/dev/null | tail -c 3)" != ELF ]; then
+            _bad="$_bad $_f"
+        fi
+    done
+    _used=$(df -k /mnt 2>/dev/null | awk 'NR==2 {print $3}')
+    if [ -n "$_bad" ] || [ "${_used:-0}" -lt 51200 ]; then
+        warn "the new root on $P2 did not land on the disk:"
+        [ -n "$_bad" ] && warn "  empty or not a program:$_bad"
+        warn "  used on $P2: ${_used:-?} KiB (a new root is more than 50 MB)"
+        note "the kernel's messages about the disk:"
+        dmesg 2>/dev/null | grep -i -e nvme -e 'I/O error' -e 'EXT4-fs err' -e 'link down' -e 'blk_update' \
+            | tail -n 15 | sed 's/^/      /'
+        die "not rebooting into it. The card still boots the system it booted; power the machine off and on (an NVMe that stopped answering comes back only then), and run stage 3 again"
+    fi
+    note "the new root reads back from $P2: busybox and the C library are programs, ${_used} KiB used"
     umount /mnt/boot
     umount /mnt
 
