@@ -179,8 +179,13 @@ Paul: "This is the sequence of the install. It may have crashed during the
 blue screen. Look: I showed in top [that] nothing is happening. Then I pulled
 the power and turned it on. It is like this now."
 
-**Found:** the NVMe stopped taking writes during stage 3, after setup-disk
-had put the new root in RAM and before any of it reached the disk. The sync
+**Found:** the new root had not reached the NVMe when the plug was pulled:
+setup-disk had put it in RAM, and the sync was still waiting on the drive.
+(*Corrected at 21:30:* whether the drive had **stopped** or was only **slow**
+is not known. `top` shows the same either way, and the load average, 2.55 /
+1.03 / 0.40, says the wait had lasted a minute or two, not longer. A healthy
+NVMe takes 330 MB in about a second, but `ext4lazyinit` was writing at the
+same time.) The sync
 waited on it with nothing on the screen saying so; the plug was pulled; the
 card, already pointing at the NVMe, started a root of empty files. The first
 attempt (20:39) fits the same story: "I thought it was asking me to shut it
@@ -214,3 +219,18 @@ power saving off, the suspects narrow, but one good run does not prove the
 cure: pukaki's drive stopped in stage 14's long compile, hours in. To check
 on the running system: `cat /proc/cmdline` should end with
 `nvme_core.default_ps_max_latency_us=0 pcie_aspm.policy=performance`.
+
+## 21:30 · Paul's reading: slow, not stopped
+
+Paul: "So, I would say it's [because] maybe the CPU is throttled, or it was
+just too slow for my liking, and its problem exists between keyboard and
+screen. Yep, my fault: it was looking like it was done."
+
+Either fits the photos (the 21:08 entry is corrected to say so). Not the CPU:
+`top` showed 0% CPU and 42% waiting on the disk, so the wait was the drive's.
+A power supply that sags (the Pi's "undervoltage") would slow or stop the
+drive too, and the kernel logs it. The screen gave no sign either way, which
+is what row 6 fixes: the MB count falls when the drive is slow, and stands
+still when it has stopped. To read on the running system:
+`grep 'sync took' /boot/copal.log` (if the transcript kept it), and
+`dmesg | grep -i -e voltage -e nvme`.
