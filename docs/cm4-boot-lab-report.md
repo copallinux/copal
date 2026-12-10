@@ -493,21 +493,6 @@ Available: https://github.com/raspberrypi/utils
 [8] P. Richeson, "CM4 with an NVMe drive: running log," `docs/cm4-nvme-log.md`,
 Copal Linux, 9 December 2026.
 
-## Appendix B. Booting Without a Disk, and a Menu
-
-Paul, 9 December: "Is there a Raspberry Pi boot loader, or chain loader? Tell
-me: if I'm on M.2 booting and remove the disk, can I boot eMMC or SD card?
-Simple guide. Add a menu or fallback options if you can."
-
-The guide is in the handbook, under *Raspberry Pi: What Boots It, and How to
-Change It*: the boot chain, the fall-through rule, a table of what boots
-when a disk is removed, the fallbacks that work today, the two ways to change
-`BOOT_ORDER`, and the design for a menu chosen by a GPIO jumper. In short:
-the CM4's bootloader skips a device only when it is absent or holds no
-firmware. With `0xf25641` the card always wins, so a spare Copal card is the
-rescue disk. A CM4 with eMMC boots its eMMC as mode 1, in the card's place.
-The jumper menu is designed but not built: it needs testing on pukaki first.
-
 ## Appendix A. `gencmd.c`
 
 It asks the firmware one `vcgencmd` question at a time, through the mailbox
@@ -556,3 +541,18 @@ int main(int argc, char **argv)
     return 0;
 }
 ```
+
+## Appendix B. Booting Without a Disk, and a Menu
+
+Paul, 9 December: "Is there a Raspberry Pi boot loader, or chain loader? Tell
+me: if I'm on M.2 booting and remove the disk, can I boot eMMC or SD card?
+Simple guide. Add a menu or fallback options if you can."
+
+The guide is in the handbook, under *Raspberry Pi: What Boots It, and How to
+Change It*: the boot chain, the fall-through rule, a table of what boots
+when a disk is removed, the fallbacks that work today, the two ways to change
+`BOOT_ORDER`, and the design for a menu chosen by a GPIO jumper. In short:
+the CM4's bootloader skips a device only when it is absent or holds no
+firmware. With `0xf25641` the card always wins, so a spare Copal card is the
+rescue disk. A CM4 with eMMC boots its eMMC as mode 1, in the card's place.
+The jumper menu is designed but not built: it needs testing on pukaki first.
