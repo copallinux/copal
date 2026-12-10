@@ -3140,6 +3140,86 @@ renders on the CPU into the framebuffer. Do **not** add a compositor
 looks: without a font package `xterm` falls back to a bitmap that is painful to
 read.
 
+## Raspberry Pi: What Boots It, and How to Change It
+
+*Measured on pukaki, a CM4108000, 9 December 2026. The whole story is
+`docs/cm4-boot-lab-report.md`.*
+
+**The chain.** The boot ROM in the chip starts the **bootloader** in the board's
+EEPROM (Pi 4, Pi 400, CM4; a Pi 3 or older has no EEPROM and a boot order
+fixed in the chip). The bootloader tries the devices in its `BOOT_ORDER`
+and stops at the first one that has the firmware (`start4.elf`) on its first
+FAT partition. The firmware reads `config.txt`, which includes `usercfg.txt`
+last, and loads the kernel and initramfs. The kernel finds root by the `root=`
+in `cmdline.txt`.
+
+**No boot menu.** A CM4 with a 2022 bootloader has no interactive menu. The
+order is the menu. A chain loader is possible: the firmware loads whatever
+`kernel=` names, and U-Boot loaded that way can show a menu. Copal does not
+use one.
+
+**Read the order** (root, with `vcgencmd`, or `gencmd` from the lab report's
+Appendix A): `vcgencmd bootloader_config`. Which device started this boot:
+`od -An -tx1 /proc/device-tree/chosen/bootloader/boot-mode` (1 SD or eMMC,
+2 network, 4 USB through PCIe, 5 USB on the SoC's own port, 6 NVMe).
+
+`BOOT_ORDER` is read one hex digit at a time **from the right**, and `f` means
+start over:
+
+| `BOOT_ORDER` | Tries |
+| --- | --- |
+| `0xf25641` (pukaki, the CM4 default) | SD, USB through PCIe, NVMe, USB on the CM4's port, network |
+| `0xf615` | USB on the CM4's port, SD, NVMe |
+| `0xf416` | NVMe, SD, USB through PCIe (needs boot files on the NVMe: Copal leaves its first partition empty) |
+
+**The fall-through rule.** A device is skipped only when it is **absent** or
+has **no firmware**. A device that has the firmware but a broken system is
+not skipped: the bootloader starts it, and the boot fails there.
+
+**What happens if you take a disk out** (power off first: M.2 is not hot-plug):
+
+| The machine | Taken out | What boots |
+| --- | --- | --- |
+| CM4 Lite, card boots, root on the NVMe (pukaki) | the NVMe | the card's firmware and kernel, which then wait for root forever (the screen shows `link down`): no system |
+| the same | the card | nothing: the NVMe holds no firmware |
+| CM4 Lite, boot files on the NVMe and NVMe first (not built yet) | the NVMe | the next in the order: the SD card, if it holds a Copal card |
+| CM4 with eMMC | — | the eMMC is mode 1, in place of the card: a CM4 with eMMC has no working card slot |
+| CM4 with eMMC, NVMe first (not built yet) | the NVMe | the eMMC, if 1 is in the order |
+
+**Fallbacks that work today.**
+
+1. **The card is a key.** SD comes first, so any card from `make sd-cm4`
+   starts the CM4, whatever else is attached. Keep a spare: it is the rescue
+   disk, and its live system can mount and repair the NVMe.
+2. **A missing device is skipped**, so pulling a dead USB stick or NVMe lets
+   the next one boot.
+3. **A drive that has stopped answering** comes back only when the power is
+   pulled. A reboot does not cut the M.2 slot's power.
+4. **The live system is still on the card** after stage 3:
+   `boot/vmlinuz-rpi`, `boot/initramfs-rpi` and `boot/modloop-rpi` are
+   there, and so is its command line, `cmdline.txt.bak`. That is what a rescue
+   entry would boot.
+
+**Changing the order.** Either from the running Pi, with Raspberry Pi's
+`rpi-eeprom` tools (`rpi-eeprom-config --edit`): they stage the new EEPROM on
+the boot partition, and the bootloader writes it at the next reboot, which a
+CM4 allows when its config says `ENABLE_SELF_UPDATE=1`. Copal does not
+install these tools. Or from the Mac with `rpiboot`: set the carrier's
+nRPIBOOT jumper, connect the CM4's USB port, and run Raspberry Pi's
+`usbboot` with its `recovery` folder and a `boot.conf` holding the new
+order. This is the CM4's documented way, and the same tool writes a CM4's
+eMMC.
+
+**A menu, not built yet.** The firmware can choose by a pin: a `[gpio4=0]`
+section at the **end** of `usercfg.txt` (after stage 3's kernel lines, which
+would otherwise win) that names the card's live kernel and initramfs and
+`cmdline=cmdline.txt.bak`. A jumper from GPIO4 (header pin 7) to ground
+(pin 9) at power-on would then boot the rescue system; with no jumper, the
+normal boot. GPIO4 is pulled high by default, so nothing changes without the
+jumper. It needs a carrier with the header, and a test on pukaki before it
+goes into the installer: an untested firmware setting once cost a dead card
+(see `gpu_mem=16` below).
+
 ## Troubleshooting
 
 **Stuck on the rainbow / colour-test pattern.** The firmware started but never
