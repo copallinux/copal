@@ -52,24 +52,30 @@ MSG
     esac
     fi
 
-    # On a PC, root may go on one of its own disks instead of the stick. The
+    # Root may go on a disk of its own instead of the stick or card. The
     # choice is put to the person at the keyboard even in automatic mode, and
     # confirmed by typing the disk's name -- see choose_root_target.
+    #
+    # On a Pi too, since 9 December (Paul, on a CM4 with an M.2 card: "we need
+    # to allow those questions to be made"). There the card stays the boot
+    # device -- the firmware reads only it -- so only root moves: P1 stays the
+    # card's, the kernel and cmdline.txt stay on it, and setup-disk writes the
+    # new disk's root= there. The removable-disk gate is the PC's: a Pi's card
+    # is its boot device by design, not a stick left in by mistake.
     TGT_DISK=''; SWAP_DISK=''; SWAP_DEV=''
     # shellcheck disable=SC2034  # read by mount_existing_volumes, in the installer
     STICK_DISK=$DISKDEV
-    if ! is_pi_boot; then
-        rm -f "${COPAL_TMP:?}/disks"
-        while :; do
-            choose_root_target
-            _gate=0; removable_root_gate || _gate=$?
-            case "$_gate" in
-                0) break ;;
-                2) TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0 ;;
-                *) return 0 ;;
-            esac
-        done
-    fi
+    rm -f "${COPAL_TMP:?}/disks"
+    while :; do
+        choose_root_target
+        is_pi_boot && break
+        _gate=0; removable_root_gate || _gate=$?
+        case "$_gate" in
+            0) break ;;
+            2) TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0 ;;
+            *) return 0 ;;
+        esac
+    done
 
     if [ -z "$TGT_DISK" ]; then
         [ -b "$P2" ] || die "$P2 not found"
@@ -78,20 +84,29 @@ MSG
         ask "Type yes to proceed:"
         [ "$REPLY" = "yes" ] || { note "Aborted; nothing was erased."; return 0; }
     else
-        if [ "$(firmware_mode)" = UEFI ]; then
+        if is_pi_boot; then
+            say "Partitioning /dev/$TGT_DISK: MBR, 2 GiB FAT32 (empty for now), the rest ext4"
+        elif [ "$(firmware_mode)" = UEFI ]; then
             say "Partitioning /dev/$TGT_DISK: GPT, 2 GiB EFI, the rest ext4"
         else
             say "Partitioning /dev/$TGT_DISK: MBR (legacy BIOS), 2 GiB FAT32 boot, the rest ext4"
         fi
         prepare_root_disk "$TGT_DISK" \
-            || die "could not partition /dev/$TGT_DISK -- nothing else was changed; the stick still boots as before"
+            || die "could not partition /dev/$TGT_DISK -- nothing else was changed; the $(is_pi_boot && echo card || echo stick) still boots as before"
         note "boot  $TGT_P1 (FAT32, COPALBOOT)"
         note "root  $TGT_P2 (ext4, COPALROOT)"
-        # From here on P1 and P2 are the new disk's, so the rest of this stage
-        # -- the mounts, setup-disk, the root= in grub.cfg -- is the same code
-        # the stick uses. P2MNT stays the stick's: its apk-cache line is the
-        # one taken out of the new fstab below.
-        P1=$TGT_P1; P2=$TGT_P2
+        # From here on P2 is the new disk's, and on a PC P1 too, so the rest of
+        # this stage -- the mounts, setup-disk, the root= in grub.cfg or
+        # cmdline.txt -- is the same code the stick and card use. On a Pi P1
+        # stays the card's: the firmware boots from nothing else, so the kernel
+        # and cmdline.txt belong there. P2MNT stays the stick's or card's: its
+        # apk-cache line is the one taken out of the new fstab below.
+        if is_pi_boot; then
+            P2=$TGT_P2
+            note "the card's $P1 stays the boot partition; $TGT_P1 is left empty"
+        else
+            P1=$TGT_P1; P2=$TGT_P2
+        fi
     fi
     if [ -n "$SWAP_DISK" ]; then
         say "Swap on /dev/$SWAP_DISK: ${SWAP_GIB} GiB"
@@ -146,7 +161,7 @@ MSG
     # own state (copal-auto, the log). After the reboot it is /boot, and the
     # install resumes from it without the stick. The stick is not changed, so
     # it still boots the diskless system if this goes wrong.
-    if [ -n "$TGT_DISK" ]; then
+    if [ -n "$TGT_DISK" ] && ! is_pi_boot; then
         say "Copying the stick's boot partition onto $P1"
         cp -r "$BOOT"/. /mnt/boot/ || die "could not copy $BOOT onto $P1"
         BOOTCFG=/mnt/boot/boot/grub/grub.cfg
@@ -420,6 +435,14 @@ FSTAB
         note "share: setup-disk read it as /share; back to /mnt/share, with nofail"
     fi
 
+    # Root on a disk of its own, /boot still on the card: the card is found
+    # seconds after the disk, and the boot-time fsck of /boot must wait for
+    # it or it stops the whole boot (CM4, 9 December). See write_bootwait_service.
+    if is_pi_boot && [ -n "$TGT_DISK" ]; then
+        write_bootwait_service /mnt
+        note "copal-bootwait: the boot waits for the card before checking /boot"
+    fi
+
     # The carried-over config points /etc/apk/cache at /media/mmcblk0p2/cache,
     # which was p2 -- and p2 is now the root filesystem itself. Left alone
     # that is a dangling symlink and apk breaks on first use.
@@ -531,10 +554,18 @@ FSTAB
         auto_install_resume_hook /mnt
     fi
 
+    # A Pi with root on a disk of its own boots from the same card as before:
+    # its /boot, state and resume marker never moved, so there is nothing to
+    # copy -- and the stick reset below would wipe the boot card of the very
+    # machine being installed. The card simply stays in.
+    if [ -n "$TGT_DISK" ] && is_pi_boot; then
+        note "root is on /dev/$TGT_DISK; the card stays in -- it boots the Pi and holds /boot"
+    fi
+
     # The install's own state, again: it was copied before setup-disk ran,
     # and the log and timings have grown since. The resume after the reboot
     # reads these from the new disk's /boot.
-    if [ -n "$TGT_DISK" ]; then
+    if [ -n "$TGT_DISK" ] && ! is_pi_boot; then
         for _f in copal-auto copal-timings copal.log copal-git copal-repos copal-profile; do
             [ -f "$BOOT/$_f" ] && cp "$BOOT/$_f" /mnt/boot/ 2>/dev/null
         done

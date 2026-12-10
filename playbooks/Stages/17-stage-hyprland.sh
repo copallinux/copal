@@ -1730,7 +1730,32 @@ CURSORENV
     # in the file would be a lie about the machine. Better to say so here,
     # once, while someone is reading the output.
     mkdir -p /etc/copal
-    if command -v Hyprland >/dev/null 2>&1; then
+    # AND A SCREEN IT CAN DRAW ON. Hyprland needs a KMS device, /dev/dri/card*;
+    # without one it quits at once, and tty1's autologin loops (a CM4, 9
+    # December). A Pi 4 or CM4 gets one only when its firmware loads the vc4
+    # KMS overlay: cards written from 9 December carry it in usercfg.txt, and
+    # an older card gets it here. It takes effect at the next boot, which the
+    # install ends with, so the session is claimed now.
+    _drm=no
+    ls /dev/dri/card* >/dev/null 2>&1 && _drm=yes
+    if [ "$_drm" = no ] && is_pi_boot \
+       && tr -d '\0' < /proc/device-tree/compatible 2>/dev/null | grep -q bcm2711; then
+        if ! grep -q '^dtoverlay=vc4-kms-v3d' "$BOOT/usercfg.txt" 2>/dev/null; then
+            cp -p "$BOOT/usercfg.txt" "$BOOT/usercfg.txt.before-kms" 2>/dev/null || true
+            printf '\n# Added by stage 17: the GPU'"'"'s KMS driver, which Hyprland needs.\n[pi4]\ndtoverlay=vc4-kms-v3d\nmax_framebuffers=2\n[all]\n' \
+                >> "$BOOT/usercfg.txt"
+            note "added dtoverlay=vc4-kms-v3d to $BOOT/usercfg.txt (the old file: usercfg.txt.before-kms)"
+        fi
+        _drm=next-boot
+        note "the GPU's KMS driver loads at the next boot; until then copal-session starts X"
+    fi
+    if command -v Hyprland >/dev/null 2>&1 && [ "$_drm" = no ]; then
+        warn "no KMS display device (/dev/dri/card*) -- Hyprland cannot draw here."
+        note "The session is left as it was; the theme's configs are installed and"
+        note "are used the moment there is a device to draw on."
+        [ -s /etc/copal/session ] || printf 'x11\n' > /etc/copal/session
+        note "/etc/copal/session = $(cat /etc/copal/session 2>/dev/null)"
+    elif command -v Hyprland >/dev/null 2>&1; then
         # Through copal-desktop, which also disarms X's setuid server -- see
         # the long note above that script. Nothing about the X desktop is
         # uninstalled; the privileged path is simply taken away while nothing

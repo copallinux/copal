@@ -669,6 +669,56 @@ afterwards.
 **Read the media name and size before confirming.** External SSDs and backup
 drives are listed alongside the card.
 
+### Before erasing: what is on the card's Linux partition
+
+A card that has been in a Pi before usually carries a Linux root filesystem on
+its second partition, ext4, which macOS cannot read: Finder shows only the FAT
+boot partition (`bootfs` for Raspberry Pi OS, `COPALBOOT` for Copal). To see
+what writing Copal would erase, read the ext4 partition with `debugfs` from
+Homebrew's `e2fsprogs`. It opens the partition **read-only** unless given
+`-w`, so none of this changes the card. (9 December 2026: the CM4's old
+Raspberry Pi OS card, checked this way and found to hold nothing worth
+keeping.)
+
+1. Find the card and its Linux partition. Read the size and the name, not
+   just the number; an external SSD may be listed beside it:
+
+   ```
+   diskutil list external physical
+   ```
+
+   On that day the card was `disk5` (63.9 GB) with `disk5s2` its Linux
+   partition, and a 2 TB SSD was `disk4`.
+
+2. Install the tools, once. No password:
+
+   ```
+   brew install e2fsprogs
+   ```
+
+3. Copy the whole `/home` off the card onto the Mac, then hand the copy to
+   yourself (files copied under `sudo` belong to root). One line, one password
+   prompt, in a Terminal window; `sudo` cannot ask for a password through
+   Claude Code's `!`:
+
+   ```
+   mkdir -p ~/card-copy && sudo /opt/homebrew/opt/e2fsprogs/sbin/debugfs -R 'rdump /home /Users/you/card-copy' /dev/disk5s2 && sudo chown -R $USER ~/card-copy
+   ```
+
+   Put your own home folder in place of `/Users/you`. `rdump` copies a folder
+   and everything under it; give it `/` instead of `/home` for the whole
+   filesystem, or `/etc`, `/opt`, `/var/www` for those.
+
+4. Look at it the usual way: `open ~/card-copy/home` for Finder, or
+   `find ~/card-copy/home | less`.
+
+`debugfs` has a small language of its own: `ls`, `cd`, `cat`, `stat`, `dump`
+and `rdump`; `help` lists the rest. `find` and other shell commands are not
+in it (`debugfs: Command not found find`), which is why the copy comes first.
+To browse without copying, run `sudo …/debugfs /dev/disk5s2` and use `ls -l`
+and `cd` at its prompt. On the Mac, `/dev/disk5s2` (buffered) is the safer
+choice than `/dev/rdisk5s2`, which wants aligned reads.
+
 ### The two partitions
 
 | Partition | Label | Size | State after the script |
@@ -973,7 +1023,7 @@ copal --auto      # also starts it, and is what the resume hook calls
 |---|---|---|
 | 1 | Base configuration: `setup-alpine -f answers.txt`, then `lbu commit -d`. Asks for a git name and email (saved to `COPALBOOT/copal-git`, applied by stage 7) and for a root password — the one thing an answer file cannot set | network |
 | 2 | `COPALROOT` → ext4, mounted and added to fstab, with the apk cache on it. **This is what makes `apk add` survive a reboot** | network |
-| 3 | Moves `/` onto `COPALROOT` with `setup-disk -m sys`. Only needed for a desktop. **Reboots** | 1, 2, network |
+| 3 | Moves `/` onto `COPALROOT` with `setup-disk -m sys`, or onto a disk of its own when the machine has one: asked at the keyboard, confirmed by typing the disk's name. On a Pi (a CM4's M.2 NVMe drive, say) only root moves: the card keeps `/boot` and must stay in. Only needed for a desktop. **Reboots** | 1, 2, network |
 | 4 | X.Org on the framebuffer, i3, terminal, file manager, the Copal menu, Center, guides and splash. Tokyo Night everywhere | 3, network |
 | 5 | zram — compressed swap in RAM. The biggest single win on 512 MB | network |
 | 6 | Installs the Mac's public key for `user` with the permissions sshd insists on | 1 |
@@ -3108,6 +3158,32 @@ cards built by hand or by an older version of the script.
 
 **Nothing on screen at all.** Check the HDMI cable is connected before power-on;
 the firmware probes the display once at boot.
+
+**The console logs in, says "starting the desktop in 5 seconds", and starts
+over, every 8 or 9 seconds (a Pi 4 or CM4 with the Hyprland desktop).** There
+is no KMS display device: `ls /dev/dri` finds nothing and `/proc/fb` says
+`BCM2708 FB`, the firmware's framebuffer. Hyprland quits at once, the login
+ends, and tty1's autologin starts again. The firmware loads the GPU's KMS
+driver only when told to, with two lines in `usercfg.txt`:
+
+```
+[pi4]
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+```
+
+Cards written from 9 December 2026 carry them, and stage 17 adds them to an
+older card. Since then `copal-session` starts X with a message instead of
+Hyprland when there is no `/dev/dri/card*`. Press Ctrl-C during the
+five-second countdown for a shell. Afterwards `/dev/dri` holds `card0`,
+`card1` and `renderD128`, and `/proc/fb` says `vc4drmfb`. See
+`docs/cm4-nvme-log.md`, 19:28 to 19:33.
+
+**A Pi whose root is on an NVMe stops after the kernel's line `brcm-pcie
+fd500000.pcie: link down`.** The drive did not answer at start-up, so root
+was never found. A reboot does not cut the M.2 slot's power, so a drive that
+has stopped answering stays stopped: pull the power and put it back. See
+`docs/cm4-boot-lab-report.md`.
 
 **Dead card: no rainbow, no display, no kernel, nothing written anywhere.**
 Check for `gpu_mem=16` in `usercfg.txt` or `config.txt`. At *exactly* 16 the

@@ -15,6 +15,21 @@ stage_grow() {
     # Room of a different kind, and on every machine: a /tmp still capped at
     # the 64 MB that older installs were given.
     retune_tmp
+    # Root on a disk of its own while /boot stays on the card (a Pi with an
+    # NVMe drive): p2 of the card is only the old apk cache, and stage 3 laid
+    # the root disk out whole. Rewriting the card's partition table to grow a
+    # partition nothing uses is risk for nothing.
+    # By its real name: a symlink is followed, and /dev/root (a kernel
+    # mounting root itself) says nothing either way, so it is let through.
+    _rootdev=$(awk '$2 == "/" { d = $1 } END { print d }' /proc/mounts)
+    _rootdev=$(readlink -f "$_rootdev" 2>/dev/null || echo "$_rootdev")
+    case "$_rootdev" in
+        /dev/root) ;;
+        /dev/*) if [ "$_rootdev" != "$P2" ]; then
+                    note "/ is on $_rootdev, not $P2 -- that disk was laid out whole; nothing to grow."
+                    return 0
+                fi ;;
+    esac
     _free=$(p2_free_sectors)
     if [ "$_free" -le 131072 ]; then
         note "Nothing to do -- $P2 already reaches the end of the card."

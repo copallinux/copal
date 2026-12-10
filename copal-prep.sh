@@ -950,7 +950,9 @@ ARCH="${ARCH:-$MODEL_ARCH}"
 case "$MODEL" in
     zero2|zero-2|zero2w|zero-2-w) MODEL_DTB="bcm2710-rpi-zero-2-w.dtb bcm2710-rpi-zero-2.dtb" ;;
     pi3|3|3a|3b|3b+|cm3|pi2b-v12) MODEL_DTB="bcm2710-rpi-3-b.dtb bcm2710-rpi-3-b-plus.dtb bcm2837-rpi-3-b.dtb" ;;
-    pi4|4|4b|400|cm4)             MODEL_DTB="bcm2711-rpi-4-b.dtb bcm2711-rpi-400.dtb" ;;
+    # A CM4 loads its own tree, not the Pi 4's: check for that one.
+    cm4)                          MODEL_DTB="bcm2711-rpi-cm4.dtb" ;;
+    pi4|4|4b|400)                 MODEL_DTB="bcm2711-rpi-4-b.dtb bcm2711-rpi-400.dtb" ;;
     pi5|5)                        MODEL_DTB="bcm2712-rpi-5-b.dtb" ;;
     pi2|2|pi2b|2b|pi2b-v11)       MODEL_DTB="bcm2709-rpi-2-b.dtb bcm2836-rpi-2-b.dtb" ;;
     zero|zero-w|zerow)            MODEL_DTB="bcm2835-rpi-zero.dtb bcm2835-rpi-zero-w.dtb bcm2708-rpi-zero-w.dtb" ;;
@@ -2536,6 +2538,29 @@ enable_uart=1
 # signalling and is what actually carries the sound -- but it can blank a
 # display connected through a DVI adapter, so stage 10 asks before adding it.
 dtparam=audio=on
+
+# A Compute Module 4's USB 2.0 port -- the one a carrier board's USB-A sockets
+# hang off -- starts switched off: its default controller is in OTG mode and
+# nothing makes it a host. otg_mode=1 has the firmware run that port on the
+# XHCI controller as a host, which is what Raspberry Pi OS sets for a CM4 (the
+# card that came out of one on 9 December carried these very lines). Without
+# it a CM4 install has no keyboard at its console. Alpine 3.24's linux-rpi has
+# the driver built in (USB_XHCI_PLATFORM=y). Only a CM4 reads the section, and
+# [all] hands every line after it -- stage 3's kernel block among them -- back
+# to every board.
+[cm4]
+otg_mode=1
+
+# The GPU's display driver, KMS: vc4, with v3d for 3D. Without it there is no
+# /dev/dri, only the firmware's framebuffer, and Hyprland quits the moment it
+# starts -- which, from tty1's autologin, is a login loop (a CM4, 9 December:
+# fixed by these two lines). Raspberry Pi OS sets them on every board; only
+# the BCM2711 boards have been booted with them here, so only [pi4] has them,
+# and a CM4 reads [pi4] too.
+[pi4]
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+[all]
 USERCFG
 
 else   # PLATFORM=pc
@@ -3170,6 +3195,9 @@ COPAL_SELF_URL="https://github.com/copallinux/copal.git"
 # stage 3 moves the root -- and it is readable from the Mac if the Pi stops
 # booting mid-run.
 AUTOFILE="$BOOT/copal-auto"
+# The running install's process id, so a second one can tell (auto_run). /run
+# is emptied at every boot, which is the lifetime wanted.
+AUTO_PIDFILE=/run/copal-auto.pid
 AUTO=0
 AUTO_DEFAULT=""
 AUTO_DONE=""
@@ -5299,6 +5327,8 @@ root_candidates() {
     for _rb in /sys/block/*; do
         _rn=${_rb##*/}
         case "$_rn" in loop*|ram*|zram*|sr*|fd*|md*|dm-*|nbd*) continue ;; esac
+        # An eMMC's hardware boot areas (a CM4 with eMMC has two) are not disks.
+        case "$_rn" in mmcblk*boot*|mmcblk*rpmb) continue ;; esac
         [ "$_rn" = "$STICK_DISK" ] && continue
         _rbytes=$(( $(cat "$_rb/size" 2>/dev/null || echo 0) * 512 ))
         [ "$_rbytes" -gt 0 ] || continue
@@ -5336,11 +5366,96 @@ show_disk() {  # <disk>
     done
 }
 
+# A disk's files, paged, before its name is typed to erase it. Paul, 9
+# December: "When it asks me to type the device ID after I type the partition
+# number, we should also scroll the content we can find (perhaps in a less
+# pipe)." Each partition the kernel can read is mounted read-only, listed and
+# let go. The options that stop a journal or log being replayed (noload,
+# norecovery, nologreplay) leave the disk exactly as it was found, and a
+# filesystem that will not open that way is reported, never forced.
+browse_disk() {  # <disk>
+    _bf="${COPAL_TMP:?}/contents-$1.txt"
+    _bm="$COPAL_TMP/peek"
+    _bparts=$(disk_parts "$1")
+    [ -n "$_bparts" ] || _bparts=$1   # a filesystem on the whole disk, no table
+    if [ "$_bparts" = "$1" ] && [ -z "$(probe_field "/dev/$1" TYPE)" ]; then
+        note "/dev/$1 has no partitions and no filesystem: nothing on it to list"
+        return 0
+    fi
+    _bto=''; command -v timeout >/dev/null 2>&1 && _bto='timeout 20'
+    note "reading what is on /dev/$1, read-only (a big disk takes a few seconds)..."
+    mkdir -p "$_bm"
+    {
+        printf '  WHAT IS ON /dev/%s: %s GiB, %s, %s\n' "$1" "$(disk_gib "$1")" "$(disk_kind "$1")" "$(disk_model "$1")"
+        printf '  All of it is ERASED if you type %s at the next question.\n' "$1"
+        printf '  Scroll: arrows, Space, b.   Search: /word.   Done: q.\n'
+        for _bp in $_bparts; do
+            _bt=$(probe_field "/dev/$_bp" TYPE); _bl=$(probe_field "/dev/$_bp" LABEL)
+            _bs=$(( $(cat "/sys/class/block/$_bp/size" 2>/dev/null || echo 0) / 2097152 ))
+            printf '\n==== /dev/%s   %s GiB   %s%s\n' "$_bp" "$_bs" "${_bt:-no filesystem}" "${_bl:+   \"$_bl\"}"
+            _bty=$_bt
+            case "$_bt" in
+                ext3|ext4) _bo=ro,noload ;;
+                xfs|f2fs)  _bo=ro,norecovery ;;
+                btrfs)     _bo=ro,rescue=nologreplay ;;
+                ntfs)      _bo=ro; _bty=ntfs3 ;;
+                ext2|vfat|exfat|iso9660|hfsplus|hfs|udf) _bo=ro ;;
+                '')   printf '    empty, or a kind of filesystem this system does not know\n'; continue ;;
+                swap) printf '    swap space: no files\n'; continue ;;
+                *)    printf '    %s: not files that can be listed here\n' "$_bt"; continue ;;
+            esac
+            _bdir=$(awk -v d="/dev/$_bp" '$1 == d {print $2; exit}' /proc/mounts)
+            _bown=''
+            if [ -n "$_bdir" ]; then
+                printf '    mounted at %s right now\n' "$_bdir"
+            elif mount -t "$_bty" -o "$_bo" "/dev/$_bp" "$_bm" 2>"$COPAL_TMP/peek.err"; then
+                _bdir=$_bm; _bown=1
+            else
+                printf '    could not be opened read-only: %s\n' "$(head -n 1 "$COPAL_TMP/peek.err")"
+                continue
+            fi
+            df -h "$_bdir" 2>/dev/null | awk 'NR == 2 {print "    " $3 " used of " $2}'
+            # People's own folders first: Linux homes, Windows and macOS Users.
+            for _bh in "$_bdir"/home/* "$_bdir"/Users/* "$_bdir"/root; do
+                [ -d "$_bh" ] || continue
+                case "${_bh##*/}" in Public|Default|'Default User'|'All Users') continue ;; esac
+                # shellcheck disable=SC2086  # _bto is two words or none
+                _bz=$($_bto du -sh "$_bh" 2>/dev/null | cut -f1)
+                printf '    a person'"'"'s folder: %-36s %s\n' "${_bh#"$_bdir"/}" "${_bz:-(over 20 s to count: large)}"
+            done
+            printf '\n    Files and folders, four levels deep:\n'
+            { find "$_bdir" -xdev -mindepth 1 -maxdepth 4 -type d 2>/dev/null | sed 's|$|/|'
+              find "$_bdir" -xdev -mindepth 1 -maxdepth 4 ! -type d 2>/dev/null
+            } | awk -v p="$_bdir/" 'index($0, p) == 1 {print "      " substr($0, length(p) + 1)}' \
+              | LC_ALL=C sort > "$COPAL_TMP/peek.list"
+            _bn=$(wc -l < "$COPAL_TMP/peek.list")
+            head -n 20000 "$COPAL_TMP/peek.list"
+            [ "$_bn" -gt 20000 ] && printf '      ... and %s more\n' "$(( _bn - 20000 ))"
+            [ "$_bn" -eq 0 ] && printf '      (empty)\n'
+            [ -n "$_bown" ] && { umount "$_bm" 2>/dev/null || umount -l "$_bm" 2>/dev/null; }
+        done
+        printf '\n  End of /dev/%s. Press q, then answer the question.\n' "$1"
+    } > "$_bf" 2>&1
+    rm -f "$COPAL_TMP/peek.list" "$COPAL_TMP/peek.err"
+    rmdir "$_bm" 2>/dev/null || true
+    if command -v less >/dev/null 2>&1; then
+        less -M -I "$_bf" </dev/tty >/dev/tty 2>&1 || less "$_bf" </dev/tty >/dev/tty 2>&1 || true
+    elif command -v more >/dev/null 2>&1; then
+        more "$_bf" </dev/tty >/dev/tty 2>&1 || true
+    else
+        cat "$_bf"
+    fi
+    note "the list is kept in $_bf"
+}
+
 # The choice. Sets TGT_DISK (empty: root stays on the stick), and SWAP_DISK /
 # SWAP_GIB if a swap disk was accepted.
 choose_root_target() {
     TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0
     STICK_DISK=$DISKDEV
+    # A Pi boots from its card and keeps booting from it; a PC from a stick it
+    # can do without afterwards. Same question, different words.
+    if is_pi_boot; then _med=card; else _med=stick; fi
     say "Where the root filesystem goes"
     add_optional blkid sfdisk wipefs dosfstools e2fsprogs
     # The version string, not a trial run: busybox's blkid accepts flags it
@@ -5348,21 +5463,38 @@ choose_root_target() {
     # every probe would come back blank, and a ZFS member would read "empty".
     if ! blkid -V 2>&1 | grep -q util-linux; then
         note "util-linux blkid is not available -- cannot survey the disks safely."
-        note "Root goes on the stick ($STICK_DISK), as it always has."
+        note "Root goes on the $_med ($STICK_DISK), as it always has."
         return 0
     fi
     _list=$(root_candidates)
     if [ -z "$_list" ]; then
-        note "no other disks -- root goes on the stick ($STICK_DISK), as it always has"
+        note "no other disks -- root goes on the $_med ($STICK_DISK), as it always has"
         return 0
     fi
     if [ "${HAVE_TTY:-0}" != 1 ]; then
-        note "no terminal to ask on -- root goes on the stick ($STICK_DISK)"
+        note "no terminal to ask on -- root goes on the $_med ($STICK_DISK)"
         return 0
     fi
 
     tui_suspend
-    cat <<'MSG'
+    if is_pi_boot; then
+        cat <<'MSG'
+
+    This Pi has a disk besides its card -- on a CM4 carrier, usually an NVMe
+    drive in the M.2 slot. Root can go on it: the whole disk, erased, a
+    2 GiB FAT partition left empty (room to boot from this disk one day)
+    and the rest ext4. THE CARD STAYS IN: the Pi's firmware starts only from
+    it, and its boot partition keeps the kernel and a cmdline.txt whose
+    root= names the disk. Or root can stay on the card, as Copal has always
+    done on a Pi.
+
+    Root takes a WHOLE disk. That is the recommendation, and the only layout
+    offered: a partition squeezed beside another system's is how installs
+    end up erasing the wrong thing.
+
+MSG
+    else
+        cat <<'MSG'
 
     This PC has disks besides the stick. Root can go on one of them -- the
     whole disk, erased and laid out like the stick: a 2 GiB EFI partition
@@ -5374,6 +5506,7 @@ choose_root_target() {
     end up erasing the wrong thing.
 
 MSG
+    fi
     printf '    %-3s %-10s %9s  %-5s %-24s %s\n' '#' disk size kind model 'on it now'
     _i=0; _rec=''
     printf '%s\n' "$_list" > "${COPAL_TMP:?}/disks"
@@ -5389,21 +5522,26 @@ MSG
         "$(disk_kind "$STICK_DISK")" "$(disk_model "$STICK_DISK")" "the medium Copal booted from"
     echo
     note "!! = part of a ZFS pool, RAID array, LVM, LUKS or Btrfs: erasing it breaks the set it belongs to"
-    if [ "$(firmware_mode)" = UEFI ]; then _bl='GRUB, \EFI\BOOT\BOOT*.EFI on p1'; else _bl='GRUB, in sector 0 of an MBR disk'; fi
-    note "firmware: $(firmware_mode). The boot loader ($_bl) goes on the"
-    note "disk chosen here, so the PC needs that disk -- and only that disk -- to start."
+    if is_pi_boot; then
+        note "the Pi starts from the card whichever disk root is on: it needs the card"
+        note "AND the disk chosen here to start."
+    else
+        if [ "$(firmware_mode)" = UEFI ]; then _bl='GRUB, \EFI\BOOT\BOOT*.EFI on p1'; else _bl='GRUB, in sector 0 of an MBR disk'; fi
+        note "firmware: $(firmware_mode). The boot loader ($_bl) goes on the"
+        note "disk chosen here, so the PC needs that disk -- and only that disk -- to start."
+    fi
     [ -n "$_rec" ] && note "recommended: ${_rec%% *} (${_rec#* }) -- the fastest unmarked disk"
 
     while :; do
         # No default. Enter used to mean the stick, and one stray Enter put
         # a whole install on the USB stick with an NVMe drive sitting idle.
-        if ! ask_person "Root on which disk? [number, name, or s for the stick]:"; then
+        if ! ask_person "Root on which disk? [number, name, or s for the $_med]:"; then
             note "the terminal closed -- no disk chosen"; TGT_DISK=''; break
         fi
         _ans=$REPLY
         case "$_ans" in
             '') note "no default here -- type a number from the list${_rec:+ (${_rec%% *} is recommended)}, or s"; continue ;;
-            s|S|stick) note "root stays on the stick ($STICK_DISK)"; TGT_DISK=''; break ;;
+            s|S|stick|card) note "root stays on the $_med ($STICK_DISK)"; TGT_DISK=''; break ;;
         esac
         _line=''
         case "$_ans" in
@@ -5417,7 +5555,7 @@ MSG
                 warn "$_ans is a partition. Root takes a whole disk here -- choose $_whole,"
                 warn "and everything on $_whole, not just $_ans, is erased."
             elif [ "$_ans" = "$STICK_DISK" ]; then
-                note "that is the stick -- type s to keep root there"
+                note "that is the $_med -- type s to keep root there"
             else
                 warn "'$_ans' is not on the list"
             fi
@@ -5428,6 +5566,7 @@ $_line
 EOF
         if [ "$_p" = 2 ]; then warn "$_n is under 16 GiB -- too small for root"; continue; fi
 
+        browse_disk "$_n"
         echo
         warn "/dev/$_n will be ERASED. What is on it now:"
         show_disk "$_n"
@@ -5442,9 +5581,17 @@ EOF
         _big=$(sort -t'|' -k3,3n "$COPAL_TMP/disks" | tail -n1 | cut -d'|' -f4)
         [ "$_big" = "$_n" ] && [ "$_b" -gt 1000000000000 ] \
             && warn "the largest disk here -- usually the one meant for data. Root needs about 30-130 GB."
-        note "after this: boot loader on $(part_of "$_n" 1) (EFI), root on $(part_of "$_n" 2) (ext4),"
-        note "and a firmware entry 'Copal Linux' pointing at $_n, first in the boot order."
-        ask_person "Type $_n to erase it and install there (anything else goes back):"
+        if is_pi_boot; then
+            note "after this: root on $(part_of "$_n" 2) (ext4); the card's boot partition keeps"
+            note "the kernel, and its cmdline.txt points root= at $_n. Keep the card in."
+        else
+            note "after this: boot loader on $(part_of "$_n" 1) (EFI), root on $(part_of "$_n" 2) (ext4),"
+            note "and a firmware entry 'Copal Linux' pointing at $_n, first in the boot order."
+        fi
+        while ask_person "Type $_n to erase it and install there (v: its files again; anything else goes back):" \
+            && [ "$REPLY" = v ]; do
+            browse_disk "$_n"
+        done
         if [ "$REPLY" = "$_n" ]; then TGT_DISK=$_n; break; fi
         note "not confirmed -- nothing erased"
     done
@@ -5466,8 +5613,12 @@ EOF
         ask_person "Use $_n for swap? [y/N]:"
         case "$REPLY" in
             y|Y|yes)
+                browse_disk "$_n"
                 show_disk "$_n"
-                ask_person "Type $_n to erase it for swap (anything else skips swap):"
+                while ask_person "Type $_n to erase it for swap (v: its files again; anything else skips swap):" \
+                    && [ "$REPLY" = v ]; do
+                    browse_disk "$_n"
+                done
                 if [ "$REPLY" = "$_n" ]; then SWAP_DISK=$_n; else note "no swap disk"; SWAP_GIB=0; fi ;;
             *) note "no swap disk"; SWAP_GIB=0 ;;
         esac
@@ -5579,6 +5730,63 @@ prepare_root_disk() {  # <disk> -> TGT_P1 (boot, 2 GiB), TGT_P2 (ext4, the rest)
     wait_for_dev "$TGT_P1" && wait_for_dev "$TGT_P2" || return 1
     mkfs.vfat -F 32 -n COPALBOOT "$TGT_P1" >/dev/null || return 1
     mkfs.ext4 -q -F -L COPALROOT "$TGT_P2" || return 1
+}
+
+# A Pi whose root is on a disk of its own (a CM4's NVMe) still boots from its
+# card, and /boot is the card's first partition. The kernel finds the NVMe in
+# about a second and the card in about four, and OpenRC checks /boot at two.
+# 9 December 2026, a CM4 with a 64 GB SDXC card: root mounted at 1.57 s, the
+# card found at 4.05 s; fsck.fat met no card ("open: No such file or
+# directory"), and fsck, set by Alpine to abort on that, stopped the boot
+# runlevel: no hostname, / left read-only, no network, no ssh. A Pi with root
+# on its card never sees this, because the initramfs must wait for the card
+# to mount root at all. This service does the waiting instead. See
+# docs/cm4-nvme-log.md.
+write_bootwait_service() {  # <root prefix>
+    mkdir -p "$1/etc/init.d" "$1/etc/runlevels/sysinit"
+    cat > "$1/etc/init.d/copal-bootwait" <<'BOOTWAIT'
+#!/sbin/openrc-run
+# Written by Copal's stage 3 on a Pi whose root is not on its card. Waits for
+# the partition /boot lives on before the boot-time disk check; without it the
+# check runs before the card is found and stops the whole boot.
+description="Wait for the boot card to appear"
+
+depend() {
+	after udev-settle udev-trigger mdev hwdrivers
+	before fsck localmount
+	keyword -docker -lxc -podman -prefix -systemd-nspawn -vserver
+}
+
+start() {
+	local spec dev i=0
+	spec=$(awk '!/^[[:space:]]*#/ && $2 == "/boot" { print $1; exit }' /etc/fstab)
+	[ -n "$spec" ] || return 0
+	ebegin "Waiting for the boot card ($spec)"
+	while [ "$i" -lt 150 ]; do
+		case "$spec" in
+			UUID=*|LABEL=*|PARTUUID=*|PARTLABEL=*)
+				dev=$(findfs "$spec" 2>/dev/null || blkid -t "$spec" -o device 2>/dev/null | head -n 1) ;;
+			*)	dev=$spec ;;
+		esac
+		if [ -n "$dev" ] && [ -b "$dev" ]; then
+			eend 0
+			return 0
+		fi
+		sleep 0.2
+		i=$((i + 1))
+	done
+	eend 1 "$spec did not appear in 30 seconds"
+}
+BOOTWAIT
+    chmod 0755 "$1/etc/init.d/copal-bootwait"
+    ln -sf /etc/init.d/copal-bootwait "$1/etc/runlevels/sysinit/copal-bootwait"
+    # OpenRC reuses the dependency list it saved at the last shutdown
+    # (/var/cache/rc/deptree) unless an init script is newer than it. A Pi has
+    # no battery clock, so at boot every date is a guess and a new script can
+    # look older than the saved list: on the CM4 the service above was
+    # installed by hand, never run, and the boot stopped again. Without the
+    # saved list the next boot works the dependencies out from the scripts.
+    rm -f "$1/var/cache/rc/deptree"
 }
 
 prepare_swap_disk() {  # <disk> <GiB> -> SWAP_DEV
@@ -7825,8 +8033,22 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
 fi
 
+# NO DRM DEVICE, NO WAYLAND. Hyprland draws through KMS, and with no
+# /dev/dri/card* it quits at once; from tty1's autologin that is a loop of
+# login, five seconds, quit, login (a CM4, 9 December, whose firmware was not
+# told to load the vc4 KMS driver). X can still draw on a plain framebuffer,
+# so say why and start X instead.
+_copal_wl=no
 if [ "$(cat /etc/copal/session 2>/dev/null)" = wayland ] \
    && command -v Hyprland >/dev/null 2>&1; then
+    if ls /dev/dri/card* >/dev/null 2>&1; then
+        _copal_wl=yes
+    else
+        echo "copal-session: no /dev/dri/card* (no KMS display driver), so Hyprland cannot start here; starting X instead." >&2
+        echo "  On a Raspberry Pi: dtoverlay=vc4-kms-v3d in /boot/usercfg.txt, then reboot." >&2
+    fi
+fi
+if [ "$_copal_wl" = yes ]; then
     # Wayland puts its socket in XDG_RUNTIME_DIR and refuses to start without
     # one. elogind would create /run/user/<uid>; Copal does not carry elogind,
     # so a private directory under /tmp does the same job. 700, owned by the
@@ -8157,15 +8379,22 @@ AUTOLOGIN
     # the account that must never own the desktop is not the one to start it.
     _uh=$(user_home)
     if [ -n "$_uh" ] && [ -d "$_uh" ]; then
+        # Rewritten when it is there already, so a machine set up by an
+        # older version gets the interactive test below: without it, any
+        # 'su - user -c' run from tty1 once the install was over -- copal-store
+        # does that -- exec'd the desktop in place of its command.
         if grep -q 'copal autostart' "$_uh/.profile" 2>/dev/null; then
-            note "$_uh/.profile already starts the desktop"
-        else
-            cat >> "$_uh/.profile" <<'AUTOSTART'
+            sed -i '/^# >>> copal autostart >>>/,/^# <<< copal autostart <<</d' "$_uh/.profile" 2>/dev/null || true
+            note "$_uh/.profile -- desktop autostart block rewritten"
+        fi
+        cat >> "$_uh/.profile" <<'AUTOSTART'
 # >>> copal autostart >>>
 # Start the desktop on the physical console. Remove /etc/copal/autostart-desktop
 # to stop this without editing anything. Which desktop -- X11 or Hyprland --
-# is /etc/copal/session's one word; copal-session reads it.
-if [ -f /etc/copal/autostart-desktop ] \
+# is /etc/copal/session's one word; copal-session reads it. Interactive logins
+# only: a 'su - user -c' from tty1 reads this file too.
+if case $- in *i*) true ;; *) false ;; esac \
+   && [ -f /etc/copal/autostart-desktop ] \
    && [ -z "${DISPLAY:-}" ] \
    && [ -z "${WAYLAND_DISPLAY:-}" ] \
    && [ "$(tty 2>/dev/null)" = /dev/tty1 ] \
@@ -8177,10 +8406,9 @@ if [ -f /etc/copal/autostart-desktop ] \
 fi
 # <<< copal autostart <<<
 AUTOSTART
-            _uid=$(id -u "$PI_USER" 2>/dev/null || echo "")
-            [ -n "$_uid" ] && chown "$_uid" "$_uh/.profile" 2>/dev/null || true
-            note "$_uh/.profile -- startx on tty1, with five seconds to stop it"
-        fi
+        _uid=$(id -u "$PI_USER" 2>/dev/null || echo "")
+        [ -n "$_uid" ] && chown "$_uid" "$_uh/.profile" 2>/dev/null || true
+        note "$_uh/.profile -- startx on tty1, with five seconds to stop it"
     else
         warn "no home directory for '$PI_USER' -- the startx block was not installed"
     fi
@@ -22757,24 +22985,30 @@ MSG
     esac
     fi
 
-    # On a PC, root may go on one of its own disks instead of the stick. The
+    # Root may go on a disk of its own instead of the stick or card. The
     # choice is put to the person at the keyboard even in automatic mode, and
     # confirmed by typing the disk's name -- see choose_root_target.
+    #
+    # On a Pi too, since 9 December (Paul, on a CM4 with an M.2 card: "we need
+    # to allow those questions to be made"). There the card stays the boot
+    # device -- the firmware reads only it -- so only root moves: P1 stays the
+    # card's, the kernel and cmdline.txt stay on it, and setup-disk writes the
+    # new disk's root= there. The removable-disk gate is the PC's: a Pi's card
+    # is its boot device by design, not a stick left in by mistake.
     TGT_DISK=''; SWAP_DISK=''; SWAP_DEV=''
     # shellcheck disable=SC2034  # read by mount_existing_volumes, in the installer
     STICK_DISK=$DISKDEV
-    if ! is_pi_boot; then
-        rm -f "${COPAL_TMP:?}/disks"
-        while :; do
-            choose_root_target
-            _gate=0; removable_root_gate || _gate=$?
-            case "$_gate" in
-                0) break ;;
-                2) TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0 ;;
-                *) return 0 ;;
-            esac
-        done
-    fi
+    rm -f "${COPAL_TMP:?}/disks"
+    while :; do
+        choose_root_target
+        is_pi_boot && break
+        _gate=0; removable_root_gate || _gate=$?
+        case "$_gate" in
+            0) break ;;
+            2) TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0 ;;
+            *) return 0 ;;
+        esac
+    done
 
     if [ -z "$TGT_DISK" ]; then
         [ -b "$P2" ] || die "$P2 not found"
@@ -22783,20 +23017,29 @@ MSG
         ask "Type yes to proceed:"
         [ "$REPLY" = "yes" ] || { note "Aborted; nothing was erased."; return 0; }
     else
-        if [ "$(firmware_mode)" = UEFI ]; then
+        if is_pi_boot; then
+            say "Partitioning /dev/$TGT_DISK: MBR, 2 GiB FAT32 (empty for now), the rest ext4"
+        elif [ "$(firmware_mode)" = UEFI ]; then
             say "Partitioning /dev/$TGT_DISK: GPT, 2 GiB EFI, the rest ext4"
         else
             say "Partitioning /dev/$TGT_DISK: MBR (legacy BIOS), 2 GiB FAT32 boot, the rest ext4"
         fi
         prepare_root_disk "$TGT_DISK" \
-            || die "could not partition /dev/$TGT_DISK -- nothing else was changed; the stick still boots as before"
+            || die "could not partition /dev/$TGT_DISK -- nothing else was changed; the $(is_pi_boot && echo card || echo stick) still boots as before"
         note "boot  $TGT_P1 (FAT32, COPALBOOT)"
         note "root  $TGT_P2 (ext4, COPALROOT)"
-        # From here on P1 and P2 are the new disk's, so the rest of this stage
-        # -- the mounts, setup-disk, the root= in grub.cfg -- is the same code
-        # the stick uses. P2MNT stays the stick's: its apk-cache line is the
-        # one taken out of the new fstab below.
-        P1=$TGT_P1; P2=$TGT_P2
+        # From here on P2 is the new disk's, and on a PC P1 too, so the rest of
+        # this stage -- the mounts, setup-disk, the root= in grub.cfg or
+        # cmdline.txt -- is the same code the stick and card use. On a Pi P1
+        # stays the card's: the firmware boots from nothing else, so the kernel
+        # and cmdline.txt belong there. P2MNT stays the stick's or card's: its
+        # apk-cache line is the one taken out of the new fstab below.
+        if is_pi_boot; then
+            P2=$TGT_P2
+            note "the card's $P1 stays the boot partition; $TGT_P1 is left empty"
+        else
+            P1=$TGT_P1; P2=$TGT_P2
+        fi
     fi
     if [ -n "$SWAP_DISK" ]; then
         say "Swap on /dev/$SWAP_DISK: ${SWAP_GIB} GiB"
@@ -22851,7 +23094,7 @@ MSG
     # own state (copal-auto, the log). After the reboot it is /boot, and the
     # install resumes from it without the stick. The stick is not changed, so
     # it still boots the diskless system if this goes wrong.
-    if [ -n "$TGT_DISK" ]; then
+    if [ -n "$TGT_DISK" ] && ! is_pi_boot; then
         say "Copying the stick's boot partition onto $P1"
         cp -r "$BOOT"/. /mnt/boot/ || die "could not copy $BOOT onto $P1"
         BOOTCFG=/mnt/boot/boot/grub/grub.cfg
@@ -23125,6 +23368,14 @@ FSTAB
         note "share: setup-disk read it as /share; back to /mnt/share, with nofail"
     fi
 
+    # Root on a disk of its own, /boot still on the card: the card is found
+    # seconds after the disk, and the boot-time fsck of /boot must wait for
+    # it or it stops the whole boot (CM4, 9 December). See write_bootwait_service.
+    if is_pi_boot && [ -n "$TGT_DISK" ]; then
+        write_bootwait_service /mnt
+        note "copal-bootwait: the boot waits for the card before checking /boot"
+    fi
+
     # The carried-over config points /etc/apk/cache at /media/mmcblk0p2/cache,
     # which was p2 -- and p2 is now the root filesystem itself. Left alone
     # that is a dangling symlink and apk breaks on first use.
@@ -23236,10 +23487,18 @@ FSTAB
         auto_install_resume_hook /mnt
     fi
 
+    # A Pi with root on a disk of its own boots from the same card as before:
+    # its /boot, state and resume marker never moved, so there is nothing to
+    # copy -- and the stick reset below would wipe the boot card of the very
+    # machine being installed. The card simply stays in.
+    if [ -n "$TGT_DISK" ] && is_pi_boot; then
+        note "root is on /dev/$TGT_DISK; the card stays in -- it boots the Pi and holds /boot"
+    fi
+
     # The install's own state, again: it was copied before setup-disk ran,
     # and the log and timings have grown since. The resume after the reboot
     # reads these from the new disk's /boot.
-    if [ -n "$TGT_DISK" ]; then
+    if [ -n "$TGT_DISK" ] && ! is_pi_boot; then
         for _f in copal-auto copal-timings copal.log copal-git copal-repos copal-profile; do
             [ -f "$BOOT/$_f" ] && cp "$BOOT/$_f" /mnt/boot/ 2>/dev/null
         done
@@ -28946,6 +29205,21 @@ stage_grow() {
     # Room of a different kind, and on every machine: a /tmp still capped at
     # the 64 MB that older installs were given.
     retune_tmp
+    # Root on a disk of its own while /boot stays on the card (a Pi with an
+    # NVMe drive): p2 of the card is only the old apk cache, and stage 3 laid
+    # the root disk out whole. Rewriting the card's partition table to grow a
+    # partition nothing uses is risk for nothing.
+    # By its real name: a symlink is followed, and /dev/root (a kernel
+    # mounting root itself) says nothing either way, so it is let through.
+    _rootdev=$(awk '$2 == "/" { d = $1 } END { print d }' /proc/mounts)
+    _rootdev=$(readlink -f "$_rootdev" 2>/dev/null || echo "$_rootdev")
+    case "$_rootdev" in
+        /dev/root) ;;
+        /dev/*) if [ "$_rootdev" != "$P2" ]; then
+                    note "/ is on $_rootdev, not $P2 -- that disk was laid out whole; nothing to grow."
+                    return 0
+                fi ;;
+    esac
     _free=$(p2_free_sectors)
     if [ "$_free" -le 131072 ]; then
         note "Nothing to do -- $P2 already reaches the end of the card."
@@ -32221,7 +32495,32 @@ CURSORENV
     # in the file would be a lie about the machine. Better to say so here,
     # once, while someone is reading the output.
     mkdir -p /etc/copal
-    if command -v Hyprland >/dev/null 2>&1; then
+    # AND A SCREEN IT CAN DRAW ON. Hyprland needs a KMS device, /dev/dri/card*;
+    # without one it quits at once, and tty1's autologin loops (a CM4, 9
+    # December). A Pi 4 or CM4 gets one only when its firmware loads the vc4
+    # KMS overlay: cards written from 9 December carry it in usercfg.txt, and
+    # an older card gets it here. It takes effect at the next boot, which the
+    # install ends with, so the session is claimed now.
+    _drm=no
+    ls /dev/dri/card* >/dev/null 2>&1 && _drm=yes
+    if [ "$_drm" = no ] && is_pi_boot \
+       && tr -d '\0' < /proc/device-tree/compatible 2>/dev/null | grep -q bcm2711; then
+        if ! grep -q '^dtoverlay=vc4-kms-v3d' "$BOOT/usercfg.txt" 2>/dev/null; then
+            cp -p "$BOOT/usercfg.txt" "$BOOT/usercfg.txt.before-kms" 2>/dev/null || true
+            printf '\n# Added by stage 17: the GPU'"'"'s KMS driver, which Hyprland needs.\n[pi4]\ndtoverlay=vc4-kms-v3d\nmax_framebuffers=2\n[all]\n' \
+                >> "$BOOT/usercfg.txt"
+            note "added dtoverlay=vc4-kms-v3d to $BOOT/usercfg.txt (the old file: usercfg.txt.before-kms)"
+        fi
+        _drm=next-boot
+        note "the GPU's KMS driver loads at the next boot; until then copal-session starts X"
+    fi
+    if command -v Hyprland >/dev/null 2>&1 && [ "$_drm" = no ]; then
+        warn "no KMS display device (/dev/dri/card*) -- Hyprland cannot draw here."
+        note "The session is left as it was; the theme's configs are installed and"
+        note "are used the moment there is a device to draw on."
+        [ -s /etc/copal/session ] || printf 'x11\n' > /etc/copal/session
+        note "/etc/copal/session = $(cat /etc/copal/session 2>/dev/null)"
+    elif command -v Hyprland >/dev/null 2>&1; then
         # Through copal-desktop, which also disarms X's setuid server -- see
         # the long note above that script. Nothing about the X desktop is
         # uninstalled; the privileged path is simply taken away while nothing
@@ -36340,6 +36639,10 @@ TUI_TASKTEXT=''       # the Task bar's label -- read on the first paint
 TUI_ITEM=''
 TUI_DONE_PHASES=' '   # space-delimited, phases fully finished
 TUI_OUTFILE=''
+TUI_MAIN_PID=''       # the script the screen belongs to (tui_watch)
+TUI_WATCH_PID=''      # tui_watch, running beside the screen
+TUI_QUIET=''          # exists while the script asks or the screen is lent out
+TUI_DIRTY=''          # exists when tui_watch drew over the screen
 
 tui_begin() {
     tui_available || { TUI=0; return 1; }
@@ -36353,6 +36656,9 @@ tui_begin() {
     # to on every line and the card should not be.
     TUI_OUTFILE="${COPAL_TMP:?}/copal-tui-out"
     : > "$TUI_OUTFILE"
+    TUI_QUIET="$COPAL_TMP/tui-quiet"
+    TUI_DIRTY="$COPAL_TMP/tui-dirty"
+    rm -f "$TUI_QUIET" "$TUI_DIRTY"
     tui_hide
     # Paint the whole screen blue once. Everything after this addresses cells.
     printf "$C_TEXT\033[2J"
@@ -36360,12 +36666,20 @@ tui_begin() {
     tui_box "$R_TASKTOP" "$R_TASKEND" "Install phases"
     [ "$TUI_OUTROWS" -gt 0 ] && tui_box "$R_OUTTOP" "$R_OUTEND" "Output"
     tui_render_all
+    # $$ is this script even inside the background job, which is the point.
+    TUI_MAIN_PID=$$
+    tui_watch </dev/null >/dev/null 2>&1 &
+    TUI_WATCH_PID=$!
     return 0
 } >&3
 
 tui_end() {
     [ "$TUI" = 1 ] || return 0
     TUI=0
+    if [ -n "$TUI_WATCH_PID" ]; then
+        kill "$TUI_WATCH_PID" 2>/dev/null || true
+        TUI_WATCH_PID=''
+    fi
     tui_show
     printf "$C_RESET"
     tui_at "$TUI_ROWS" 1
@@ -36506,10 +36820,18 @@ tui_stage_end() {
 # note is an item: it becomes the Item caption. Most are one package or file.
 # warn is an item, kept on screen and marked, because a warning during an
 #      unattended install is exactly what you came back to read.
-tui_say()  { TUI_STEP=$(( TUI_STEP + 1 )); TUI_TASKTEXT="$1"; TUI_ITEM=''
+tui_say()  { tui_heal; TUI_STEP=$(( TUI_STEP + 1 )); TUI_TASKTEXT="$1"; TUI_ITEM=''
              tui_log_line "== $1"; tui_render_bars; }
-tui_note() { TUI_ITEM="$1";              tui_log_line "   $1"; tui_render_bars; }
-tui_warn() { TUI_ITEM="warning: $1";     tui_log_line "!! $1"; tui_render_bars; }
+tui_note() { tui_heal; TUI_ITEM="$1";              tui_log_line "   $1"; tui_render_bars; }
+tui_warn() { tui_heal; TUI_ITEM="warning: $1";     tui_log_line "!! $1"; tui_render_bars; }
+
+# After tui_watch has drawn its panel over the screen: one full repaint, at the
+# next step the script prints, and only then.
+tui_heal() {
+    [ "$TUI" = 1 ] && [ -n "$TUI_DIRTY" ] && [ -e "$TUI_DIRTY" ] || return 0
+    rm -f "$TUI_DIRTY"
+    tui_repaint
+}
 
 # --- asking for something, with help ---------------------------------------
 # The unattended install answers its own questions, with one unavoidable
@@ -36530,6 +36852,8 @@ tui_prompt() {  # <field> <why it is needed> <hint> [default]
         [ -n "$_default" ] && printf '  default: %s\n' "$_default"
         return 0
     fi
+    # The script is asking for itself: tui_watch must not answer the same read.
+    [ -n "$TUI_QUIET" ] && : > "$TUI_QUIET"
     _t=$(( TUI_ROWS / 2 - 4 )); _b=$(( _t + 7 ))
     tui_box "$_t" "$_b" "Input needed"
     _w=$(( TUI_COLS - 4 ))
@@ -36559,7 +36883,7 @@ tui_repaint() {
     [ "$TUI_OUTROWS" -gt 0 ] && tui_box "$R_OUTTOP" "$R_OUTEND" "Output"
     tui_render_all
 } >&3
-tui_prompt_done() { tui_repaint; }
+tui_prompt_done() { [ -n "$TUI_QUIET" ] && rm -f "$TUI_QUIET"; tui_repaint; }
 
 # --- where the stages' raw output goes -------------------------------------
 # The screen owns the terminal while it is up, so anything the stages print for
@@ -36600,14 +36924,135 @@ tui_suspend() {
     tui_show
     tui_at "$TUI_ROWS" 1
     TUI_WAS=1; TUI=0
+    # Lent out: what asks now asks on a plain terminal, in the open.
+    [ -n "$TUI_QUIET" ] && : > "$TUI_QUIET"
     printf '\033[0m\n' >&3
     tui_capture_off
 }
 tui_resume() {
     [ "$TUI_WAS" = 1 ] || return 0
     TUI_WAS=0; TUI=1
+    [ -n "$TUI_QUIET" ] && rm -f "$TUI_QUIET"
+    [ -n "$TUI_DIRTY" ] && rm -f "$TUI_DIRTY"
     tui_capture_on
     tui_repaint
+}
+
+# --- when a program stops to ask -------------------------------------------
+# The screen redraws only when a stage prints a step. A program that stops to
+# ask something -- doas wanting a password, git wanting a name, anything that
+# reads the terminal -- writes its question wherever the last repaint left the
+# cursor, with the cursor hidden, and waits. On onega (9 December) a doas
+# prompt sat like that for eight minutes, a few words somewhere in a blue
+# screen that looked like a slow install.
+#
+# tui_watch runs beside the screen and, every two seconds, looks for a process
+# on this terminal that is blocked reading it. Seen twice running, it draws the
+# "Input needed" panel ONCE, rings the bell once, and puts the cursor where the
+# answer goes; when the read is over it says so in the panel and leaves the
+# repaint to the next step the script prints (tui_heal). One draw a question,
+# never a loop of redraws, so nothing flickers.
+#
+# It reads /proc with shell builtins: stat for the terminal a process belongs
+# to and its state, syscall for what it is blocked in -- read(), on a file
+# descriptor that is a terminal. No process is started unless something is
+# found, so a Pi Zero does not feel it. Quiet while the script asks for itself
+# (tui_prompt) or has lent the screen out (tui_suspend), and nowhere without a
+# read() number for this architecture or a terminal to watch.
+tui_read_syscall() {
+    case "$(uname -m)" in
+        x86_64)               echo 0 ;;
+        i?86|armv*|arm)       echo 3 ;;
+        aarch64|riscv64)      echo 63 ;;
+        *)                    echo '' ;;
+    esac
+}
+
+tui_ctty() {  # <pid> -> its controlling terminal's device number (0: none)
+    { read -r _cs < "/proc/$1/stat"; } 2>/dev/null || { echo 0; return 0; }
+    _cs=${_cs##*) }
+    set -- $_cs   # state ppid pgrp session tty_nr ...
+    echo "${5:-0}"
+}
+
+tui_waiting_reader() {  # <tty_nr> <read syscall> -> pid blocked reading that terminal
+    _wt=$1; _wr=$2
+    for _wd in /proc/[0-9]*; do
+        { read -r _ws < "$_wd/stat"; } 2>/dev/null || continue
+        _ws=${_ws##*) }
+        set -- $_ws
+        [ "$1" = S ] && [ "${5:-0}" = "$_wt" ] || continue
+        { read -r _wn _wf _wrest < "$_wd/syscall"; } 2>/dev/null || continue
+        [ "$_wn" = "$_wr" ] || continue
+        case "$_wf" in 0x*) ;; *) continue ;; esac
+        _wl=$(readlink "$_wd/fd/$(( $_wf ))" 2>/dev/null) || continue
+        case "$_wl" in
+            /dev/tty*|/dev/pts/*|/dev/console) echo "${_wd#/proc/}"; return 0 ;;
+        esac
+    done
+    return 0
+}
+
+tui_ask_panel() {  # <pid>
+    { read -r _ac < "/proc/$1/comm"; } 2>/dev/null || _ac='a program'
+    _aw=$( { tr '\0' ' ' < "/proc/$1/cmdline"; } 2>/dev/null ) || _aw=''
+    case "$_ac" in
+        doas|su|sudo|passwd|login|ssh)
+            _aq="$_ac is asking for a password. The install waits until it has one."
+            _ah="Type it and press Enter. Nothing shows as you type." ;;
+        *)
+            _aq="$_ac is waiting for you to type something. The install waits."
+            _ah="Type the answer and press Enter." ;;
+    esac
+    _t=$(( TUI_ROWS / 2 - 4 )); _b=$(( _t + 7 ))
+    TUI_ASK_TOP=$_t
+    tui_box "$_t" "$_b" "Input needed"
+    {
+        _w=$(( TUI_COLS - 4 ))
+        tui_at $(( _t + 1 )) 2; printf "$C_HI%-*.*s" "$_w" "$_w" " $_aq"
+        tui_at $(( _t + 2 )) 2; printf "$C_TEXT%-*.*s" "$_w" "$_w" " $_ah"
+        tui_at $(( _t + 3 )) 2; printf "$C_TEXT%-*.*s" "$_w" "$_w" " Asked by: ${_aw:-$_ac}"
+        tui_at $(( _t + 5 )) 2; printf "$C_FRAME%-*.*s" "$_w" "$_w" " >"
+        printf '\a'
+        tui_show
+        tui_at $(( _t + 5 )) 6
+        printf "$C_TEXT"
+    } >&3
+}
+
+tui_ask_done() {
+    {
+        _w=$(( TUI_COLS - 4 ))
+        tui_hide
+        tui_at $(( TUI_ASK_TOP + 1 )) 2; printf "$C_DONE%-*.*s" "$_w" "$_w" " Answered. Carrying on; the screen comes back at the next step."
+        printf "$C_RESET"
+    } >&3
+    : > "$TUI_DIRTY"
+}
+
+tui_watch() {
+    set +eu
+    _nr=$(tui_read_syscall)
+    [ -n "$_nr" ] || return 0
+    _tty=$(tui_ctty "$TUI_MAIN_PID")
+    [ "$_tty" != 0 ] || return 0
+    TUI_ASK_TOP=0
+    _seen=''; _shown=''
+    while [ -d "/proc/$TUI_MAIN_PID" ]; do
+        sleep 2
+        if [ -e "$TUI_QUIET" ]; then _seen=''; _shown=''; continue; fi
+        _hit=$(tui_waiting_reader "$_tty" "$_nr")
+        if [ -z "$_hit" ]; then
+            [ -n "$_shown" ] && tui_ask_done
+            _seen=''; _shown=''
+        elif [ "$_hit" = "$_shown" ]; then
+            :
+        elif [ "$_hit" = "$_seen" ]; then
+            tui_ask_panel "$_hit"; _shown=$_hit
+        else
+            _seen=$_hit
+        fi
+    done
 }
 
 # --- the pre-flight checklist ----------------------------------------------
@@ -36780,31 +37225,61 @@ auto_finish() {
 # root -- so if it is ever interrupted after that, root's copy of the hook is
 # unreachable and the admin user's is the only one left that can resume it.
 # The admin copy goes through doas, which is why stage 1 makes sure doas works.
-auto_install_resume_hook() {  # <root prefix, e.g. /mnt or empty>
+auto_install_resume_hook() {  # <root prefix, e.g. /mnt or empty> [refresh]
     _pfx="$1"
+    # 'refresh' rewrites a block that is already there, in this version's
+    # words, and adds none: auto_run uses it so a machine part-way through an
+    # install gets the guarded block below without growing a new one.
+    _refresh="${2:-}"
     _uh=$(user_home)
     _uid=$(id -u "$PI_USER" 2>/dev/null || echo "")
 
+    # ONLY A LOGIN SOMEONE IS TYPING AT. The stages run commands as the admin
+    # user through 'su - user -c', and that is a login shell: it reads
+    # .profile too. Without the $- test each of those -- 15 of them, stage 7's
+    # npm install of Claude Code among them -- waited ten seconds and ran
+    # 'doas copal --auto' on the install's own terminal: a doas password
+    # prompt out of nowhere, and once it was answered, a second install
+    # running inside the first one's stage 7 (onega, 9 December). 'su -c' is
+    # never interactive; a console or ssh login is. And not while an install
+    # is running already: auto_run leaves its process id in /run.
     _resume_block() {  # <command to re-enter the install>
         cat <<RESUME
 # >>> copal auto-resume >>>
 # Copal is part-way through a full-automatic install. This resumes it at the
 # next login and removes itself when the install finishes. Delete this block,
-# or the copal-auto file on the boot partition, to stop it.
-if [ -f /boot/copal-auto ] || ls /media/*/copal-auto >/dev/null 2>&1; then
-    printf '\n  Copal: resuming the automatic install in 10 seconds.\n'
-    printf '  Press Ctrl-C now for a normal shell.\n\n'
-    if sleep 10; then $1; fi
-fi
+# or the copal-auto file on the boot partition, to stop it. Interactive logins
+# only: the install's own 'su -' shells read this file too.
+case \$- in *i*)
+    if [ -f /boot/copal-auto ] || ls /media/*/copal-auto >/dev/null 2>&1; then
+        copal_pid=\$(cat /run/copal-auto.pid 2>/dev/null)
+        if [ -n "\$copal_pid" ] && grep -q copal "/proc/\$copal_pid/cmdline" 2>/dev/null; then
+            printf '\n  Copal: the automatic install is running already (process %s),\n' "\$copal_pid"
+            printf '  on the screen it started on. Its log: /boot/copal.log\n\n'
+        else
+            printf '\n  Copal: resuming the automatic install in 10 seconds.\n'
+            printf '  Press Ctrl-C now for a normal shell.\n\n'
+            if sleep 10; then $1; fi
+        fi
+        unset copal_pid
+    fi ;;
+esac
 # <<< copal auto-resume <<<
 RESUME
     }
 
-    if mkdir -p "$_pfx/root" 2>/dev/null; then
-        if ! grep -q 'copal auto-resume' "$_pfx/root/.profile" 2>/dev/null; then
-            _resume_block 'copal --auto' >> "$_pfx/root/.profile"
-            note "auto-resume installed in $_pfx/root/.profile"
+    _put_resume() {  # <profile> <command>
+        if grep -q 'copal auto-resume' "$1" 2>/dev/null; then
+            sed -i '/^# >>> copal auto-resume/,/^# <<< copal auto-resume/d' "$1" 2>/dev/null || return 0
+        elif [ -n "$_refresh" ]; then
+            return 0
         fi
+        _resume_block "$2" >> "$1"
+        note "auto-resume ${_refresh:+re}written in $1"
+    }
+
+    if [ -n "$_refresh" ] || mkdir -p "$_pfx/root" 2>/dev/null; then
+        _put_resume "$_pfx/root/.profile" 'copal --auto'
     fi
 
     # The user's home only exists once setup-alpine has run. Under /mnt it
@@ -36812,12 +37287,11 @@ RESUME
     # few lines earlier. Still guarded rather than assumed: on a card where
     # stage 1 never ran there is no account to have a home directory at all.
     if [ -n "$_uh" ] && [ -d "$_pfx$_uh" ]; then
-        if ! grep -q 'copal auto-resume' "$_pfx$_uh/.profile" 2>/dev/null; then
-            _resume_block 'doas copal --auto' >> "$_pfx$_uh/.profile"
-            [ -n "$_uid" ] && chown "$_uid" "$_pfx$_uh/.profile" 2>/dev/null || true
-            note "auto-resume installed in $_pfx$_uh/.profile (via doas)"
-        fi
+        _put_resume "$_pfx$_uh/.profile" 'doas copal --auto'
+        # sed -i writes a new file, as root: give it back.
+        [ -n "$_uid" ] && [ -f "$_pfx$_uh/.profile" ] && chown "$_uid" "$_pfx$_uh/.profile" 2>/dev/null || true
     fi
+    return 0
 }
 
 # One line of the install's event stream -- the same file copal-store writes
@@ -36881,6 +37355,22 @@ auto_run() {
     if auto_state_load && auto_wrong_root; then
         return 1
     fi
+    # ONE INSTALL AT A TIME. A second 'copal --auto' -- a login on another
+    # console, an ssh session, or (before the resume block was guarded) the
+    # install's own 'su -' -- would run the same stages over the same state
+    # file, two apk's and two screens on one terminal. The first one's process
+    # id is in /run, which a reboot empties, and it is checked against
+    # /proc, so one that died leaves nothing behind that matters.
+    _other=$(cat "$AUTO_PIDFILE" 2>/dev/null || true)
+    if [ -n "$_other" ] && [ "$_other" != "$$" ] && grep -q copal "/proc/$_other/cmdline" 2>/dev/null; then
+        warn "the automatic install is already running (process $_other) -- not starting a second"
+        note "it is on the screen it started on; its log: $LOG"
+        return 0
+    fi
+    echo "$$" > "$AUTO_PIDFILE" 2>/dev/null || true
+    # Machines part-way through an install carry the resume block of the
+    # version that started it: put this version's in its place.
+    auto_install_resume_hook '' refresh
     # The guided install records a level on the boot partition -- FAT, so it
     # survives the stage 3 reboot that wipes the tmpfs this shell lives on --
     # and the level decides the sequence. No file means the full manifest,
@@ -36960,7 +37450,10 @@ MSG
     # Put the terminal back whatever happens: a stage that dies, a Ctrl-C, or
     # stage 3's reboot from inside itself. Without this the shell is left with
     # no cursor and a blue background.
-    trap 'tui_end' EXIT HUP INT TERM
+    # The process id goes only when this shell does: after a Ctrl-C the shell
+    # carries on, and it is still the install.
+    trap 'tui_end; rm -f "$AUTO_PIDFILE"' EXIT
+    trap 'tui_end' HUP INT TERM
 
     # Send the stages' own output to the Output pane's file rather than the
     # terminal the screen is drawing on. tui_suspend/tui_resume hand it back and
@@ -37024,6 +37517,7 @@ MSG
     # and it has to scroll normally.
     tui_end
     trap - EXIT HUP INT TERM
+    rm -f "$AUTO_PIDFILE"
     # Keep the captured output: it is the only copy of what the stages printed
     # while the screen had the terminal, and it is what you read afterwards to
     # find out why a stage warned.
