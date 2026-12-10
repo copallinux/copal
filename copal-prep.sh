@@ -5196,40 +5196,260 @@ log_disks() {
     note "boot partition: ${BOOTDEV:-unknown} at $BOOT"
 }
 
-require_network() {
-    say "Checking the package repositories are reachable"
-    # A REMOTE mirror, fetched -- not 'apk update' alone. The boot medium
-    # carries a repository of its own (apks/ on p1), so apk update succeeds
-    # on a machine with no network at all. On the first PC with its cable
-    # unplugged this said "ok", stage 3 reformatted p2, and setup-disk then
-    # failed to download a kernel. Each remote line is asked for its index,
-    # and one answer is enough.
-    _arch=$(apk --print-arch 2>/dev/null || uname -m)
-    _remote=0
-    for _repo in $(grep -E '^[[:space:]]*https?://' /etc/apk/repositories 2>/dev/null); do
-        _remote=1
-        if wget -q -T 15 --spider "$_repo/$_arch/APKINDEX.tar.gz" 2>/dev/null \
+# THE INSTALL NEEDS THE NETWORK, so a missing one stops it and says what to fix.
+# Paul, 10 December: "If we don't have [a] network, we need to prompt the user
+# to fix that. The install really requires [a] network. So after DHCP, perhaps
+# a retry, and check [the] network cable."
+#
+# net_probe walks the chain in the order a person would check it -- a port, a
+# link on it (the cable), an address (DHCP), a router, names (DNS), the clock
+# (an https mirror refuses a clock older than the card), and the mirror -- and
+# sets NET_WHY to the first link that is missing. net_retry repairs what can be
+# repaired from here: brings the ports up, asks DHCP again, adds a mirror
+# setup-alpine could not find, sets the clock. require_network tries that once
+# on its own and, if the network still does not answer, stops and asks for a
+# person, even in the full automatic install. It keeps checking while it
+# waits, so the person only has to fix the cable: the install carries on by
+# itself.
+#
+# A REMOTE mirror is fetched, not 'apk update' alone. The boot medium carries a
+# repository of its own (apks/ on p1), so apk update succeeds on a machine
+# with no network at all. On the first PC with its cable unplugged this said
+# "ok", stage 3 reformatted p2, and setup-disk then failed to download a kernel.
+net_ports() {  # the wired ports: physical, not loopback, not wireless
+    for _np in /sys/class/net/*; do
+        _nn=${_np##*/}
+        [ "$_nn" != lo ] && [ -e "$_np/device" ] || continue
+        { [ -d "$_np/wireless" ] || [ -e "$_np/phy80211" ]; } && continue
+        printf '%s\n' "$_nn"
+    done
+}
+net_has_carrier() { [ "$(cat "/sys/class/net/$1/carrier" 2>/dev/null)" = 1 ]; }
+net_has_addr()    { ip -4 addr show dev "$1" 2>/dev/null | grep -q 'inet '; }
+net_clock_behind() {  # the clock reads earlier than the day this card was made
+    _nb=$(sed -n 's/^COPAL_BUILD_DATE="\([0-9]\{4\}\)-\([0-9]\{2\}\)-\([0-9]\{2\}\).*/\1\2\3/p' \
+        "$BOOT/copal-build" 2>/dev/null || true)
+    [ -n "$_nb" ] && [ "$(date -u +%Y%m%d)" -lt "$_nb" ]
+}
+net_probe() {  # -> 0 when a remote mirror answers; else NET_WHY, NET_PORT, NET_HOST
+    NET_WHY=''; NET_PORT=''; NET_HOST=''; NET_OK=''
+    _nto=''; command -v timeout >/dev/null 2>&1 && _nto='timeout 15'
+    _nports=$(net_ports | tr '\n' ' ' | sed 's/ *$//')
+    if ! ip route 2>/dev/null | grep -q '^default'; then
+        [ -n "$_nports" ] || { NET_WHY=noport; return 1; }
+        for _np in $_nports; do
+            net_has_carrier "$_np" || continue
+            NET_PORT=$_np
+            if net_has_addr "$_np"; then NET_WHY=noroute; else NET_WHY=noaddr; fi
+            return 1
+        done
+        NET_PORT=$_nports; NET_WHY=nolink
+        return 1
+    fi
+    _nrepos=$(grep -E '^[[:space:]]*https?://' /etc/apk/repositories 2>/dev/null || true)
+    [ -n "$_nrepos" ] || { NET_WHY=norepo; return 1; }
+    _narch=$(apk --print-arch 2>/dev/null || uname -m)
+    for _nr in $_nrepos; do
+        if wget -q -T 10 --spider "$_nr/$_narch/APKINDEX.tar.gz" 2>/dev/null \
            && apk update >/dev/null 2>&1; then
-            note "ok -- $_repo answers"
+            NET_OK="$_nr answers"
             return 0
         fi
     done
-    if [ "$_remote" = 0 ]; then
-        warn "no remote mirror is configured -- only the boot medium's own repository."
-        note "setup-alpine says 'No mirror found' when it could not reach one at install time."
-        note "Once the network is up:  setup-apkrepos -1   (adds the fastest mirror)"
-    else
-        warn "no remote mirror answered."
+    # shellcheck disable=SC2086  # one repository per word
+    NET_HOST=$(printf '%s\n' $_nrepos | head -n 1 | sed 's|^https\{0,1\}://||; s|/.*||')
+    if ! $_nto nslookup "$NET_HOST" >/dev/null 2>&1; then NET_WHY=nodns
+    elif net_clock_behind; then NET_WHY=clock
+    else NET_WHY=nomirror
     fi
+    return 1
+}
+net_retry() {  # repair what can be repaired from here, for the NET_WHY just found
+    _nto=''; command -v timeout >/dev/null 2>&1 && _nto='timeout 30'
+    case "$NET_WHY" in
+        nolink|noaddr|noroute)
+            for _np in $(net_ports); do ip link set "$_np" up 2>/dev/null || true; done
+            sleep 3   # a link takes a few seconds to come up after its port does
+            for _np in $(net_ports); do
+                net_has_carrier "$_np" && ! net_has_addr "$_np" || continue
+                note "asking for an address again on $_np (DHCP)"
+                if command -v ifup >/dev/null 2>&1 \
+                   && grep -q "^[[:space:]]*iface[[:space:]]\{1,\}$_np[[:space:]]" /etc/network/interfaces 2>/dev/null; then
+                    $_nto ifdown "$_np" >/dev/null 2>&1 || true
+                    $_nto ifup "$_np" >/dev/null 2>&1 || true
+                else
+                    $_nto udhcpc -i "$_np" -n -q -t 4 -T 3 >/dev/null 2>&1 || true
+                fi
+            done ;;
+        norepo)
+            _nopts=$(sed -n 's/^APKREPOSOPTS="\(.*\)"$/\1/p' "$ANSWERS" 2>/dev/null || true)
+            note "adding a mirror: setup-apkrepos ${_nopts:--1}"
+            # shellcheck disable=SC2086  # the options are words
+            $_nto setup-apkrepos ${_nopts:--1} >/dev/null 2>&1 || true
+            command -v dedupe_repositories >/dev/null 2>&1 && { dedupe_repositories >/dev/null 2>&1 || true; } ;;
+        clock)
+            note "the clock reads $(date '+%Y-%m-%d %H:%M'), before this card was made: setting it from the Internet"
+            if [ -e /etc/init.d/chronyd ]; then
+                # Alpine's chrony steps the clock only as it starts (initstepslew),
+                # and its command port is off, so a restart is the way to ask.
+                rc-service chronyd restart >/dev/null 2>&1 || true
+                sleep 5
+            fi
+            net_clock_behind && { $_nto ntpd -n -q -p pool.ntp.org >/dev/null 2>&1 || true; } ;;
+    esac
+    return 0
+}
+net_advice() {  # what NET_WHY means, and what the person should do about it
+    case "$NET_WHY" in
+        noport) cat <<'MSG'
+    No wired network port was found: there is no eth0 at all, so its driver
+    did not load. Restart the computer; if it is still missing, plug in a USB
+    network adapter, or set up the wifi in answers.txt on the Mac.
+MSG
+        ;;
+        nolink) cat <<MSG
+    No link on $NET_PORT: the network cable is unplugged, or nothing is alive
+    at its other end. Check the cable is pushed in at BOTH ends -- the
+    computer's network port and the router's or switch's -- until it clicks.
+    The lights by the port should come on. If they do not, try another cable,
+    or another port on the switch, and make sure the router is switched on.
+MSG
+        ;;
+        noaddr) cat <<MSG
+    $NET_PORT has a link (the cable is fine) but no address: DHCP was asked
+    again and nothing answered. Check the router is on and hands out addresses
+    (its DHCP server). A switch with no router behind it looks like this too.
+MSG
+        ;;
+        noroute) cat <<MSG
+    $NET_PORT has an address but no way out: the DHCP answer named no router
+    (no default route). Check the router; restarting it usually fixes this.
+MSG
+        ;;
+        nodns) cat <<MSG
+    The network is up, but names do not resolve: $NET_HOST could not be looked
+    up. The nameserver DHCP gave is in /etc/resolv.conf; check the router's
+    DNS setting, or put 'nameserver 1.1.1.1' in that file.
+MSG
+        ;;
+        clock) cat <<MSG
+    The network is up, but the clock reads $(date '+%Y-%m-%d'), before this card
+    was made, so every secure download is refused. Setting it from the
+    Internet (NTP) did not work: the router may block NTP. Set it by hand:
+        date -s '2026-12-31 12:00'      (today's date and time)
+MSG
+        ;;
+        norepo) cat <<'MSG'
+    The network is up, but no package mirror is configured: setup-alpine found
+    none when it ran, and adding one failed. By hand:  setup-apkrepos -1
+MSG
+        ;;
+        *) cat <<MSG
+    The network is up, but the package mirror ${NET_HOST:-} does not answer:
+    the Internet past the router is down, or the mirror is. Check that another
+    device on the same network can open a web page.
+MSG
+        ;;
+    esac
     cat <<'MSG'
-    This stage installs packages over the network, so it cannot proceed.
-    Check in this order:
+    What each step shows:
       ip addr                     # did eth0 get an address?
+      ip route                    # is there a default route (the router)?
       cat /etc/resolv.conf        # is there a nameserver?
-      ping -c2 1.1.1.1            # is there a route?
       cat /etc/apk/repositories   # is a mirror configured and uncommented?
 MSG
-    return 1
+}
+net_short() {  # one line for NET_WHY
+    case "$NET_WHY" in
+        noport)  echo "no network port (no eth0)" ;;
+        nolink)  echo "no cable link on $NET_PORT" ;;
+        noaddr)  echo "$NET_PORT has a link but no address (DHCP)" ;;
+        noroute) echo "$NET_PORT has no router (default route)" ;;
+        nodns)   echo "names do not resolve ($NET_HOST)" ;;
+        clock)   echo "the clock is wrong ($(date '+%Y-%m-%d'))" ;;
+        norepo)  echo "no package mirror configured" ;;
+        *)       echo "the mirror ${NET_HOST:-} does not answer" ;;
+    esac
+}
+
+NET_GAVE_UP=0
+require_network() {
+    say "Checking the network and the package mirror"
+    if net_probe; then note "ok -- $NET_OK"; return 0; fi
+    # One repair before anyone is bothered: a link still coming up, a DHCP
+    # server slow to answer, a mirror or a clock setup-alpine had no network for.
+    note "$(net_short) -- trying again"
+    net_retry
+    if net_probe; then note "ok, at the second try -- $NET_OK"; return 0; fi
+    warn "no network: $(net_short)"
+    # Nobody to ask (ssh without a terminal, a pipe), or the person already
+    # said to go on without it: say why, and let the stage decline.
+    if [ "${HAVE_TTY:-0}" != 1 ] || [ "$NET_GAVE_UP" = 1 ]; then
+        net_advice
+        note "This stage installs packages over the network, so it cannot proceed."
+        return 1
+    fi
+    tui_suspend
+    printf '\n  %s\n' '======================================================================'
+    printf '    %s\n' 'NO NETWORK -- THE INSTALL NEEDS ONE'
+    printf '  %s\n\n' '======================================================================'
+    cat <<'MSG'
+    Copal downloads its packages as it installs: the kernel in stage 3, and
+    nearly everything after it. Nothing is lost by waiting here.
+
+MSG
+    net_advice
+    cat <<'MSG'
+
+    Fix it, and the install carries on by itself: the network is checked
+    again every 10 seconds, and DHCP is asked again when the cable comes up.
+MSG
+    printf '\n\033[36m%s\033[0m\n' "Enter: check now.  s then Enter: go on without the network."
+    _nw_last=$NET_WHY; _nw_tick=0
+    while :; do
+        _nw_t0=$(date +%s)
+        _nw_reply=''
+        if read -r -t 10 _nw_reply 2>/dev/null < /dev/tty; then
+            printf '%s\n' "$_nw_reply" >> "$LOG" 2>/dev/null || true
+            case "$_nw_reply" in
+                [Ss]*)
+                    NET_GAVE_UP=1
+                    tui_resume
+                    warn "going on without the network: this stage stops here, and so will the next ones that need it"
+                    return 1 ;;
+            esac
+            net_retry
+        else
+            # A closed terminal answers at once, every time: wait instead of spinning.
+            [ $(( $(date +%s) - _nw_t0 )) -ge 2 ] || sleep 10
+            # Every minute, ask DHCP again (quietly: a line a minute for hours
+            # is noise); ifup's own udhcpc keeps asking between.
+            _nw_tick=$((_nw_tick + 1))
+            [ $((_nw_tick % 6)) != 0 ] || net_retry >/dev/null 2>&1
+        fi
+        printf '\r\033[K' >&3
+        net_probe && _nw_ok=1 || _nw_ok=0
+        # The cable has just come up: ask DHCP now rather than in a minute.
+        if [ "$_nw_ok" = 0 ] && [ "$_nw_last" = nolink ] && [ "$NET_WHY" != nolink ]; then
+            printf '    now: %s\n' "$(net_short)"
+            _nw_last=$NET_WHY
+            net_retry
+            net_probe && _nw_ok=1 || _nw_ok=0
+        fi
+        if [ "$_nw_ok" = 1 ]; then
+            printf '    the network is back -- %s\n' "$NET_OK"
+            tui_resume
+            note "ok -- $NET_OK"
+            return 0
+        fi
+        # Each change goes on its own line, and into the log; the ticking
+        # line below goes to the screen only.
+        if [ "$NET_WHY" != "$_nw_last" ]; then
+            printf '    now: %s\n' "$(net_short)"
+            _nw_last=$NET_WHY
+        fi
+        printf '    %s  still waiting: %s ' "$(date +%H:%M:%S)" "$(net_short)" >&3
+    done
 }
 
 # ------------------------------------------------ where root goes, on a PC ---
@@ -22619,7 +22839,11 @@ stage_verify() {
     fi
     note "  wxMaxima        : $(/usr/local/bin/wxmaxima --version 2>/dev/null || echo 'not built (stage 14, maths)'); maxima $(command -v maxima >/dev/null && echo yes || echo no)"
     _cl="$(user_home)/.npm-global/bin/claude"
-    [ -x "$_cl" ] || _cl=$(command -v claude 2>/dev/null)
+    # '|| true' inside: busybox's 'command -v' returns 127 for a missing
+    # command, and under set -e that ended the whole script at this line on
+    # every machine before stage 7 (kariba, 10 December: "Stopped (exit 127)"
+    # straight after the wxMaxima line).
+    [ -x "$_cl" ] || _cl=$(command -v claude 2>/dev/null || true)
     if [ -n "$_cl" ]; then
         note "  Claude Code     : $("$_cl" --version 2>/dev/null | head -1) at $_cl; doctor: $(as_user 'claude doctor' 2>/dev/null | grep -c 'warning found\|error' | sed 's/^0$/clean/; s/^[1-9].*/see: claude doctor/')"
     else
@@ -22778,6 +23002,13 @@ stage_base_config() {
         setup-alpine -f "$SETUP_ANSWERS"
         tui_resume
     fi
+
+    # setup-alpine asked DHCP for an address and went on whether it got one or
+    # not. With no network it sets no clock and finds no mirror, and the stages
+    # after this one fail an hour later. Check it now, while the person who
+    # answered the questions above is still at the keyboard: a cable to plug
+    # in, DHCP asked again, then on.
+    require_network || warn "no network yet -- stage 1 finishes, but stage 2 and everything after it needs one"
 
     dedupe_repositories
 
@@ -36850,6 +37081,7 @@ tui_begin() {
     # to on every line and the card should not be.
     TUI_OUTFILE="${COPAL_TMP:?}/copal-tui-out"
     : > "$TUI_OUTFILE"
+    echo 0 > "$TUI_OUTFILE.logged"
     TUI_QUIET="$COPAL_TMP/tui-quiet"
     TUI_DIRTY="$COPAL_TMP/tui-dirty"
     rm -f "$TUI_QUIET" "$TUI_DIRTY"
@@ -36917,9 +37149,16 @@ tui_render_tasks() {
 tui_log_line() {  # <text>
     [ -n "$TUI_OUTFILE" ] || return 0
     printf '%s\n' "$1" >> "$TUI_OUTFILE"
-    # Trim occasionally so the file cannot grow without bound.
+    # Trim occasionally so the file cannot grow without bound: into the log
+    # first, so nothing is lost by it. In place (cat into it, not mv over it),
+    # because the stages' stdout is this same file, held open: an mv left them
+    # writing into the old, deleted one, and their output went to neither the
+    # pane nor the log.
     if [ "$(( $(wc -l < "$TUI_OUTFILE") ))" -gt 400 ]; then
-        tail -n 100 "$TUI_OUTFILE" > "$TUI_OUTFILE.t" && mv "$TUI_OUTFILE.t" "$TUI_OUTFILE"
+        tui_log_flush
+        tail -n 100 "$TUI_OUTFILE" > "$TUI_OUTFILE.t" \
+            && cat "$TUI_OUTFILE.t" > "$TUI_OUTFILE" && rm -f "$TUI_OUTFILE.t"
+        wc -c < "$TUI_OUTFILE" | tr -d ' ' > "$TUI_OUTFILE.logged" 2>/dev/null || true
     fi
     tui_render_out
 }
@@ -37015,7 +37254,7 @@ tui_stage_end() {
 # warn is an item, kept on screen and marked, because a warning during an
 #      unattended install is exactly what you came back to read.
 tui_say()  { tui_heal; TUI_STEP=$(( TUI_STEP + 1 )); TUI_TASKTEXT="$1"; TUI_ITEM=''
-             tui_log_line "== $1"; tui_render_bars; }
+             tui_log_line "== $1"; tui_log_flush; tui_render_bars; }
 tui_note() { tui_heal; TUI_ITEM="$1";              tui_log_line "   $1"; tui_render_bars; }
 tui_warn() { tui_heal; TUI_ITEM="warning: $1";     tui_log_line "!! $1"; tui_render_bars; }
 
@@ -37088,6 +37327,32 @@ tui_prompt_done() { [ -n "$TUI_QUIET" ] && rm -f "$TUI_QUIET"; tui_repaint; }
 # fd 4 and 5 hold the original stdout and stderr so they can be handed back.
 # Both are needed: restoring only stdout would leave every later error message
 # going into a temporary file nobody reads.
+# THE OUTPUT PANE'S FILE, COPIED TO THE CARD AS IT GOES. It is in /tmp, which is
+# RAM, and it used to reach copal.log only when the whole install finished. A
+# stage that rebooted from inside itself (stage 3), or stopped and was
+# switched off, left nothing on the card past its last question: on kariba
+# (10 December) the transcript ends at the NVMe's erase confirmation and
+# nothing says how far stage 3 got (docs/yamdrok-log.md, row 2). Now what is
+# new in the file goes into the log at every step the screen announces, before
+# the file is trimmed, and whenever the screen gives the terminal back -- which
+# is also the last thing stage 3 does before it turns the computer off. Once
+# per step, not per line: the card is not written to on every line of apk.
+# The count of bytes already copied is kept in a file beside it, so a step
+# announced from a subshell does not copy the same lines twice.
+tui_log_flush() {
+    [ -n "$TUI_OUTFILE" ] && [ -f "$TUI_OUTFILE" ] || return 0
+    _tlf_done=$(cat "$TUI_OUTFILE.logged" 2>/dev/null || echo 0)
+    _tlf_size=$(wc -c < "$TUI_OUTFILE" 2>/dev/null | tr -d ' ' || echo 0)
+    case "$_tlf_done$_tlf_size" in *[!0-9]*|'') return 0 ;; esac
+    # Smaller than what was copied: something else emptied it; start again.
+    [ "$_tlf_size" -ge "$_tlf_done" ] || _tlf_done=0
+    [ "$_tlf_size" -gt "$_tlf_done" ] || return 0
+    tail -c +"$((_tlf_done + 1))" "$TUI_OUTFILE" 2>/dev/null \
+        | head -c "$((_tlf_size - _tlf_done))" >> "$LOG" 2>/dev/null || return 0
+    echo "$_tlf_size" > "$TUI_OUTFILE.logged" 2>/dev/null || true
+    return 0
+}
+
 TUI_CAPTURED=0
 tui_capture_on() {
     [ "$TUI" = 1 ] || return 0
@@ -37099,6 +37364,7 @@ tui_capture_on() {
 }
 tui_capture_off() {
     [ "$TUI_CAPTURED" = 1 ] || return 0
+    tui_log_flush
     exec 1>&4 2>&5 4>&- 5>&-
     TUI_CAPTURED=0
 }
@@ -37718,8 +37984,8 @@ MSG
     # while the screen had the terminal, and it is what you read afterwards to
     # find out why a stage warned.
     if [ -f "${TUI_OUTFILE:-}" ]; then
-        cat "$TUI_OUTFILE" >> "$LOG" 2>/dev/null || true
-        rm -f "$TUI_OUTFILE"
+        tui_log_flush
+        rm -f "$TUI_OUTFILE" "$TUI_OUTFILE.logged"
     fi
     say "AUTOMATIC INSTALL COMPLETE"
     # Before auto_finish, which removes the state file: the timings live beside
