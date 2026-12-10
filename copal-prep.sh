@@ -37590,7 +37590,9 @@ auto_run() {
         password onto that account anyway, so the two always match.
       - Stage 3 reboots the machine. It comes back on its own: log in as
         EITHER root or the admin user -- both resume the install after a
-        ten-second pause -- with that one password.
+        ten-second pause -- with that one password. A Raspberry Pi with an
+        NVMe TURNS ITSELF OFF instead: when the screen says UNPLUG THE
+        POWER NOW, unplug it, count to five, and plug it back in.
       - Stage 4 asks whether the desktop should start by itself at boot.
         Unattended, the answer is yes: tty1 logs the admin user in and runs
         copal-session. Deleting /etc/copal/autostart-desktop undoes it.

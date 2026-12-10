@@ -35,6 +35,8 @@ row says otherwise.
 | 20:46 | Mac | `ls -la`, `cat cmdline.txt cmdline.txt.bak copal-auto copal-timings config.txt usercfg.txt copal-build`, `sed -n` on `copal.log` | no |
 | 20:47 | Mac | `cp -p cmdline.txt cmdline.txt.before-debug`, then `cmdline.txt` rewritten to `root=UUID=589684f2-3485-473e-ac88-b90ee5569edb modules=sd-mod,usb-storage,ext4,nvme rootfstype=ext4 console=tty1 single` (approved by Paul: "OK, so apply the updates") | **yes**: the card's boot line. To undo: copy `cmdline.txt.before-debug` back |
 | 20:47 | Mac | `rm -f ._cmdline.txt ._cmdline.txt.before-debug` (macOS's side files from the copy), `sync`, `diskutil eject disk5` | removes only files the Mac had just made |
+| 21:33 | Mac | `ping` of 192.168.8.1 to .254, `arp -an`, `nc -z` on port 22, `host 192.168.8.173`: found at .173, named **skagerrak** | no |
+| 21:35 | skagerrak, by Paul over ssh as `user` | `cat /proc/cmdline; dmesg \| grep -i -e voltage -e nvme; grep -e 'sync took' -e 'Stage' /boot/copal.log \| tail -15` | no |
 
 ---
 
@@ -234,3 +236,20 @@ is what row 6 fixes: the MB count falls when the drive is slow, and stands
 still when it has stopped. To read on the running system:
 `grep 'sync took' /boot/copal.log` (if the transcript kept it), and
 `dmesg | grep -i -e voltage -e nvme`.
+
+## 21:35 · skagerrak on the network; the settings took
+
+The third card drew the hostname **skagerrak**: the same CM4, the same lease,
+192.168.8.173. Paul ran the read-only check over ssh himself. The login said
+the install was running (process 2711).
+
+- `/proc/cmdline` ends `... root=UUID=beb2a755-d3e4-4b95-8b08-c1b919806345
+  modules=sd-mod,usb-storage,ext4,nvme quiet rootfstype=ext4 console=tty1
+  nvme_core.default_ps_max_latency_us=0 pcie_aspm.policy=performance`:
+  rows 1 and 7 took.
+- `dmesg`: the NVMe found and mounted, nothing else; **no undervoltage**.
+  ("mmc0: Skipping voltage switch" is the card's signaling, not the power.)
+- `copal.log`: no `sync took` line. Either the sync took under ten seconds,
+  or that part of the transcript was not kept (row 2). The `Stage` lines
+  matched only the auto mode's explainer, which still said that stage 3
+  reboots: now it says a Pi with an NVMe turns itself off.
