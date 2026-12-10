@@ -19,6 +19,7 @@ Copal at 20:13 from `72ee618` (`copal-build`: `be9cc4f5`, clean tree).
 | 2 | Stage 3's transcript stops at the erase confirmation | The stages' output goes to the TUI's Output pane file in RAM, not `copal.log` on the card (pukaki's row 9) | **To code** |
 | 3 | The disk list calls the SD card `eMMC` | `removable=0` on a CM4's card slot | **Coded:** `disk_kind` reads `/sys/block/<disk>/device/type` (SD or MMC) |
 | 4 | Stage 3 rebooted into a root whose files were all empty | Nothing read the new root back before the reboot | **Coded:** after `sync`, stage 3 drops the page cache, reads `busybox` and the C library back from the disk, and stops (no reboot) if either is empty or not a program, or under 50 MB are used, printing the kernel's disk messages |
+| 5 | After stage 3, the screen did not say what to do with the power: Paul took the restart for a request to switch off | A warm restart does not cut the M.2 slot's power either | **Coded:** on a Pi with root on an NVMe, stage 3 turns the Pi off. A box says `STAGE 3 IS DONE ... TURNS ITSELF OFF`, with a 20-second countdown, and the RAM system's last words after `mount-ro` are `UNPLUG THE POWER NOW`. Elsewhere, the box says `RESTARTS BY ITSELF. Leave the power alone` |
 
 ## Commands run, and mounts
 
@@ -140,3 +141,18 @@ power cycle. Asked Paul.
 stage 3 reads the new root back from the disk before it will reboot.
 
 Next: a new card from this installer (`make sd-cm4`), and stage 3 again.
+
+## 21:05 · What happened after stage 3, and the power made obvious
+
+Paul: "Last time, after it rebooted itself, I think I might have messed up. I
+thought it was asking me to shut it off, so I did. Make it more obvious. It
+needs a full power cycle for the M.2 NVMe."
+
+So the power was cut around the restart after stage 3. Stage 3 runs `sync`
+before it restarts, so the empty files are not yet explained: the data may
+have been lost in the drive across the warm restart, or stage 3 may not have
+reached its `sync`. The read-back check (row 4) now runs before the restart
+and would show which.
+
+Coded (row 5): a Pi with root on an NVMe is turned off, not restarted, and
+told in plain words when to unplug it.

@@ -1051,6 +1051,20 @@ copal --auto      # also starts it, and is what the resume hook calls
 > `copal` alone works too; stage 3 installs a copy to `/usr/local/bin`. On a PC,
 > stage 3 rewrites `/boot/grub/grub.cfg` instead of `cmdline.txt`, keeping
 > `grub.cfg.bak` so the diskless system is one file-copy away.
+>
+> **On a Raspberry Pi with an NVMe, stage 3 turns the Pi off instead.** A
+> restart keeps the M.2 slot powered, and a drive that has stopped answering
+> stays stopped until the power is cut. The screen says it in a box:
+> `STAGE 3 IS DONE ... The Pi now TURNS ITSELF OFF`, then counts down 20
+> seconds. **Leave it alone until the screen says `UNPLUG THE POWER NOW`**
+> (or goes dark). Then unplug it, count to five, plug it back in, and log in
+> as `root`: the install carries on. Everywhere else the box says
+> `RESTARTS BY ITSELF. Leave the power alone`, and it does.
+>
+> Before either, stage 3 reads the new root back from the disk. If the files
+> on it are empty, it stops there and does not restart (yamdrok, 9 December:
+> a root of empty files, then a kernel panic, `can't execute '/sbin/init':
+> Exec format error`).
 
 Stages 1–3 are the system; 4–12, 14, 17 and 18 are everything on top; 13 closes the door behind you; 15 is the SD card policy, run by hand at the end; 16 joins a fleet.
 

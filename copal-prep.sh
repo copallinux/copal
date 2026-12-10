@@ -23607,12 +23607,12 @@ FSTAB
 MSG
     fi
     cat <<MSG
-    A reboot is REQUIRED before anything else. Until then / is still the
+    A restart is REQUIRED before anything else. Until then / is still the
     tmpfs, the new root on p2 is merely populated, and stage 4 will refuse
     to install X into a filesystem that is about to be replaced.
 
     ---------------------------------------------------------------------
-    AFTER THE REBOOT, LOG BACK IN AS  root  -- NOT AS '$PI_USER'.
+    AFTER THE RESTART, LOG BACK IN AS  root  -- NOT AS '$PI_USER'.
 
     Stages 4 to 13 install software, and installing is root's job. There
     are two accounts and they have two different jobs:
@@ -23652,7 +23652,101 @@ MSG
     Read copal.log on that same partition to find out what went wrong.
 MSG
 
+    # THE LAST THING ON THE SCREEN SAYS WHAT TO DO WITH THE POWER, in a box
+    # nobody can miss. On yamdrok (9 December) the restart after this stage
+    # looked like a request to switch off. Paul: "I thought it was asking me
+    # to shut it off. So I did."
+    _big() {  # <line>... : a box 70 columns wide, for an 80-column console
+        printf '\n%s\n' '  ######################################################################'
+        for _l in "$@"; do printf '  #  %-64s  #\n' "$_l"; done
+        printf '%s\n\n' '  ######################################################################'
+    }
+    _countdown() {  # <seconds> <what happens>
+        _s=$1
+        while [ "$_s" -gt 0 ]; do
+            _w=seconds; [ "$_s" = 1 ] && _w=second
+            printf '\r  %s in %2d %s. ' "$2" "$_s" "$_w"
+            sleep 1; _s=$((_s - 1))
+        done
+        printf '\r  %s now.                  \n' "$2"
+    }
+
+    # A PI WHOSE NEW ROOT IS ON AN NVMe IS TURNED OFF, NOT RESTARTED. A warm
+    # restart keeps the M.2 slot powered, so a drive that has stopped
+    # answering stays stopped: pukaki (9 December) showed "link down" at
+    # every restart until its power was pulled. The Pi turns itself off, and
+    # the RAM system's very last words, after the disks are read-only, are
+    # the instruction to unplug it and plug it back in.
+    _cold=no
+    case "$TGT_DISK" in nvme*) is_pi_boot && _cold=yes ;; esac
+    if [ "$_cold" = yes ]; then
+        if confirm_yes "Turn the Pi off now? (Then unplug it, count to five, and plug it back in.)"; then
+            # In the RAM system only: written to its /etc, never saved, gone
+            # with this shutdown. OpenRC starts the shutdown runlevel's
+            # services on the way down; this one runs after mount-ro.
+            cat > /etc/init.d/copal-unplug-now <<'UNPLUGNOW'
+#!/sbin/openrc-run
+# Copal stage 3: the last words before the power is pulled. Written into the
+# RAM system that is about to turn off; it is not saved anywhere.
+description="Tells the person to unplug the Pi and plug it back in"
+
+depend() {
+    after killprocs savecache mount-ro
+}
+
+start() {
+    {
+        printf '\n\n'
+        printf '  ######################################################################\n'
+        printf '  #                                                                    #\n'
+        printf '  #  UNPLUG THE POWER NOW.                                             #\n'
+        printf '  #                                                                    #\n'
+        printf '  #  Count to five, then plug it back in. The Pi starts from           #\n'
+        printf '  #  the NVMe: log in as root, and the install carries on.             #\n'
+        printf '  #                                                                    #\n'
+        printf '  ######################################################################\n\n'
+    } > /dev/console
+    return 0
+}
+UNPLUGNOW
+            chmod 0755 /etc/init.d/copal-unplug-now
+            rc-update add copal-unplug-now shutdown >/dev/null 2>&1 \
+                || warn "could not add the unplug notice to the shutdown; unplug when the screen goes quiet"
+            command -v tui_suspend >/dev/null 2>&1 && tui_suspend
+            printf '\033[2J\033[H'
+            _big "" "STAGE 3 IS DONE. COPAL IS SAVED ON THE NVMe." "" \
+                "The Pi now TURNS ITSELF OFF. Leave it alone until the" \
+                "screen says  UNPLUG THE POWER NOW  (or goes dark)." "" \
+                "Then unplug the power, count to five, and plug it back in." \
+                "A restart is not enough: the NVMe needs its power cut." "" \
+                "The Pi starts from the NVMe. Log in as root, and the" \
+                "install carries on by itself." ""
+            _countdown 20 "Turning off"
+            sync
+            umount "$BOOT" 2>/dev/null || mount -o remount,ro "$BOOT" 2>/dev/null || true
+            poweroff
+            exit 0
+        fi
+        warn "Not turning off. Before stage 4: run poweroff, unplug the Pi, count to five, and plug it back in."
+        return 0
+    fi
+
     if confirm_yes "Reboot now?"; then
+        command -v tui_suspend >/dev/null 2>&1 && tui_suspend
+        printf '\033[2J\033[H'
+        if [ "${STICK_RESET:-0}" = 1 ]; then
+            _big "" "STAGE 3 IS DONE." "" \
+                "The computer now RESTARTS BY ITSELF." \
+                "Leave the power alone: do not turn it off." "" \
+                "When the screen goes dark, take the USB stick out." \
+                "Log in as root when it is back; the install carries on." ""
+        else
+            _big "" "STAGE 3 IS DONE." "" \
+                "The computer now RESTARTS BY ITSELF." \
+                "Leave the power alone: do not turn it off." "" \
+                "Log in as root when it is back; the install carries on." ""
+        fi
+        _countdown 10 "Restarting"
         say "Rebooting. Log back in as ROOT (not $PI_USER), then run:  sh /boot/copal-init.sh"
         sync
         # The log is on a FAT partition; make sure it is on the card before
