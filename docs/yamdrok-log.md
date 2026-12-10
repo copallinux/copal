@@ -20,6 +20,9 @@ Copal at 20:13 from `72ee618` (`copal-build`: `be9cc4f5`, clean tree).
 | 3 | The disk list calls the SD card `eMMC` | `removable=0` on a CM4's card slot | **Coded:** `disk_kind` reads `/sys/block/<disk>/device/type` (SD or MMC) |
 | 4 | Stage 3 rebooted into a root whose files were all empty | Nothing read the new root back before the reboot | **Coded:** after `sync`, stage 3 drops the page cache, reads `busybox` and the C library back from the disk, and stops (no reboot) if either is empty or not a program, or under 50 MB are used, printing the kernel's disk messages |
 | 5 | After stage 3, the screen did not say what to do with the power: Paul took the restart for a request to switch off | A warm restart does not cut the M.2 slot's power either | **Coded:** on a Pi with root on an NVMe, stage 3 turns the Pi off. A box says `STAGE 3 IS DONE ... TURNS ITSELF OFF`, with a 20-second countdown, and the RAM system's last words after `mount-ro` are `UNPLUG THE POWER NOW`. Elsewhere, the box says `RESTARTS BY ITSELF. Leave the power alone` |
+| 6 | Stage 3's `sync` waited on an NVMe that had stopped taking writes, with the screen still on the line before it | Nothing on the screen moves, so the plug gets pulled, and the root is left as empty files | **Coded:** the sync runs watched: what is left to write every 10 s, and after a minute with nothing moving, "it has stopped answering. DO NOT UNPLUG YET", with the kernel's disk messages |
+| 7 | The same drive stops mid-write on two CM4s (pukaki in stage 14, yamdrok in stage 3, twice) | First suspects: the drive's power saving (APST, 100 ms) and the PCIe link's (ASPM L1) | **Coded, untested as the cure:** on a Pi installing to an NVMe, stage 3 turns both off at run time before partitioning, and adds `nvme_core.default_ps_max_latency_us=0 pcie_aspm.policy=performance` to the installed `cmdline.txt` |
+| 8 | A stage 3 cut off after setup-disk leaves the card's `cmdline.txt` pointing at a root that is not written yet | The next start is a kernel panic, not the install's own system | **To code:** keep the live boot files until the root reads back, then swap |
 
 ## Commands run, and mounts
 
@@ -156,3 +159,43 @@ and would show which.
 
 Coded (row 5): a Pi with root on an NVMe is turned off, not restarted, and
 told in plain words when to unplug it.
+
+## 21:03 to 21:10 · A new card, the same stop: the sync never finished
+
+The card was written from `ee898e5` (the read-back check and `console=tty1`).
+The same CM4 (Rev 1.0, the same NVMe, still holding yamdrok's root); stage 1
+drew the hostname **jinsha**. Photos IMG_3994 to IMG_3999 (Pacific time):
+
+| Time | Photo | On the screen |
+| --- | --- | --- |
+| 21:03 | IMG_3994 | The live system's first start: OpenRC 0.63.1, kernel 6.18.35, clock skew warnings (no clock yet), "Not set up yet. Log in as root" |
+| 21:05 | IMG_3995 | Stage 2 done; stage 3's disk list, the card now called **SD** (row 3's fix); Paul chose 1, `nvme0n1` |
+| 21:06 | IMG_3996 | The NVMe's files listed (yamdrok's root), then the erase confirmation |
+| 21:07 | IMG_3997 | Partitioning, setup-disk ("Installing system on /dev/nvme0n1p2: 3%"), the kernel at the card's root, fstab, `cmdline.txt after: root=UUID=54be2f47-0e07-48c4-8173-efbbffe9eee5 ... rootfstype=ext4 c...` (the `console=tty1`, cut off by the screen), auto-resume written, "root is on /dev/nvme0n1; the card stays in". **The last line before the sync** |
+| 21:08 | IMG_3998 | `top` on another console: `sync` (PID 8299, child of copal-init.sh) in state **D**, `jbd2/nvme0n1p2` and `ext4lazyinit` waiting in D, 42% I/O wait, 0% CPU, load 2.55 / 1.03 / 0.40. 330 MB cached. Nothing moving |
+| 21:09 | IMG_3999 | After the power was pulled and put back: `switch_root: can't execute '/sbin/init': Exec format error`, the panic at 1.678 s. This time the reason is on the screen (row 1's fix) |
+
+Paul: "This is the sequence of the install. It may have crashed during the
+blue screen. Look: I showed in top [that] nothing is happening. Then I pulled
+the power and turned it on. It is like this now."
+
+**Found:** the NVMe stopped taking writes during stage 3, after setup-disk
+had put the new root in RAM and before any of it reached the disk. The sync
+waited on it with nothing on the screen saying so; the plug was pulled; the
+card, already pointing at the NVMe, started a root of empty files. The first
+attempt (20:39) fits the same story: "I thought it was asking me to shut it
+off, so I did."
+
+pukaki, the same drive model on a Rev 1.1 CM4, read at 21:15: up 1 h 42 min, no
+disk errors since the power was pulled at 19:04, APST at 100000 µs, ASPM
+`powersave` (L1). Its drive stopped once, in stage 14's long compile.
+
+Not known: why the drive stops. The kernel's words at the time were not
+captured (the photos have no `dmesg`). Suspects: the drive's and the link's
+power saving (row 7), the M.2 slot's 3.3 V supply on this carrier under a
+sustained write, or the drive itself.
+
+**Coded (rows 6, 7):** the watched sync, and the power saving off.
+
+Next: the card written again, and stage 3 again. If the alarm shows, wait,
+and photograph the kernel's lines it prints.

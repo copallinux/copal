@@ -84,6 +84,26 @@ MSG
         ask "Type yes to proceed:"
         [ "$REPLY" = "yes" ] || { note "Aborted; nothing was erased."; return 0; }
     else
+        # THE NVMe KEPT AWAKE ON A PI. Two Pis with the same drive (Samsung
+        # MZALQ256HBJD, DRAM-less) stopped taking writes mid-install: pukaki
+        # in stage 14, and yamdrok in this stage, twice, where the 'sync'
+        # below then waited in state D with nothing moving and a pulled plug
+        # left a root of empty files (9 December). The first suspects are the
+        # two power savers that put the drive and its link to sleep between
+        # bursts: the drive's own (APST) and the PCIe link's (ASPM L1, which
+        # the kernel turns on for it). Both off from here, at run time, and
+        # on the installed system by its cmdline.txt (below). Untested as the
+        # cure: if the drive still stops, the watch on the sync says so.
+        case "$TGT_DISK" in nvme*)
+            if is_pi_boot; then
+                for _q in /sys/class/nvme/nvme*/power/pm_qos_latency_tolerance_us; do
+                    [ -w "$_q" ] && echo 0 > "$_q" 2>/dev/null
+                done
+                [ -w /sys/module/pcie_aspm/parameters/policy ] \
+                    && echo performance > /sys/module/pcie_aspm/parameters/policy 2>/dev/null
+                note "the NVMe's power saving is off for the install (APST, and PCIe ASPM: $(sed 's/.*\[\(.*\)\].*/\1/' /sys/module/pcie_aspm/parameters/policy 2>/dev/null))"
+            fi ;;
+        esac
         if is_pi_boot; then
             say "Partitioning /dev/$TGT_DISK: MBR, 2 GiB FAT32 (empty for now), the rest ext4"
         elif [ "$(firmware_mode)" = UEFI ]; then
@@ -509,6 +529,12 @@ FSTAB
         if ! grep -q 'console=' "$BOOT/cmdline.txt"; then
             sed -i '1s/[[:space:]]*$/ console=tty1/' "$BOOT/cmdline.txt"
         fi
+        # And the NVMe kept awake on the installed system too (see the note
+        # before the partitioning).
+        case "$TGT_DISK" in nvme*)
+            grep -q 'nvme_core.default_ps_max_latency_us=' "$BOOT/cmdline.txt" \
+                || sed -i '1s/[[:space:]]*$/ nvme_core.default_ps_max_latency_us=0 pcie_aspm.policy=performance/' "$BOOT/cmdline.txt" ;;
+        esac
         note "cmdline.txt after : $(cat "$BOOT/cmdline.txt")"
     else
         note "boot config before: $CMDLINE_BEFORE"
@@ -608,7 +634,35 @@ FSTAB
         STICK_RESET=1
     fi
 
-    sync
+    # THE WRITE TO THE DISK, WATCHED. Everything setup-disk installed is in
+    # RAM until this sync puts it on the disk. On yamdrok (9 December) the
+    # sync waited on an NVMe that had stopped answering, the screen still
+    # showed the line before it, and after a minute of nothing the plug was
+    # pulled: Paul, "I showed in top [that] nothing is happening." Now the
+    # screen says what is left to write every ten seconds, and when nothing
+    # has moved for a minute, says that, and what the kernel says.
+    sync &
+    _sync_pid=$!
+    _t=0; _last=''; _still=0
+    while kill -0 "$_sync_pid" 2>/dev/null; do
+        sleep 1; _t=$((_t + 1))
+        kill -0 "$_sync_pid" 2>/dev/null || break
+        _left=$(awk '/^(Dirty|Writeback):/ {k += $2} END {printf "%d", k / 1024}' /proc/meminfo 2>/dev/null)
+        _left=${_left:-?}
+        if [ "$_left" = "$_last" ]; then _still=$((_still + 1)); else _still=0; fi
+        _last=$_left
+        [ $((_t % 10)) = 0 ] && note "writing to /dev/${TGT_DISK:-${P2#/dev/}}: ${_left} MB still to go (${_t} s)"
+        if [ "$_still" -gt 0 ] && [ $((_still % 60)) = 0 ]; then
+            warn "nothing has reached the disk for $((_still / 60)) minute(s): it has stopped answering."
+            warn "DO NOT UNPLUG YET. What has not been written is lost, and the new root is left as empty files."
+            note "the kernel's latest words about the disk (photograph them):"
+            dmesg 2>/dev/null | grep -i -e nvme -e pcie -e 'I/O error' -e blk_update -e 'EXT4-fs' -e 'timed out' \
+                | tail -n 12 | sed 's/^/      /'
+            note "wait 10 minutes. If it never moves, unplug, and write the card again: it now starts the empty root"
+        fi
+    done
+    wait "$_sync_pid" 2>/dev/null
+    [ "$_t" -ge 10 ] && note "written: the sync took ${_t} s"
     # THE NEW ROOT, READ BACK FROM THE DISK before the reboot depends on it.
     # yamdrok (9 December) rebooted into a root whose every file was there
     # with ZERO bytes -- 5.8 MB used of 232 GB, /bin/busybox empty -- and the

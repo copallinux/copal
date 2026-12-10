@@ -3290,6 +3290,17 @@ was never found. A reboot does not cut the M.2 slot's power, so a drive that
 has stopped answering stays stopped: pull the power and put it back. See
 `docs/cm4-boot-lab-report.md`.
 
+**Stage 3 says "nothing has reached the disk for 1 minute(s): it has stopped
+answering."** The NVMe stopped taking writes while stage 3 was saving the new
+root (on two CM4s with a Samsung MZALQ256HBJD, 9 December). **Do not unplug
+yet:** what has not been written is lost, and the card already points at
+the new root, so a pulled plug starts a root of empty files (`switch_root:
+can't execute '/sbin/init': Exec format error`). Photograph the kernel lines
+it prints, and wait ten minutes. If it never moves, unplug it, write the card
+again, and run the install again. On a Pi with an NVMe, stage 3 now turns off
+the drive's power saving (APST) and the PCIe link's (ASPM), the first
+suspects. See `docs/yamdrok-log.md`.
+
 **Dead card: no rainbow, no display, no kernel, nothing written anywhere.**
 Check for `gpu_mem=16` in `usercfg.txt` or `config.txt`. At *exactly* 16 the
 bootloader loads the cut-down firmware `start_cd.elf` + `fixup_cd.dat` instead
