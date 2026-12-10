@@ -199,3 +199,18 @@ sustained write, or the drive itself.
 
 Next: the card written again, and stage 3 again. If the alarm shows, wait,
 and photograph the kernel's lines it prints.
+
+## 21:24 · Third card: stage 3 finished, and the Pi turned itself off
+
+Card written from `afd66c0` (the watched sync, APST and ASPM off). Photo
+IMG_4001: the box, `STAGE 3 IS DONE. COPAL IS SAVED ON THE NVMe. The Pi now
+TURNS ITSELF OFF ...`, and `Turning off in 5 seconds.` So the sync finished
+and the new root read back from the NVMe (busybox and the C library are
+programs, over 50 MB used), or stage 3 would have stopped before the box.
+Paul unplugged it and plugged it back in: "And now we are installing."
+
+The first time this drive has taken stage 3's write on this CM4. With the
+power saving off, the suspects narrow, but one good run does not prove the
+cure: pukaki's drive stopped in stage 14's long compile, hours in. To check
+on the running system: `cat /proc/cmdline` should end with
+`nvme_core.default_ps_max_latency_us=0 pcie_aspm.policy=performance`.
