@@ -6,7 +6,7 @@
 # category: System
 # step:     Format p2 and move the apk cache
 # weight:   6
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Formats the card's second partition as ext4 and moves the package cache onto it.
 #           Packages downloaded now survive the reboot that is coming.
 

@@ -6,7 +6,7 @@
 # category: System
 # step:     Grow p2 into the free space
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Grows the root partition into the rest of the disk while it is mounted. On a virtual
 #           machine whose disk was made bigger, this is what claims the new space.
 

@@ -41,7 +41,7 @@ The whole account is the [README](../README.md); the stages, the desktop and the
 
 1. **Choose** — the target and the medium: an SD card, a USB stick, or an image file that touches no hardware. Alpine is downloaded and checked against its published checksum.
 2. **Say who you are** — a username, a git name and email, and the SSH public key already in `~/.ssh`. Only the `.pub` half travels.
-3. **Pick a level** — on the new machine, as root: run `copal-init.sh`, choose server, medium or full, and walk away. Stage 3 reboots once and the install carries on by itself.
+3. **Pick a level** — on the new machine, as root: run `copal-init.sh`, choose server, console, medium or full, and walk away. Stage 3 reboots once and the install carries on by itself.
 4. **Log in as yourself** — the desktop belongs to your account, never to root.
 
 The split between the two machines falls where it does because macOS cannot create an ext4 filesystem.
@@ -179,7 +179,7 @@ Answering `image` at question 4 is the whole emulation path: the same code, payl
 
 **Why it exists.** One machine wants a desktop, another a headless box, another the smallest thing that persists. The stages are the units those are built from: roughly, 1–3 make it a computer, 4–6 make it usable, 7–15 make it yours, 16 makes it one of several, 17 gives it the Antiquity desktop, and 18 opens Copal Apps.
 
-**How it fits.** The levels (server, medium, full) are only lists of these same stages; nothing is a different code path. Every stage is optional, re-runnable, and may run in any order its prerequisites allow; only stage 3 is a point of no return, and it says so first. On the stage menu, *Suggested next* works out the next step from the state report it just printed, so following it is a complete strategy.
+**How it fits.** The levels (server, console, medium, full) are only lists of these same stages; nothing is a different code path. Every stage is optional, re-runnable, and may run in any order its prerequisites allow; only stage 3 is a point of no return, and it says so first. On the stage menu, *Suggested next* works out the next step from the state report it just printed, so following it is a complete strategy.
 
 ![The eighteen stages, from the project's site.](features/08-eighteen-stages.png)
 

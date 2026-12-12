@@ -5381,6 +5381,16 @@ require_network() {
     note "$(net_short) -- trying again"
     net_retry
     if net_probe; then note "ok, at the second try -- $NET_OK"; return 0; fi
+    # A FULL DISK LOOKS LIKE NO NETWORK. apk cannot write the index it has
+    # just fetched, so the mirror "does not answer" -- and vienne, 11 December
+    # 2026, sat at this screen with its cable fine and its root at 100%.
+    # Say which it is, and do not wait for a cable that is not the problem.
+    if [ "$(free_mb)" -lt 64 ]; then
+        warn "the root filesystem is full ($(free_mb) MB free) -- that, not the network, stops the mirror check"
+        note "Free space first: 'df -h /', then 'doas apk cache clean' and 'du -xsh /usr/* | sort -h'."
+        note "A card of 64 GB or more fits medium and full; the console level is made for smaller ones."
+        return 1
+    fi
     warn "no network: $(net_short)"
     # Nobody to ask (ssh without a terminal, a pipe), or the person already
     # said to go on without it: say why, and let the stage decline.
@@ -7853,7 +7863,7 @@ MSG
     fi
 }
 
-# The install level chosen in the guided install ('server', 'medium', 'full'),
+# The install level chosen in the guided install ('server', 'console', 'medium', 'full'),
 # recorded on the boot partition by pick_level so it survives the stage 3
 # reboot. Empty on a machine driven from the menu, which never chose one.
 copal_profile() {
@@ -11573,7 +11583,8 @@ NPMG
     say "claude doctor"
     as_user 'claude doctor' 2>&1 | sed 's/^/    /' || true
 
-    # The rust-analyzer plugin, at the FULL level. Claude Code offers it
+    # The rust-analyzer plugin, at the FULL and CONSOLE levels (the console
+    # level is the fleet's compute member, Rust among its jobs). Claude Code offers it
     # itself the first time it opens a .rs file, which is an interruption on
     # a machine whose ~/code is mostly Rust; the full monty answers it here.
     # The plugin is only the wiring -- the rust-analyzer binary it starts is
@@ -11582,7 +11593,8 @@ NPMG
     # The marketplace add is a no-op where Claude Code already knows the
     # official one, and the install is user scope, as the user, like the
     # rest of this function. Neither failing is a reason to stop.
-    if [ "$(copal_profile)" = full ]; then
+    case "$(copal_profile)" in full|console) _ra=1 ;; *) _ra=0 ;; esac
+    if [ "$_ra" = 1 ]; then
         say "Claude Code plugin: rust-analyzer-lsp"
         as_user 'claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1; claude plugin install rust-analyzer-lsp@claude-plugins-official' 2>&1 \
             | sed 's/^/    /'
@@ -29260,7 +29272,8 @@ MSG
     note "editor: $EDITOR_BIN"
     add_optional neovim-doc >/dev/null 2>&1
     # Geany: a real GUI IDE with a build system, light enough for this board.
-    add_optional geany
+    # Not at the console level, which has no display for it: Neovim is the IDE there.
+    [ "$(copal_profile)" = console ] || add_optional geany
 
     # --- languages ---------------------------------------------------------
     # Which of these exist depends on the port, and the differences are real
@@ -30209,8 +30222,14 @@ MSG
     # longer packages it (nor xpaint, nor grafx2). What is left for actual
     # drawing is GIMP, which will thrash 512 MB -- so this stage installs the
     # viewers and the command-line converters, and leaves drawing to stage 12.
-    add_optional imagemagick netpbm feh gpicview
-    note "gpicview IMAGE     lightweight GTK image viewer"
+    # The console level has no display to view an image on: the converters
+    # only, and the viewers stay out.
+    if [ "$(copal_profile)" = console ]; then
+        add_optional imagemagick netpbm
+    else
+        add_optional imagemagick netpbm feh gpicview
+        note "gpicview IMAGE     lightweight GTK image viewer"
+    fi
     note "convert a.bmp b.png    format conversion (ImageMagick)"
     note "convert -depth 1 -monochrome in.png out.bmp    1-bit, for the Mac"
     note "feh IMAGE          quick viewer"
@@ -30610,9 +30629,24 @@ stage_apps() {
     # script does, and the one with the least chance of fitting in RAM.
     require_disk_root "The application catalogue (3-5 GB)" || return 0
 
-    if ! x_installed; then
+    # TERMINAL ONLY: the console level, or a machine with no X whose owner
+    # said yes below. The catalogue's fifth field is the mode -- x a window,
+    # t a terminal program, h a command-line tool -- so "terminal only" is
+    # the t and h rows, 182 of the 328, and whatever is chosen below is cut
+    # down to them before anything is installed. This used to ask "the
+    # terminal programs anyway?" and then install the graphical ones too.
+    _term_only=0
+    if [ "$(copal_profile)" = console ]; then
+        _term_only=1
+        note "console level: terminal programs and command-line tools only -- nothing graphical"
+    elif ! x_installed; then
         warn "X is not installed. Most of this catalogue is graphical."
+        # The question would otherwise take the answer auto_run left for the
+        # m/a/s question below ('a'), read it as no, and skip the stage.
+        _ad=${AUTO_DEFAULT:-}; AUTO_DEFAULT=y
         confirm "Install the terminal programs anyway?" || return 0
+        AUTO_DEFAULT=$_ad
+        _term_only=1
     fi
 
     write_catalogue
@@ -30781,6 +30815,13 @@ MSG
     # audacious plugins) and apk is happier asked once.
     # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
     _want=$(echo $_want | tr ' ' '\n' | awk 'NF && !s[$0]++' | tr '\n' ' ')
+    if [ "$_term_only" = 1 ]; then
+        _tp=$(catalogue_available | awk -F'|' '$5 == "t" || $5 == "h" { print $3 }' | tr ' ' '\n')
+        # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
+        _want=$(for _p in $_want; do printf '%s\n' "$_tp" | grep -qxF "$_p" && echo "$_p"; done | tr '\n' ' ')
+        [ -n "$_want" ] || { note "Nothing terminal-only in that choice."; return 0; }
+        note "terminal programs only: $(echo $_want | wc -w | tr -d ' ') packages"
+    fi
     note "About to install:"
     note "$_want"
     confirm "Go ahead?" || return 0
@@ -30793,12 +30834,34 @@ MSG
     # report "package not found" for a package that exists perfectly well
     # somewhere apk cannot reach, which is the most misleading error this
     # stage could print. Routed by the same suffix the catalogue writes.
+    #
+    # A FLOOR UNDER THE CATALOGUE. vienne, a Pi 4 on a 32 GB card, 11
+    # December 2026: stage 12's "everything" filled the 25.5 GB root after
+    # octave, and then every later write failed -- the remaining packages,
+    # the configs, apk's index, and the network check, which then said
+    # "NO NETWORK" about a full disk. The catalogue is the one optional
+    # thing here, so it stops while COPAL_RESERVE_MB is still free and
+    # leaves that room to the stages after it (14, 18, 16, 13) and the logs.
+    # What it leaves out is named, and installs later from the menu.
+    _reserve=${COPAL_RESERVE_MB:-2048}
+    note "$(free_mb) MB free on /; the catalogue stops at ${_reserve} MB free"
+    _left=''
     for _p in $_want; do
+        if [ "$(free_mb)" -lt "$_reserve" ]; then
+            _left="$_left $_p"
+            continue
+        fi
         case "$_p" in
             *@flathub) add_flathub "${_p%@flathub}" || true ;;
             *)         add_optional "$_p" ;;
         esac
     done
+    if [ -n "$_left" ]; then
+        # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
+        warn "$(echo $_left | wc -w | tr -d ' ') programs not installed: ${_reserve} MB is kept free for the rest of the install"
+        note "left out:$_left"
+        note "A larger card fits them; 'doas apk add NAME' adds one at a time."
+    fi
 
     # Kate and Emacs are catalogue entries, so they arrive HERE -- at stage 12
     # -- and stage 7 has long since run and found no binary to configure. In a
@@ -30899,8 +30962,13 @@ MSG
     install_manuals
 
     say "Done"
-    note "Open the menu (Super+z) -- everything installed now appears in it,"
-    note "and what you skipped is under Install."
+    if [ "$_term_only" = 1 ]; then
+        note "Everything installed is a command on the PATH; 'man NAME' for each."
+        note "The rest of the catalogue: $CATFILE ('doas apk add NAME')."
+    else
+        note "Open the menu (Super+z) -- everything installed now appears in it,"
+        note "and what you skipped is under Install."
+    fi
     commit_reminder
 }
 
@@ -36800,22 +36868,22 @@ MANIFEST
 
 stage_levels() {  # N|the levels that run stage N
     cat <<'LEVELS'
-1|server medium full
-2|server medium full
-3|server medium full
-8|server medium full
-5|server medium full
-6|server medium full
+1|server console medium full
+2|server console medium full
+3|server console medium full
+8|server console medium full
+5|server console medium full
+6|server console medium full
 4|medium full
 17|full
-7|medium full
-10|medium full
-12|medium full
+7|console medium full
+10|console medium full
+12|console medium full
 14|medium full
 18|medium full
 9|medium full
-16|server medium full
-13|server medium full
+16|server console medium full
+13|server console medium full
 LEVELS
 }
 
@@ -36823,6 +36891,8 @@ level_choice() {  # <level> <browser|withhold>; empty for any other level
     case "$1:$2" in
         server:browser)  echo badwolf ;;
         server:withhold) echo "" ;;
+        console:browser)  echo badwolf ;;
+        console:withhold) echo "" ;;
         medium:browser)  echo badwolf ;;
         medium:withhold) echo "" ;;
         full:browser)  echo brave ;;
@@ -36834,12 +36904,15 @@ level_choice() {  # <level> <browser|withhold>; empty for any other level
 # Derived, so the run order and the checklist can never disagree.
 auto_seq_from_manifest() { auto_manifest | cut -d'|' -f1 | tr '\n' ' '; }
 
-# The three levels the guided install offers, as subsets of the one manifest
+# The four levels the guided install offers, as subsets of the one manifest
 # -- subsets, not separate lists, so a stage added to the manifest lands in
 # the right levels by default and the lists can never drift apart:
 #
 #   server   the machine with no screen: base system, persistent root, zram,
 #            SSH, grown partition, root handed over. Nothing graphical.
+#   console  the fleet member: server, plus the toolchain (7), the
+#            peripherals (10) and the catalogue's terminal rows (12). Boots
+#            to the TTY; nothing graphical is installed.
 #   medium   server plus the X desktop and everything downstream of it --
 #            the install this script performed before levels existed, and
 #            the ceiling for a Pi Zero.
@@ -36850,9 +36923,9 @@ auto_seq_from_manifest() { auto_manifest | cut -d'|' -f1 | tr '\n' ' '; }
 # when the menu is chosen instead -- means the full manifest, because the
 # only caller is auto_run and a wrong-but-complete sequence beats a wrong-
 # and-missing one.
-seq_for_profile() {  # <server|medium|full|anything>
+seq_for_profile() {  # <server|console|medium|full|anything>
     case "$1" in
-        server|medium|full)
+        server|console|medium|full)
             # Each stage's playbook names the levels that run it (stage_levels);
             # the manifest gives the order.
             auto_seq_from_manifest | tr ' ' '\n' | while read -r _n; do
@@ -40282,6 +40355,12 @@ guided_install() {
 
       s) SERVER      no screen attached: settle, zram, SSH, grow the
                      partition, harden. Nothing graphical is installed.
+      c) CONSOLE     the fleet member: text only, booting to the TTY.
+                     Server, then the toolchain (C, Rust, Go, PHP,
+                     Python, Claude Code), the peripherals, and the
+                     catalogue's terminal programs and command-line tools
+                     -- no X, no Wayland, no desktop. Joins the fleet if
+                     the card names one. Made for a 32 GB card.
       m) MEDIUM      the X desktop -- X.Org on the framebuffer, i3, the
                      catalogue, emulators, workshop. The ceiling for a
                      Pi Zero, and the whole install as it always was.
@@ -40299,9 +40378,10 @@ guided_install() {
     Enter takes you to the menu instead: every stage by hand, in any order,
     re-runnable -- the levels above are only bundles of the same stages.
 MSG
-    ask "Level [s/m/f, Enter for the menu]:"
+    ask "Level [s/c/m/f, Enter for the menu]:"
     case "$REPLY" in
         s|S) _prof=server ;;
+        c|C) _prof=console ;;
         m|M) _prof=medium ;;
         f|F) _prof=full ;;
         *)   _prof=custom ;;
@@ -40325,11 +40405,12 @@ MSG
     A full level filled a 25.5 GB root on a 32 GB card before it finished;
     medium is nearly as large. Past that point every install fails with
     "No space left on device". A 64 GB card or larger fits.
-      s) SERVER instead -- nothing graphical, a few GB
+      c) CONSOLE instead -- text only, the terminal half of the catalogue
+      s) SERVER instead  -- nothing graphical, a few GB
       Enter  carry on with $_prof anyway
 MSG
-                ask "Switch to server, or carry on [s/Enter]:"
-                case "$REPLY" in s|S) _prof=server ;; esac
+                ask "Switch to console or server, or carry on [c/s/Enter]:"
+                case "$REPLY" in c|C) _prof=console ;; s|S) _prof=server ;; esac
             fi ;;
     esac
     mount -o remount,rw "$BOOT" 2>/dev/null || true
@@ -40376,8 +40457,8 @@ MSG
     # asked the wrong thing: "everything, for hours" and "nothing, here is a
     # menu of sixteen" are not the only two answers anybody wants, and a
     # machine with no screen attached has no business installing a desktop
-    # either way. guided_install describes the flow and offers three levels --
-    # server, medium, full monty -- each a computed subset of the same
+    # either way. guided_install describes the flow and offers four levels --
+    # server, console, medium, full monty -- each a computed subset of the same
     # manifest, and Enter still falls through to the menu.
     #
     # It is called HERE rather than nearer the menu because this block is the
@@ -40393,7 +40474,7 @@ fi
 # The menu below is sixteen numbered stages, and the first question every new
 # install raises is which of them are actually wanted. This answers it with
 # one letter instead of sixteen numbers: a description of how the install
-# flows, then three levels, each a named subset of the same manifest the
+# flows, then four levels, each a named subset of the same manifest the
 # full-automatic mode runs (see seq_for_profile). Choosing one records it on
 # the boot partition -- FAT, so it survives the stage 3 reboot -- and hands
 # over to auto_run, which reads it back on every resume. Declining records
@@ -40494,7 +40575,8 @@ while :; do
    18) The Copal Store        Pi-Apps ported: programs by what they do, built
                               from GitHub source or taken from Alpine, none
                               installed until picked. Offers OpenShot, compiled
-    g) Guided install         the three levels -- server, medium, full --
+    g) Guided install         the four levels -- server, console, medium,
+                              full --
                               described, then run unattended
     r) Reboot
     v) Verify and show state

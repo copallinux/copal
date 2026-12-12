@@ -413,7 +413,7 @@ install: image
 	@printf '\n\033[1mThe install happens inside the guest.\033[0m Once it boots:\n\n'
 	@printf '    login:  \033[36mroot\033[0m   (no password yet)\n'
 	@printf '    run:    \033[36msh /media/vda1/copal-init.sh\033[0m\n'
-	@printf '    pick:   \033[36mf\033[0m      server / medium / full monty\n\n'
+	@printf '    pick:   \033[36mf\033[0m      server / console / medium / full monty\n\n'
 	@printf '  Stage 3 reboots the guest by itself; let it come back.\n'
 	@printf '  When it has finished, quit QEMU with \033[1mCtrl-A\033[0m then \033[1mX\033[0m,\n'
 	@printf '  then run \033[36mmake screens\033[0m to photograph the desktop.\n\n'

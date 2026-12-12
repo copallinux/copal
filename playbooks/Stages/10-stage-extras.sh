@@ -6,7 +6,7 @@
 # category: Hardware
 # step:     Wireless, audio, capture and disks
 # weight:   8
-# levels:   medium full
+# levels:   console medium full
 # summary:  Wireless, Bluetooth, audio, video capture and disk tools, and the Geiger counter's
 #           setup. What a desktop needs to talk to the things plugged into it.
 
@@ -181,8 +181,14 @@ MSG
     # longer packages it (nor xpaint, nor grafx2). What is left for actual
     # drawing is GIMP, which will thrash 512 MB -- so this stage installs the
     # viewers and the command-line converters, and leaves drawing to stage 12.
-    add_optional imagemagick netpbm feh gpicview
-    note "gpicview IMAGE     lightweight GTK image viewer"
+    # The console level has no display to view an image on: the converters
+    # only, and the viewers stay out.
+    if [ "$(copal_profile)" = console ]; then
+        add_optional imagemagick netpbm
+    else
+        add_optional imagemagick netpbm feh gpicview
+        note "gpicview IMAGE     lightweight GTK image viewer"
+    fi
     note "convert a.bmp b.png    format conversion (ImageMagick)"
     note "convert -depth 1 -monochrome in.png out.bmp    1-bit, for the Mac"
     note "feh IMAGE          quick viewer"

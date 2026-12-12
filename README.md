@@ -1082,6 +1082,14 @@ is gone at the next power-off unless you run that command.
 | B — desktop | 1 GB to boot, 2 GB to be comfortable | 16 GB card, or the default 64g image | X.Org and a browser |
 | A — everything | 2 GB and up | a 64 GB card or the default image; 32 GB is **not** enough | more than 25.5 GB: the full level filled a 32 GB card's root on a Pi 4 (11 December 2026). The guided install warns below 50 GiB of disk |
 
+The guided install's **console** level is the fleet member made for the smaller
+card: the toolchain, the peripherals and the catalogue's terminal programs,
+with no desktop, booting to the TTY. Medium and full warn below 50 GiB of
+disk, and stage 12 stops installing while 2 GB is still free
+(`COPAL_RESERVE_MB`), so a card that is too small ends with room for the
+stages after it rather than full. `docs/card-space-lab-report.md` has the
+measurements.
+
 A 16 GB image does not fail — it quietly produces a system missing half the
 catalogue, because the big installs are gated on `df` and skip themselves rather
 than filling the disk. That silence is why the default is 64g. See

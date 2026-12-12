@@ -6,7 +6,7 @@
 # category: Toolchain
 # step:     Compilers, editors, Claude Code and the ~/code checkouts
 # weight:   13
-# levels:   medium full
+# levels:   console medium full
 # summary:  Installs the compilers, debuggers, Neovim and Claude Code, and clones your repositories
 #           into ~/code and builds them. The machine arrives ready to work on its own projects.
 
@@ -42,7 +42,8 @@ MSG
     note "editor: $EDITOR_BIN"
     add_optional neovim-doc >/dev/null 2>&1
     # Geany: a real GUI IDE with a build system, light enough for this board.
-    add_optional geany
+    # Not at the console level, which has no display for it: Neovim is the IDE there.
+    [ "$(copal_profile)" = console ] || add_optional geany
 
     # --- languages ---------------------------------------------------------
     # Which of these exist depends on the port, and the differences are real

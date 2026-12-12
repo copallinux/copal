@@ -6,7 +6,7 @@
 # category: System
 # step:     Apply the setup-alpine answers
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Applies the answers given on the Mac through Alpine's own setup: keyboard, time zone,
 #           network, the admin account and doas. The machine is still running from RAM at this
 #           point.
@@ -92,6 +92,13 @@ stage_base_config() {
         setup-alpine -f "$SETUP_ANSWERS"
         tui_resume
     fi
+
+    # setup-alpine asked DHCP for an address and went on whether it got one or
+    # not. With no network it sets no clock and finds no mirror, and the stages
+    # after this one fail an hour later. Check it now, while the person who
+    # answered the questions above is still at the keyboard: a cable to plug
+    # in, DHCP asked again, then on.
+    require_network || warn "no network yet -- stage 1 finishes, but stage 2 and everything after it needs one"
 
     dedupe_repositories
 

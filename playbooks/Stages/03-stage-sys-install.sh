@@ -6,7 +6,7 @@
 # category: System
 # step:     Move the root filesystem onto the card, or a disk of its own
 # weight:   8
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Moves the running system from RAM onto the disk, in Alpine's sys mode, and reboots into
 #           it. The one stage that restarts the machine; the install carries on by itself
 #           afterwards.

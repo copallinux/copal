@@ -6,7 +6,7 @@
 # category: Memory
 # step:     Compressed swap in RAM (zram)
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Sets up compressed swap in RAM. On a 512 MB board it is the single largest win, and it
 #           spares the card from wear.
 
