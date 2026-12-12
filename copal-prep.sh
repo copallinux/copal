@@ -40306,6 +40306,32 @@ MSG
         f|F) _prof=full ;;
         *)   _prof=custom ;;
     esac
+    # WILL IT FIT. Measured on vienne, a Pi 4 on a 32 GB card, 11 December
+    # 2026: the full level filled a 25.5 GB root partway through and every
+    # stage after it failed with "No space left on device". Medium is nearly
+    # as large: the full level adds only stage 17 and Brave to it, and the
+    # catalogue, the workshop and the toolchain are in both. So both are
+    # warned about below LEVEL_MIN_GIB of whole disk, which a 64 GB card
+    # (59.5 GiB) clears and a 32 GB card (29.7 GiB) does not. A warning, not
+    # a refusal: the person at the keyboard may know better.
+    LEVEL_MIN_GIB=50
+    case "$_prof" in
+        medium|full)
+            _gib=$(disk_gib "$DISKDEV")
+            if [ "${_gib:-0}" -gt 0 ] && [ "$_gib" -lt "$LEVEL_MIN_GIB" ]; then
+                printf '\n    \033[1;33m%s\033[0m\n' \
+                  "THIS DISK IS ${_gib} GiB. THE $(echo "$_prof" | tr a-z A-Z) LEVEL WANTS ${LEVEL_MIN_GIB} GiB OR MORE."
+                cat <<MSG
+    A full level filled a 25.5 GB root on a 32 GB card before it finished;
+    medium is nearly as large. Past that point every install fails with
+    "No space left on device". A 64 GB card or larger fits.
+      s) SERVER instead -- nothing graphical, a few GB
+      Enter  carry on with $_prof anyway
+MSG
+                ask "Switch to server, or carry on [s/Enter]:"
+                case "$REPLY" in s|S) _prof=server ;; esac
+            fi ;;
+    esac
     mount -o remount,rw "$BOOT" 2>/dev/null || true
     printf '%s\n' "$_prof" > "$BOOT/copal-profile" 2>/dev/null \
         || warn "could not record the level on $BOOT -- a resume after reboot will run the full manifest"
