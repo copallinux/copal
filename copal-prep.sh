@@ -14905,16 +14905,400 @@ CONF
 # "Account authentication is required" unless the browser yt-dlp was handed
 # was signed in. The post's own page is public, and carries the video, the
 # captions, the post's details and the first comments; this reads it, after
-# the stock extractor has asked and been refused. Rewritten on every run; a
-# file there that Copal did not write is left alone.
-write_ytdlp_plugins() {
-    _plugin=/etc/yt-dlp/plugins/copal/yt_dlp_plugins/extractor/copal_reddit.py
+# the stock extractor has asked and been refused. Its media is looked for in
+# the post's own element only: the page goes on to show other posts, and a
+# link post was once given a stranger's video from further down.
+#
+# copal_twitter, copal_youtube_post: a post of photos -- X's, a Reddit image
+# or gallery, a YouTube community post -- was "No video could be found", and
+# nothing was kept. copal_slideshow makes the photos a slideshow MP4 (5 s a
+# photo, a GIF played through, a chapter each), so the post is named, tagged,
+# noted and archived as a video is. X's photos come from its syndication
+# endpoint, YouTube's from the post's page; neither needs an account.
+#
+# Each file is rewritten on every run; one there that Copal did not write is
+# left alone.
+_ytdlp_plugin() {   # NAME, the file on stdin
+    _plugin=/etc/yt-dlp/plugins/copal/yt_dlp_plugins/extractor/$1.py
     if [ -f "$_plugin" ] && ! grep -qs 'Copyright (c) 2026 Paul Richeson' "$_plugin"; then
         warn "$_plugin is not Copal's -- leaving it"
+        cat >/dev/null
         return 0
     fi
     mkdir -p "${_plugin%/*}"
-    cat > "$_plugin" <<'PY'
+    cat > "$_plugin"
+    chmod 0644 "$_plugin"
+}
+
+write_ytdlp_plugins() {
+    _ytdlp_plugin copal_slideshow <<'PY'
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson
+#
+# A post of photos, kept as a video: a slideshow MP4, each photo held for a
+# few seconds, one chapter a photo.
+#
+# yt-dlp downloads videos; a post that is only photos -- an X post, a Reddit
+# image or gallery, a YouTube community post -- is "No video could be found"
+# to it, and nothing is kept. Made into an MP4, the photos go through
+# everything a video goes through: the name, the metadata and the cover, the
+# notes, and the Static Stream capture.
+#
+# The extractor (copal_twitter, copal_reddit, copal_youtube_post) hands
+# photo_post() the post's info and its photos, largest size each. The one
+# format it returns is the first photo, which yt-dlp downloads as it would any
+# file; that format carries its own post-processor, which yt-dlp runs before
+# any other once the download is done. It fetches the other photos, has
+# ffmpeg make the slideshow beside them, and hands the MP4 on as the
+# download: yt-dlp's own post-processors (--embed-metadata and the rest), its
+# move into the output directory and `after_move:` prints all see the MP4,
+# with the chapters and the length it really has. The photos themselves are
+# deleted, as a merged video's parts are (-k keeps them).
+#
+# A post of text alone is kept the same way, as a card: text_post() draws the
+# author's picture, name, handle and date and the text, wrapped, on one frame
+# (libass, through ffmpeg's subtitles filter), and holds it long enough to be
+# read. The card is the video's cover too. The text itself, exactly, is in the
+# notes and the metadata; the card is for the eye.
+#
+# A still photo is shown for SECONDS. An animated GIF -- a YouTube post can
+# hold one -- plays through once, or loops until SECONDS if it is shorter.
+#
+# The format carries the post-processor because yt-dlp copies a video's info
+# for each format it downloads and drops the info's own `__postprocessors` in
+# the copy; the format's keys are laid over that copy, so one of the format's
+# own survives, and yt-dlp's post_process() runs those first. (yt-dlp -J
+# shows it in the format as a string; it is not used from there.)
+
+import datetime
+import math
+import os
+import shutil
+import tempfile
+
+from yt_dlp.networking import Request
+from yt_dlp.postprocessor.ffmpeg import FFmpegPostProcessor
+from yt_dlp.utils import PostProcessingError, float_or_none, int_or_none, prepend_extension
+
+SECONDS = 5     # how long a still photo is shown
+FPS = 25        # still frames compress to almost nothing; 25 plays everywhere
+LONGEST = 4096  # the frame's longest side at most, for players' sake
+
+
+def photo_post(ie, info, photos):
+    """info, made into one video of photos: [{url, ext, width?, height?,
+    http_headers?}, ...], in order, at least one."""
+    n = len(photos)
+    first = photos[0]
+    # A GIF's length is known only once it is here: the post-processor gives
+    # the chapters and the length then, and nothing guesses them before.
+    stills = not any(p['ext'] == 'gif' for p in photos)
+    sizes = [(int_or_none(p.get('width')), int_or_none(p.get('height'))) for p in photos]
+    frame = SlideshowPP._frame(sizes) if all(w and h for w, h in sizes) else None
+    return {
+        **info,
+        'duration': n * SECONDS if stills else None,
+        'chapters': _chapters([SECONDS] * n, ['jpg'] * n) if stills and n > 1 else None,
+        # The first photo is the cover. Its ext is given, not taken from the
+        # address: i.redd.it's .jpeg would be written as .jpeg, and ytq looks
+        # for the cover --convert-thumbnails jpg leaves, {stem}.jpg.
+        'thumbnails': info.get('thumbnails') or [
+            {'url': first['url'], 'ext': first['ext'], 'http_headers': first.get('http_headers')}],
+        'formats': [{
+            'format_id': 'photo' if n == 1 else f'{n}photos',
+            'format_note': 'one photo' if n == 1 else f'{n} photos',
+            'url': first['url'],
+            'ext': first['ext'],
+            # The video's frame, where every photo's size is known: what ytq's
+            # queue shows (1318p, not the first photo's 887p).
+            'width': frame and frame[0] or int_or_none(first.get('width')),
+            'height': frame and frame[1] or int_or_none(first.get('height')),
+            'http_headers': first.get('http_headers'),
+            '__postprocessors': [SlideshowPP(ie._downloader, photos)],
+        }],
+    }
+
+
+CARD_W = 1080          # a text card's width; its height is 1080 or, for a long post, 1350
+CARD_BG = '0xF4F1EA'   # paper
+CARD_TOP = 250         # where the text starts, under the picture and the name
+CARD_SIZES = (60, 52, 44, 38, 32)   # the text's size, the largest the post fits at
+
+
+def text_post(ie, info, card, avatar):
+    """info, made into one video of a card showing a post's text.
+    card: {name, handle, timestamp, text, aside?} -- aside is what the post
+    replies to or quotes, shown smaller under it. avatar: {url, ext}, the
+    author's picture: it is what yt-dlp downloads, and the card is drawn
+    around it."""
+    height, size, text = _card_layout(card['text'], card.get('aside') or '')
+    words = len(f"{text} {card.get('aside') or ''}".split())
+    hold = min(60, max(SECONDS, round(3 + words / 3)))   # about 180 words a minute
+    return {
+        **info,
+        'duration': hold,
+        # The cover is the card: CardPP draws over this file once it is here.
+        'thumbnails': [{'url': avatar['url'], 'ext': avatar['ext']}],
+        'formats': [{
+            'format_id': 'text',
+            'format_note': "the post's text, as a card",
+            'url': avatar['url'],
+            'ext': avatar['ext'],
+            'width': CARD_W,
+            'height': height,
+            '__postprocessors': [CardPP(ie._downloader, {**card, 'text': text}, height, size, hold)],
+        }],
+    }
+
+
+def _card_lines(text, size):
+    """About how many lines text wraps to at size: DejaVu Sans's letters
+    are about 0.4 of its size across, on average, and a line wrapped at a
+    word ends a little short, so 0.45."""
+    per = max(10, int((CARD_W - 160) / (0.45 * size)))
+    return sum(max(1, math.ceil(len(p) / per)) for p in text.split('\n'))
+
+
+def _card_layout(text, aside):
+    """(height, size, text): the smallest card and the largest size the
+    text and its aside fit, the aside at three quarters of size. A text too
+    long even for the tall card at the smallest size is cut, with an
+    ellipsis; the notes have all of it."""
+    def fits(t, h, size):
+        lines = _card_lines(t, size) + (1 + _card_lines(aside, size * 3 // 4) * 0.75 if aside else 0)
+        return lines * 1.3 * size <= h - CARD_TOP - 70
+    for h in (CARD_W, 1350):
+        for size in CARD_SIZES:
+            if fits(text, h, size):
+                return h, size, text
+    h, size, words = 1350, CARD_SIZES[-1], text.split(' ')
+    while len(words) > 1 and not fits(' '.join(words) + ' …', h, size):
+        words = words[:max(1, len(words) * 9 // 10)]
+    return h, size, ' '.join(words) + ' …'
+
+
+def _ass_text(t):
+    """t, as ASS dialogue: its braces and backslashes are not markup.
+    DejaVu has the full-width braces; for a backslash it has only the set
+    minus, which looks the same."""
+    t = t.replace('\\', '\u2216').replace('{', '\uff5b').replace('}', '\uff5d')
+    return t.replace('\r', '').replace('\n', '\\N')
+
+
+def _not_covers(files, info):
+    """files, less any that is also the cover: the first photo, or the
+    author's picture, is downloaded under the name the cover is written
+    under, {stem}.jpg, and is the cover once the video is made."""
+    covers = {os.path.abspath(t['filepath']) for t in info.get('thumbnails') or [] if t.get('filepath')}
+    return [f for f in files if os.path.abspath(f) not in covers]
+
+
+def _chapters(holds, kinds):
+    n, at, out = len(holds), 0, []
+    for i, (hold, kind) in enumerate(zip(holds, kinds)):
+        out.append({'start_time': at, 'end_time': at + hold,
+                    'title': f'{"Animation" if kind == "gif" else "Photo"} {i + 1} of {n}'})
+        at += hold
+    return out
+
+
+class SlideshowPP(FFmpegPostProcessor):
+    def __init__(self, downloader, photos):
+        super().__init__(downloader)
+        self._photos = photos
+
+    @classmethod
+    def pp_key(cls):
+        return 'CopalSlideshow'
+
+    def run(self, info):
+        first = info['filepath']
+        stem = os.path.splitext(first)[0]
+        n = len(self._photos)
+        out = stem + '.mp4'
+        temp = prepend_extension(out, 'temp')
+        files = [first]
+        try:
+            for i, photo in enumerate(self._photos[1:], 2):
+                path = f'{stem}.photo{i}.{photo["ext"]}'
+                self.to_screen(f'Downloading photo {i} of {n}')
+                req = Request(photo['url'], headers=photo.get('http_headers') or {})
+                try:
+                    with self._downloader.urlopen(req) as r, open(path, 'wb') as f:
+                        shutil.copyfileobj(r, f)
+                except Exception as e:
+                    raise PostProcessingError(f'Could not download photo {i} of {n}: {e}') from e
+                files.append(path)
+            files = [self._true_name(f) for f in files]
+            kinds = [os.path.splitext(f)[1][1:] for f in files]
+            sizes, holds = zip(*(self._measure(f, k) for f, k in zip(files, kinds)))
+            width, height = self._frame(sizes)
+            total = round(sum(holds), 2)
+            self.to_screen(f'Making {n} photo{"s" if n > 1 else ""} into a {width}x{height} video of '
+                           f'{total:g} s: "{out}"')
+            fit = (f'fps={FPS},scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,'
+                   f'pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p')
+            graph = ';'.join(f'[{i}:v]{fit}[p{i}]' for i in range(n))
+            graph += ';' + ''.join(f'[p{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0[v]'
+            self.real_run_ffmpeg(
+                [(f, self._input(k, hold)) for f, k, hold in zip(files, kinds, holds)],
+                [(temp, ['-filter_complex', graph, '-map', '[v]', '-c:v', 'libx264', '-tune', 'stillimage',
+                         '-crf', '18', '-r', str(FPS), '-movflags', '+faststart'])])
+        except Exception:
+            for f in [temp, *files[1:]]:
+                self._delete(f)
+            raise
+        os.replace(temp, out)
+        info.update({
+            'filepath': out, 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none',
+            'width': width, 'height': height, 'resolution': f'{width}x{height}', 'duration': total,
+            'chapters': _chapters(holds, kinds) if n > 1 else info.get('chapters'),
+        })
+        return _not_covers(files, info), info
+
+    @staticmethod
+    def _input(kind, hold):
+        if kind == 'gif':
+            # -ignore_loop 0: play the GIF over and over, cut at hold.
+            return ['-f', 'gif', '-ignore_loop', '0', '-t', f'{hold:g}']
+        # image2, named: alone, a PNG is read by png_pipe, which cannot loop.
+        # image2 decodes by the name's extension, made true by _true_name(),
+        # and with -pattern_type none a % in a name is a %.
+        return ['-f', 'image2', '-pattern_type', 'none', '-loop', '1', '-framerate', str(FPS), '-t', f'{hold:g}']
+
+    def _true_name(self, path):
+        """path, renamed if its extension is not what its first bytes say it
+        is: a site's address can say .jpg of a PNG, or nothing at all."""
+        with open(path, 'rb') as f:
+            head = f.read(12)
+        ext = ('png' if head.startswith(b'\x89PNG') else 'jpg' if head.startswith(b'\xff\xd8')
+               else 'gif' if head[:6] in (b'GIF87a', b'GIF89a')
+               else 'webp' if head[:4] == b'RIFF' and head[8:12] == b'WEBP' else None)
+        if not ext and head.lstrip()[:1] == b'<':
+            raise PostProcessingError(f'the site sent a web page, not the photo, for {path}')
+        if not ext:
+            raise PostProcessingError(f'{path} is not a JPEG, PNG, GIF or WebP photo')
+        stem, old = os.path.splitext(path)
+        if old.lower().lstrip('.') in (('jpg', 'jpeg') if ext == 'jpg' else (ext,)):
+            return path
+        os.replace(path, f'{stem}.{ext}')
+        return f'{stem}.{ext}'
+
+    def _measure(self, path, kind):
+        """((width, height), seconds to show it)."""
+        try:
+            meta = self.get_metadata_object(path)
+            s = next(s for s in meta['streams'] if s.get('codec_type') == 'video')
+            size = (int(s['width']), int(s['height']))
+        except Exception as e:
+            raise PostProcessingError(f'ffprobe cannot read the photo {path}: {e}') from e
+        plays = float_or_none(meta.get('format', {}).get('duration')) if kind == 'gif' else None
+        return size, round(max(SECONDS, plays or 0), 2)
+
+    @staticmethod
+    def _frame(sizes):
+        """The frame every photo fits in: the widest and the tallest of them,
+        no side over LONGEST, both even (yuv420p wants that)."""
+        w, h = max(s[0] for s in sizes), max(s[1] for s in sizes)
+        if max(w, h) > LONGEST:
+            k = LONGEST / max(w, h)
+            w, h = round(w * k), round(h * k)
+        return w + w % 2, h + h % 2
+
+    @staticmethod
+    def _delete(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+class CardPP(FFmpegPostProcessor):
+    """The author's picture, downloaded, made into the card and the card
+    into a video of hold seconds; the cover becomes the card too."""
+
+    def __init__(self, downloader, card, height, size, hold):
+        super().__init__(downloader)
+        self._card, self._height, self._size, self._hold = card, height, size, hold
+
+    @classmethod
+    def pp_key(cls):
+        return 'CopalCard'
+
+    def run(self, info):
+        avatar = info['filepath']
+        out = os.path.splitext(avatar)[0] + '.mp4'
+        temp = prepend_extension(out, 'temp')
+        work = tempfile.mkdtemp(prefix='copal-card-')
+        try:
+            png = os.path.join(work, 'card.png')
+            self._draw(avatar, png, os.path.join(work, 'card.ass'))
+            self.to_screen(f'Making the post\'s text into a {CARD_W}x{self._height} video of '
+                           f'{self._hold} s: "{out}"')
+            self.real_run_ffmpeg(
+                [(png, ['-f', 'image2', '-pattern_type', 'none', '-loop', '1', '-framerate', str(FPS),
+                        '-t', str(self._hold)])],
+                [(temp, ['-c:v', 'libx264', '-tune', 'stillimage', '-crf', '18', '-pix_fmt', 'yuv420p',
+                         '-r', str(FPS), '-movflags', '+faststart'])])
+            for thumb in info.get('thumbnails') or []:
+                cover = thumb.get('filepath')
+                if cover and os.path.exists(cover):
+                    redrawn = prepend_extension(cover, 'temp')
+                    self.real_run_ffmpeg([(png, [])], [(redrawn, ['-frames:v', '1', '-update', '1'])])
+                    os.replace(redrawn, cover)
+        except Exception:
+            self._delete(temp)
+            raise
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        os.replace(temp, out)
+        info.update({
+            'filepath': out, 'ext': 'mp4', 'vcodec': 'avc1', 'acodec': 'none',
+            'width': CARD_W, 'height': self._height, 'resolution': f'{CARD_W}x{self._height}',
+            'duration': self._hold,
+        })
+        return _not_covers([avatar], info), info
+
+    def _draw(self, avatar, png, ass):
+        c, h, size = self._card, self._height, self._size
+        when = c.get('timestamp')
+        when = datetime.datetime.fromtimestamp(when) if when else None
+        sub = ' · '.join(filter(None, [
+            f"@{c['handle']}" if c.get('handle') else None,
+            f'{when:%b} {when.day}, {when.year}' if when else None]))
+        body = _ass_text(c['text'])
+        if c.get('aside'):
+            body += '\\N{\\fs%d\\c&H707070&}\\N%s' % (size * 3 // 4, _ass_text(c['aside']))
+        style = ('Style: {0},DejaVu Sans,{1},&H00{2},&H00{2},&H00000000,&H00000000,{3},0,0,0,'
+                 '100,100,0,0,1,0,0,7,{4},80,{5},1')
+        with open(ass, 'w', encoding='utf-8') as f:
+            f.write('\n'.join([
+                '[Script Info]', 'ScriptType: v4.00+', f'PlayResX: {CARD_W}', f'PlayResY: {h}',
+                'WrapStyle: 1', 'ScaledBorderAndShadow: yes', '',
+                '[V4+ Styles]',
+                'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, '
+                'BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, '
+                'BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+                style.format('Name', 40, '141414', -1, 232, 80),
+                style.format('Sub', 32, '707070', 0, 232, 134),
+                style.format('Body', size, '141414', 0, 80, CARD_TOP), '',
+                '[Events]',
+                'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+                f"Dialogue: 0,0:00:00.00,0:00:10.00,Name,,0,0,0,,{_ass_text(c.get('name') or '')}",
+                f'Dialogue: 0,0:00:00.00,0:00:10.00,Sub,,0,0,0,,{_ass_text(sub)}',
+                f'Dialogue: 0,0:00:00.00,0:00:10.00,Body,,0,0,0,,{body}', '']))
+        # The picture in a circle, 128 across, top left; then the words.
+        graph = ("[0:v]scale=128:128:force_original_aspect_ratio=increase,crop=128:128,format=rgba,"
+                 "geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot(X-63.5,Y-63.5),64),255,0)'[a];"
+                 f"color=c={CARD_BG}:s={CARD_W}x{h}[bg];[bg][a]overlay=80:72,"
+                 f"subtitles=filename={ass}[v]")
+        try:
+            self.real_run_ffmpeg([(avatar, [])], [(png, ['-filter_complex', graph, '-map', '[v]',
+                                                         '-frames:v', '1', '-update', '1'])])
+        except Exception as e:
+            raise PostProcessingError(f'could not draw the card: {e}') from e
+PY
+    _ytdlp_plugin copal_reddit <<'PY'
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Paul Richeson
 #
@@ -14936,6 +15320,10 @@ write_ytdlp_plugins() {
 # It also gives Reddit comments, which the stock extractor never had: those
 # the first page holds (the top of the thread, about 25, with their first
 # replies), as yt-dlp's usual comment dicts.
+#
+# And a post of photos -- one image, or a gallery -- which yt-dlp never
+# kept, becomes a slideshow video of the photos at their stored size
+# (i.redd.it), in the gallery's order: see copal_slideshow.
 
 import re
 
@@ -14951,6 +15339,8 @@ from yt_dlp.utils import (
     unescapeHTML,
     url_or_none,
 )
+
+from .copal_slideshow import photo_post
 
 
 class CopalRedditPageIE(RedditIE, plugin_name='copal'):
@@ -14991,7 +15381,14 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
             '__post_extractor': self.extract_comments(page),
         }
 
-        player = self._tag(page, 'shreddit-player-2') or self._tag(page, 'shreddit-player')
+        # The post's media is looked for in the post's own element only: the
+        # page goes on to show other posts, and a player there is another
+        # post's video -- a link or text post would be given a stranger's.
+        own = self._own(page)
+        photos = self._photos(own, post)
+        if photos:
+            return photo_post(self, {**info, 'id': post_id, 'display_id': post_id}, photos)
+        player = self._tag(own, 'shreddit-player-2') or self._tag(own, 'shreddit-player')
         hls = url_or_none(unescapeHTML((player or {}).get('src') or ''))
         if not hls:
             href = url_or_none(post.get('content-href'))
@@ -15076,6 +15473,54 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
                 cues.append([start.strip(), end.strip().split()[0], text])
         return 'WEBVTT\n\n' + ''.join(f'{a} --> {b}\n{t}\n\n' for a, b, t in cues)
 
+    # A photo's stored copy is i.redd.it/<id>.<ext>; the page shows it through
+    # preview.redd.it, as <title-words>-v0-<id>.<ext> or <id>.<ext>, resized.
+    _PHOTO_RE = r'(?:i|preview)\.redd\.it/(?:[^/?#"\s]*-v0-)?([A-Za-z0-9]+)\.(jpe?g|png|webp|gif)\b'
+
+    def _photos(self, page, post):
+        """An image post's photo, or a gallery's photos in order, at the size
+        Reddit stores them; [] for any other post."""
+        kind = post.get('post-type')
+        if kind == 'image':
+            # The page gives only its preview's size (640 wide), not the
+            # stored photo's: the size is left unsaid.
+            m = re.search(self._PHOTO_RE, post.get('content-href') or '')
+            pages = [(m, {})] if m else []
+        elif kind == 'gallery':
+            pages = []
+            for item in re.split(r'<li\s[^>]*slot="page-\d+"', page)[1:]:
+                shown = re.search(r'<img\s[^>]*media-lightbox-img[^>]*>', item)
+                img = extract_attributes(shown.group(0)) if shown else {}
+                m = re.search(self._PHOTO_RE, unescapeHTML(' '.join(
+                    img.get(k) or '' for k in ('src', 'data-lazy-src', 'srcset', 'data-lazy-srcset'))))
+                if m:
+                    pages.append((m, img))
+        else:
+            return []
+        photos, seen = [], set()
+        for m, img in pages:
+            if m.group(1) in seen:
+                continue
+            seen.add(m.group(1))
+            ext = 'jpg' if m.group(2) == 'jpeg' else m.group(2)
+            photos.append({
+                'url': f'https://i.redd.it/{m.group(1)}.{m.group(2)}',
+                # Asked for as a browser asks for a page (Accept: text/html,
+                # yt-dlp's default), i.redd.it sends its media viewer page.
+                'http_headers': {'Accept': '*/*'},
+                'ext': ext,
+                'width': int_or_none(img.get('width')),
+                'height': int_or_none(img.get('height')),
+            })
+        return photos
+
+    @staticmethod
+    def _own(page):
+        """The post's own element: <shreddit-post ...> to its </shreddit-post>."""
+        start = page.find('<shreddit-post ')
+        end = page.find('</shreddit-post>', start)
+        return page[start:end] if start >= 0 and end > start else ''
+
     @staticmethod
     def _tag(page, name):
         m = re.search(rf'<{name}\s[^>]*>', page)
@@ -15099,8 +15544,289 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
                 'text': clean_html(body) if body else '',
             }
 PY
-    chmod 0644 "$_plugin"
-    note "yt-dlp reads a Reddit post's page when Reddit wants an account for its API  ($_plugin)"
+    _ytdlp_plugin copal_twitter <<'PY'
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson
+#
+# An X post of photos, kept as a slideshow video (see copal_slideshow).
+#
+# yt-dlp's X extractor reads videos only: a post of photos ends in "No video
+# could be found in this tweet", and a photo's own address (.../photo/2) in
+# "Media #2 is not a video". This replaces TwitterIE in place (plugin_name):
+# the stock extractor runs first, as before, and only those two answers send
+# the post to X's syndication endpoint -- the one embedded posts are drawn
+# from, which needs no account -- for its photos, largest size, and its text.
+# A post with neither photo nor video -- text alone -- is kept as a card of
+# its text (copal_slideshow.text_post). A post with a video, and every other
+# error, is the stock extractor's.
+#
+# A long post (X's "note tweet", past 280 characters) keeps its first 280 in
+# the text the stock extractor reads and the rest in note_tweet, which the
+# same GraphQL answer carries for a guest: _graphql_to_legacy puts the whole
+# text back, for a video post's description as for a photo post's.
+#
+# The stock title is "Name - text"; ytq's filename and notes name the author
+# already, so the title here is the text alone (pure-red_sunset_..., not
+# pure-pure_red_sunset_...).
+
+import re
+
+from yt_dlp.extractor.twitter import TwitterIE
+from yt_dlp.utils import (
+    ExtractorError,
+    int_or_none,
+    parse_iso8601,
+    traverse_obj,
+    truncate_string,
+    unescapeHTML,
+    url_or_none,
+)
+
+from .copal_slideshow import photo_post, text_post
+
+
+class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
+    def _graphql_to_legacy(self, data, twid):
+        status = super()._graphql_to_legacy(data, twid)
+        result = traverse_obj(data, ('tweetResult', 'result', {dict})) or {}
+        result = traverse_obj(result, ('tweet', {dict})) or result
+        note = traverse_obj(result, ('note_tweet', 'note_tweet_results', 'result', {dict})) or {}
+        if note.get('text'):
+            status['full_text'] = note['text']
+            status['display_text_range'] = [0, len(note['text'])]
+            status.setdefault('entities', {})['urls'] = [
+                *traverse_obj(status, ('entities', 'urls', ..., {dict})),
+                *traverse_obj(note, ('entity_set', 'urls', ..., {dict}))]
+        self._copal_status = status
+        return status
+
+    def _real_extract(self, url):
+        self._copal_status = None
+        try:
+            return self._own_title(super()._real_extract(url))
+        except ExtractorError as e:
+            if not re.search(r'No video could be found in this tweet|Media #\d+ is not a video', str(e)):
+                raise
+        twid, index = self._match_valid_url(url).group('id', 'index')
+        self.to_screen(f'{twid}: no video in this post; reading its photos')
+        status = self._download_json(
+            'https://cdn.syndication.twimg.com/tweet-result', twid, 'Downloading the post from the syndication endpoint',
+            headers={'User-Agent': 'Googlebot'}, query={'id': twid, 'token': self._generate_syndication_token(twid)})
+        photos = [
+            self._photo(m) for m in traverse_obj(status, (
+                ('mediaDetails', ('quoted_tweet', 'mediaDetails')), lambda _, m: m['type'] == 'photo', {dict}))
+        ]
+        photos = [p for p in photos if p]
+        if index:
+            photos = photos[int(index) - 1:int(index)]
+
+        user = status.get('user') or {}
+        uploader, handle = user.get('name'), user.get('screen_name')
+        text = self._text(status)
+        # GraphQL's text, when the stock extractor got that far, is the whole
+        # of a long post; the syndication endpoint's stops at 280 characters.
+        if traverse_obj(self._copal_status, ('id_str', {str})) == twid:
+            text = self._text(self._copal_status) or text
+        description = text
+        parent = status.get('parent') or {}
+        aside = None
+        if status.get('in_reply_to_screen_name'):
+            said = self._text(parent)
+            aside = f'Replying to @{status["in_reply_to_screen_name"]}' + (f', who wrote:\n{said}' if said else '')
+        elif status.get('quoted_tweet'):
+            quoted = status['quoted_tweet']
+            who = traverse_obj(quoted, ('user', 'screen_name', {str}))
+            aside = f'Quoting @{who}' + (f', who wrote:\n{self._text(quoted)}' if who else f':\n{self._text(quoted)}')
+        if aside:
+            description = '\n\n'.join(filter(None, [text, aside]))
+        title = truncate_string(re.sub(r'\s+', ' ', text), left=72) or (
+            'Photo' if len(photos) == 1 else f'{len(photos)} photos')
+        info = {
+            'id': twid,
+            'display_id': twid,
+            'title': title,
+            'description': description or None,
+            'uploader': uploader,
+            'uploader_id': handle,
+            'uploader_url': f'https://x.com/{handle}' if handle else None,
+            'timestamp': parse_iso8601(status.get('created_at')),
+            'like_count': int_or_none(status.get('favorite_count')),
+            'comment_count': int_or_none(status.get('conversation_count')),
+            'tags': traverse_obj(status, ('entities', 'hashtags', ..., 'text')) or None,
+            'age_limit': 18 if status.get('possibly_sensitive') else 0,
+            'webpage_url': f'https://x.com/{handle or "i/web"}/status/{twid}',
+        }
+        if photos:
+            return photo_post(self, info, photos)
+        avatar = url_or_none(user.get('profile_image_url_https'))
+        m = avatar and re.match(r'(https://pbs\.twimg\.com/profile_images/.+?)(?:_normal|_bigger|_mini)?\.(\w+)$', avatar)
+        if not (text and m):
+            self.raise_no_formats('No video, photo or text could be found in this post', expected=True, video_id=twid)
+        if index:
+            self.raise_no_formats(f'Media #{index} is not in this post: it is text alone', expected=True, video_id=twid)
+        return text_post(self, info, {
+            'name': uploader, 'handle': handle, 'timestamp': info['timestamp'], 'text': text, 'aside': aside,
+        }, {'url': f'{m.group(1)}_400x400.{m.group(2)}', 'ext': m.group(2)})
+
+    @staticmethod
+    def _own_title(info):
+        """The stock title without its leading "Name - ", on the post and on
+        each of its videos when it has several."""
+        entries = info.get('entries')
+        for i in [info, *(entries if isinstance(entries, list) else [])]:
+            up, title = i.get('uploader') or info.get('uploader'), i.get('title')
+            if up and isinstance(title, str) and title.startswith(f'{up} - '):
+                i['title'] = title[len(up) + 3:].strip() or title
+        return info
+
+    @staticmethod
+    def _photo(media):
+        """A photo at its largest: the stored original (name=orig)."""
+        src = url_or_none(media.get('media_url_https'))
+        m = src and re.match(r'(https://pbs\.twimg\.com/media/[^.?]+)\.(\w+)', src)
+        if not m:
+            return None
+        size = media.get('original_info') or {}
+        return {
+            'url': f'{m.group(1)}?format={m.group(2)}&name=orig',
+            'ext': m.group(2),
+            'width': size.get('width'),
+            'height': size.get('height'),
+        }
+
+    @staticmethod
+    def _text(status):
+        """What the post shows: without the leading @replies and the trailing
+        photo link (display_text_range), its t.co links written out, its
+        &amp; and the like unescaped (the endpoint sends HTML's escapes)."""
+        text = status.get('full_text') or status.get('text') or ''
+        start, end = (status.get('display_text_range') or [0, len(text)])[:2]
+        text = text[start:end]
+        for u in traverse_obj(status, ('entities', 'urls', lambda _, v: v['url'] and v['expanded_url'])):
+            text = text.replace(u['url'], u['expanded_url'])
+        for u in traverse_obj(status, ('entities', 'media', ..., 'url', {str})):
+            text = text.replace(u, '')
+        return unescapeHTML(text).strip()
+PY
+    _ytdlp_plugin copal_youtube_post <<'PY'
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson
+#
+# A YouTube community post, kept as a video.
+#
+# yt-dlp has no extractor for a channel's posts: youtube.com/post/<id> is
+# taken for a channel tab named "post" and fails. A post is text with,
+# perhaps, one photo or several, a video, or a poll. This reads the post's
+# page, which needs no account: photos become a slideshow video at their
+# stored size (see copal_slideshow), a post that shares a video hands on to
+# that video, and a post with neither says so.
+#
+#   https://www.youtube.com/post/<id>
+#   https://www.youtube.com/channel/<channel>/community?lb=<id>
+#   https://www.youtube.com/@<handle>/community?lb=<id>  (and /posts?lb=)
+
+import re
+
+from yt_dlp.extractor.common import InfoExtractor
+from yt_dlp.networking import HEADRequest
+from yt_dlp.utils import (
+    ExtractorError,
+    mimetype2ext,
+    parse_count,
+    parse_iso8601,
+    traverse_obj,
+    truncate_string,
+    url_or_none,
+)
+
+from .copal_slideshow import photo_post
+
+
+class CopalYoutubePostIE(InfoExtractor):
+    IE_NAME = 'youtube:post+copal'
+    IE_DESC = 'YouTube community post (Copal)'
+    _VALID_URL = (
+        r'https?://(?:www\.|m\.)?youtube\.com/(?:post/|(?:channel/[\w-]+|@[\w.-]+|c/[\w.-]+|user/[\w.-]+)/(?:community|posts)\?(?:[^#]*&)?lb=)'
+        r'(?P<id>Ug[\w-]+)'
+    )
+
+    def _real_extract(self, url):
+        post_id = self._match_id(url)
+        page = self._download_webpage(
+            f'https://www.youtube.com/post/{post_id}', post_id, 'Downloading the post',
+            headers={'Accept-Language': 'en'}, query={'hl': 'en'})
+        data = self._search_json(r'var\s+ytInitialData\s*=', page, 'initial data', post_id)
+        post = self._find(data, 'backstagePostRenderer')
+        if not post:
+            raise ExtractorError('YouTube\'s page has no post in it; the post may be gone, or the page changed', expected=True)
+        shared = traverse_obj(post, ('originalPost', 'backstagePostRenderer'), expected_type=dict)
+
+        text = self._runs(post.get('contentText'))
+        author = traverse_obj(post, ('authorText', 'runs', 0, 'text'), ('authorText', 'simpleText'), expected_type=str)
+        base = traverse_obj(post, ('authorEndpoint', 'browseEndpoint', 'canonicalBaseUrl'), expected_type=str)
+        info = {
+            'id': post_id,
+            'display_id': post_id,
+            'title': truncate_string(text.split('\n')[0].strip(), left=72) or f'Post by {author or "a channel"}',
+            'description': text or None,
+            'uploader': author,
+            'uploader_id': base.lstrip('/') if base and base.startswith('/@') else None,
+            'uploader_url': f'https://www.youtube.com{base}' if base else None,
+            'channel': author,
+            'channel_id': traverse_obj(post, ('authorEndpoint', 'browseEndpoint', 'browseId'), expected_type=str),
+            'timestamp': parse_iso8601(self._search_regex(
+                r'"datePublished"\s*:\s*"([^"]+)"', page, 'date published', default=None)),
+            'like_count': parse_count(traverse_obj(post, ('voteCount', 'simpleText'), expected_type=str)),
+            'webpage_url': f'https://www.youtube.com/post/{post_id}',
+        }
+
+        attachment = post.get('backstageAttachment') or (shared or {}).get('backstageAttachment') or {}
+        images = traverse_obj(attachment, (
+            ('backstageImageRenderer', ('postMultiImageRenderer', 'images', ..., 'backstageImageRenderer')),
+            'image', 'thumbnails', -1, 'url', {url_or_none}))
+        if images:
+            return photo_post(self, info, [self._photo(u, post_id) for u in images])
+        video_id = traverse_obj(attachment, ('videoRenderer', 'videoId'), expected_type=str)
+        if video_id:
+            return self.url_result(f'https://www.youtube.com/watch?v={video_id}', 'Youtube', video_id)
+        self.raise_no_formats('This post has no photo and no video in it', expected=True, video_id=post_id)
+        return info
+
+    def _photo(self, url, post_id):
+        """A post's photo as YouTube stores it: its address with the size
+        part (=s1350-c-fcrop64=1,...: from the last segment's first =) made
+        =s0, which is the upload itself, PNG or JPEG -- which one, only the
+        answer says."""
+        src = re.sub(r'=[^/]*$', '', url) + '=s0'
+        head = self._request_webpage(HEADRequest(src), post_id, 'Asking for a photo\'s type', fatal=False)
+        ext = mimetype2ext(head and head.headers.get('Content-Type')) or 'jpg'
+        return {'url': src, 'ext': 'jpg' if ext == 'jpeg' else ext}
+
+    @staticmethod
+    def _runs(text):
+        if not isinstance(text, dict):
+            return ''
+        s = text.get('simpleText') or ''.join(r.get('text') or '' for r in text.get('runs') or [])
+        # A mention is wrapped in Unicode's left-to-right embedding marks.
+        return s.replace('‪', '').replace('‬', '').strip()
+
+    @classmethod
+    def _find(cls, obj, key):
+        """The first obj[...][key] anywhere in obj, depth first."""
+        if isinstance(obj, dict):
+            if isinstance(obj.get(key), dict):
+                return obj[key]
+            obj = obj.values()
+        elif not isinstance(obj, list):
+            return None
+        for v in obj:
+            found = cls._find(v, key)
+            if found:
+                return found
+        return None
+PY
+    note "yt-dlp reads a Reddit post's page when Reddit wants an account for its API, and"
+    note "keeps a post of photos (X, Reddit, YouTube posts) as a slideshow video  (/etc/yt-dlp/plugins/copal)"
 }
 
 # The cookies question, written down once so nobody has to find it again.
