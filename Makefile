@@ -1663,3 +1663,18 @@ distclean:
 	    printf '\033[36m==>\033[0m Removed the verified Alpine payloads and GRUB ISOs.\n'; \
 	    printf '    \033[1m%s reclaimed.\033[0m The next build downloads them again.\n' "$$_sz"; \
 	fi
+
+## ytdlp-plugins: write copal's yt-dlp plugins, copal-x and its Sign in to X
+## menu entry on this machine, as stage 10 does, and nothing else of stage 10.
+## The function is taken from $(PREP) and run as root (doas asks once).
+.PHONY: ytdlp-plugins
+ytdlp-plugins:
+	@mkdir -p $(BUILDDIR)
+	@{ printf 'set -eu\nnote() { printf "  %%s\\n" "$$*"; }\nwarn() { printf "warning: %%s\\n" "$$*" >&2; }\n'; \
+	   sed -n '/^_ytdlp_plugin() {/,/^}/p; /^write_ytdlp_plugins() {/,/^}/p' $(PREP); \
+	   printf 'write_ytdlp_plugins\n'; } > $(BUILDDIR)/.ytdlp-plugins.sh
+	@grep -q '^write_ytdlp_plugins() {' $(BUILDDIR)/.ytdlp-plugins.sh && sh -n $(BUILDDIR)/.ytdlp-plugins.sh \
+	    || { printf '\033[31merror:\033[0m could not take write_ytdlp_plugins from $(PREP)\n'; exit 1; }
+	$(DOAS) sh $(BUILDDIR)/.ytdlp-plugins.sh
+	@rm -f $(BUILDDIR)/.ytdlp-plugins.sh
+	@command -v copal-x >/dev/null && copal-x status || true

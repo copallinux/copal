@@ -15565,6 +15565,12 @@ PY
 # same GraphQL answer carries for a guest: _graphql_to_legacy puts the whole
 # text back, for a video post's description as for a photo post's.
 #
+# A post that says it goes on in its replies ("Full explanation below 👇")
+# is said to: the replies are not read (X shows them only signed in, through
+# its web client's private query), but each one's own link can be queued.
+# A post X refuses without an account is ytq's to retry with Brave's
+# cookies; see copal_xsession.
+#
 # The stock title is "Name - text"; ytq's filename and notes name the author
 # already, so the title here is the text alone (pure-red_sunset_..., not
 # pure-pure_red_sunset_...).
@@ -15583,6 +15589,7 @@ from yt_dlp.utils import (
 )
 
 from .copal_slideshow import photo_post, text_post
+from .copal_xsession import thread_hint
 
 
 class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
@@ -15603,7 +15610,7 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
     def _real_extract(self, url):
         self._copal_status = None
         try:
-            return self._own_title(super()._real_extract(url))
+            return self._with_thread(self._own_title(super()._real_extract(url)))
         except ExtractorError as e:
             if not re.search(r'No video could be found in this tweet|Media #\d+ is not a video', str(e)):
                 raise
@@ -15656,6 +15663,10 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
             'age_limit': 18 if status.get('possibly_sensitive') else 0,
             'webpage_url': f'https://x.com/{handle or "i/web"}/status/{twid}',
         }
+        replies = (traverse_obj(self._copal_status, ('reply_count', {int_or_none}))
+                   if traverse_obj(self._copal_status, ('id_str', {str})) == twid
+                   else int_or_none(status.get('conversation_count')))
+        info = self._with_thread(info, text, replies)
         if photos:
             return photo_post(self, info, photos)
         avatar = url_or_none(user.get('profile_image_url_https'))
@@ -15667,6 +15678,17 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
         return text_post(self, info, {
             'name': uploader, 'handle': handle, 'timestamp': info['timestamp'], 'text': text, 'aside': aside,
         }, {'url': f'{m.group(1)}_400x400.{m.group(2)}', 'ext': m.group(2)})
+
+    def _with_thread(self, info, text=None, replies=None):
+        """info, as it was; and a word on the screen when the post says it
+        goes on in replies, which are not read."""
+        st = self._copal_status or {}
+        if text is None:
+            text = self._text(st) if st else ''
+        if replies is None:
+            replies = int_or_none(st.get('reply_count'))
+        thread_hint(self, info.get('id') or st.get('id_str'), text, replies)
+        return info
 
     @staticmethod
     def _own_title(info):
@@ -15707,6 +15729,152 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
         for u in traverse_obj(status, ('entities', 'media', ..., 'url', {str})):
             text = text.replace(u, '')
         return unescapeHTML(text).strip()
+PY
+    _ytdlp_plugin copal_xsession <<'PY'
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson
+#
+# The X sign-in Brave keeps, and what it is for.
+#
+# copal_twitter reads every X post without an account. A post X refuses to
+# show that way -- marked sensitive, or from a protected account -- fails
+# with yt-dlp's "... Use --cookies", and ytq offers its usual retry with
+# Brave's cookies (c in the window, 'ytq cookies'), through yt-brave: yt-dlp's
+# own supported way in, one request, nothing of copal's. For that, Brave has
+# to be signed in to X: 'copal-x signin' opens X's sign-in page in Brave, and
+# Brave keeps the session until X ends it (the cookie's date, a sign-out, a
+# changed password, or X deciding to).
+#
+# Whether Brave is signed in, and until when, is read from the auth_token
+# cookie's name and expiry date -- never its value.
+#
+# A post's thread -- the author's own replies under it, "2)" and on -- is not
+# read: X shows a conversation only through a private query of its web
+# client, signed in. When a post says it goes on in its replies, the plugin
+# says so, and each reply's own link can be queued: each is a post, read
+# anonymously like any other.
+#
+# 'copal-x' (status, signin) is this file run as a program.
+
+import datetime
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+DOOR = 'https://x.com/i/flow/login'
+WAIT = 600                # seconds 'copal-x signin' waits for it, in a terminal
+SIGNAL = re.compile(r'👇|🧵|\bthread\b|\bbelow\b|(?:^|\s)\(?1\s*[/)]', re.I)
+BRAVE_ROOTS = (
+    '~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser',   # the Flatpak, Copal's
+    '~/.config/BraveSoftware/Brave-Browser',                              # a native package
+)
+
+
+def brave_profile():
+    """Brave's profile directory, as yt-brave finds it, or None."""
+    name = os.environ.get('YT_BRAVE_PROFILE') or 'Default'
+    for root in BRAVE_ROOTS:
+        path = os.path.join(os.path.expanduser(root), name)
+        if os.path.isdir(path):
+            return path
+    return None
+
+
+def session():
+    """Brave's X session: None if there is none, else when it ends -- a
+    datetime, or 0 for a session cookie that ends when Brave closes. Read
+    from the auth_token cookie's name and date, in a copy of Brave's cookie
+    file (Brave keeps its own locked)."""
+    profile = brave_profile()
+    db = profile and next((p for p in (os.path.join(profile, 'Network', 'Cookies'),
+                                       os.path.join(profile, 'Cookies')) if os.path.isfile(p)), None)
+    if not db:
+        return None
+    with tempfile.TemporaryDirectory(prefix='copal-x-') as tmp:
+        copy = os.path.join(tmp, 'Cookies')
+        shutil.copyfile(db, copy)
+        con = sqlite3.connect(copy)
+        try:
+            row = con.execute("SELECT has_expires, expires_utc FROM cookies WHERE host_key IN ('.x.com', 'x.com') "
+                              "AND name = 'auth_token' ORDER BY expires_utc DESC LIMIT 1").fetchone()
+        finally:
+            con.close()
+    if not row:
+        return None
+    has, expires = row
+    if not has:
+        return 0
+    # Chromium counts microseconds from 1601-01-01.
+    end = datetime.datetime(1601, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(microseconds=expires)
+    return None if end <= datetime.datetime.now(datetime.timezone.utc) else end.astimezone()
+
+
+def thread_signal(text, replies):
+    """Does the post say it goes on in its replies?"""
+    return bool(replies) and bool(SIGNAL.search(text or ''))
+
+
+def thread_hint(ie, twid, text, replies):
+    """Say so on the screen when a post goes on in its replies, which are not
+    read: their own links can be queued."""
+    if thread_signal(text, replies):
+        ie.to_screen(f'{twid}: the post goes on in its replies ({replies}); they are not read -- '
+                     "queue a reply's own link to keep it")
+
+
+def _until(end):
+    return 'until Brave closes' if end == 0 else f'until {end:%d %b %Y}'
+
+
+def main(argv):
+    verb = argv[0] if argv else 'status'
+    if verb == 'signin':
+        for cmd in (['brave', DOOR], ['flatpak', 'run', 'com.brave.Browser', DOOR]):
+            try:
+                subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                break
+            except OSError:
+                continue
+        else:
+            print('copal-x: cannot start Brave', file=sys.stderr)
+            return 1
+        print("Brave is open on X's sign-in page. Sign in there; Brave keeps the session.")
+        if not sys.stdout.isatty():
+            return 0
+        # In a terminal, wait for the sign-in to land in Brave's cookies.
+        print(f'Waiting for it (up to {WAIT // 60} minutes; Ctrl-C to stop waiting) ...', flush=True)
+        try:
+            for _ in range(WAIT // 3):
+                end = session()
+                if end is not None:
+                    print(f'Signed in to X, in Brave, {_until(end)}. Nothing more to do.')
+                    return 0
+                time.sleep(3)
+        except KeyboardInterrupt:
+            print()
+        print('No X sign-in in Brave yet. copal-x shows it once there is.')
+        return 1
+    if verb != 'status':
+        print('usage: copal-x [status | signin]', file=sys.stderr)
+        return 2
+    end = session()
+    if end is None:
+        print('X sign-in   no -- copal-x signin')
+    else:
+        print(f'X sign-in   yes, in Brave, {_until(end)}')
+    print('used for    an X post refused without it: ytq retries it with Brave\'s cookies')
+    print("            (c in the window, 'ytq cookies'); every other post is read anonymously")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
 PY
     _ytdlp_plugin copal_youtube_post <<'PY'
 # SPDX-License-Identifier: MIT
@@ -15825,8 +15993,24 @@ class CopalYoutubePostIE(InfoExtractor):
                 return found
         return None
 PY
+    # 'copal-x': whether Brave is signed in to X, and until when; 'copal-x
+    # signin' opens Brave on X's sign-in page, for the posts X shows only to
+    # someone signed in (ytq retries those with Brave's cookies). It is
+    # copal_xsession, run as a program. The menu entry is the sign-in.
+    cat > /usr/local/bin/copal-x <<'COPALX'
+#!/bin/sh
+# copal-x -- the X sign-in Brave keeps, for the posts X shows only to someone
+# signed in: 'copal-x' (status, and until when) or 'copal-x signin'.
+# Written by copal-prep.sh; the program is copal_xsession, in the plugins.
+exec python3 -I -c 'import sys; sys.path[:0] = ["/etc/yt-dlp/plugins/copal/yt_dlp_plugins/extractor", "/usr/local/bin/yt-dlp"]; import copal_xsession; sys.exit(copal_xsession.main(sys.argv[1:]))' "$@"
+COPALX
+    chmod 0755 /usr/local/bin/copal-x
+    mkdir -p /usr/local/share/applications
+    printf '[Desktop Entry]\nType=Application\nName=Sign in to X\nComment=For the X posts ytq can keep only signed in (copal-x shows until when)\nExec=copal-x signin\nIcon=web-browser\nCategories=Network;\nTerminal=false\n' \
+        > /usr/local/share/applications/copal-x-signin.desktop
     note "yt-dlp reads a Reddit post's page when Reddit wants an account for its API, and"
-    note "keeps a post of photos (X, Reddit, YouTube posts) as a slideshow video  (/etc/yt-dlp/plugins/copal)"
+    note "keeps a post of photos (X, Reddit, YouTube posts) as a slideshow video, an X post"
+    note "of text as a card  (/etc/yt-dlp/plugins/copal); 'copal-x signin' for X's signed-in posts"
 }
 
 # The cookies question, written down once so nobody has to find it again.
