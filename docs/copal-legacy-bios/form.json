@@ -1,0 +1,2440 @@
+{
+ "name": "copal-legacy-bios",
+ "category": "copal",
+ "series_title": "Legacy BIOS from a Mac",
+ "one_line": "How a Copal stick written on a Mac came to boot a legacy BIOS with GRUB's boot code written by dd, why every machine got the same hostname, and how the first login came to say what to do.",
+ "prereqs": [
+  "copal-pc-install"
+ ],
+ "keywords": [
+  "legacy BIOS",
+  "GRUB boot code",
+  "MBR gap",
+  "dd from macOS",
+  "random hostname",
+  "first-login message",
+  "apkovl overlay",
+  "netboot.xyz"
+ ],
+ "tldr": "One Copal stick, written on a Mac with no Linux tool, now boots a legacy BIOS as well as UEFI, because GRUB's BIOS boot code is the same bytes on every MBR card whose partition 1 starts at sector 2048, so dd writes it. Each machine now draws its own hostname, one of 298 rivers, and the first login says what to do.",
+ "question": "How can a card written on a Mac, with no Linux tool, boot a legacy-BIOS PC, give each machine a name of its own, and tell the person at the first login what to do?",
+ "summary": "Three changes to how a Copal card is written, each with its cause. The hostname: the picker over 298 river names was uniform, but make answers saved the first river it offered into answers.txt and the card fixed the name at write time, so four machines in a row were called saskatchewan; stage 1 now draws a river on the machine from /dev/urandom, and in a harness 600 draws covered 254 of the 298 names, where chance predicts about 258. Legacy BIOS: for an MBR disk whose partition 1 starts at sector 2048, what grub-install writes is the same bytes on every card, so the boot code was built once on Alpine, kept in the repository (core.img 154,511 bytes, 302 sectors, in a gap of 2,047), and is written by dd; biosboot refuses a disk with no 0x55AA, a short gap or GPT, and the disk layer's self-test passes 61 checks. SeaBIOS in QEMU booted a fresh card as a USB stick to Copal's login prompt. On Paul's legacy PC the first install failed three ways (a UEFI-only disk, a login shell that was not there, a stick macOS would not let go); each was fixed, and the PC installed to sda and started from it. The first login: a starter overlay says the machine is not set up yet and what to run, at every login until the install is done. The same stick now also offers netboot.xyz 3.0.3, a rescue system, and Ubuntu 24.04 and 26.04 network installs for a CUDA machine.",
+ "passes": [
+  {
+   "text": "When a computer wakes up, it needs a little program to start it, and it looks for one on the stick. Newer computers look for it as a file, like a book on a shelf. Older ones only read the very first page of the stick and do whatever it says. Copal's sticks had only the book on the shelf, so the old computers found nothing. Now the first page has starting words too, the same words on every stick, so the Mac can copy them on without any new tools, and one stick starts both kinds of computer. There was a second problem: every new computer got the same name, because the name was written on the stick once. Now each computer picks its own river's name when it starts. And the first screen now says what to do next.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "One stick, two kinds of computer",
+     "caption": "The big picture: the Mac writes one stick; a new computer reads a file on it, an old one reads its first page, and both start.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "The Mac writes a stick"
+      },
+      {
+       "icon": "usb",
+       "label": "A file and a first page"
+      },
+      {
+       "icon": "computer",
+       "label": "New PC: reads the file"
+      },
+      {
+       "icon": "computer",
+       "label": "Old PC: reads page one"
+      },
+      {
+       "icon": "check",
+       "label": "Both start Copal"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "A name of its own, and a note",
+     "caption": "A second picture: each computer picks its own river's name, and the first screen says what to do next.",
+     "panels": [
+      {
+       "icon": "map",
+       "label": "A list of rivers"
+      },
+      {
+       "icon": "dice",
+       "label": "Each computer picks one"
+      },
+      {
+       "icon": "document",
+       "label": "First screen: what to do"
+      },
+      {
+       "icon": "person",
+       "label": "Log in, then set up"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "A Copal card is a USB stick, written on Paul's Mac, that installs Copal on a PC. A PC's firmware starts it in one of two ways: UEFI opens a file on the stick, while an older legacy BIOS runs the code in the stick's first sector. Copal wrote only the file, because the tools that write the BIOS code run on Linux. But on every card Copal writes, the first partition starts in the same place, so the BIOS code is the same bytes every time: they were built once on saskatchewan, an Alpine machine, and are copied onto each card by the Mac with dd. An emulated legacy BIOS booted a fresh card to the login, and Paul's legacy PC installed from one. The hostname, once fixed on the card, is now drawn from a list of rivers by each machine as it installs, and the first login says what to do.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses a Copal card, and for what",
+     "caption": "UML use cases, the outside: Paul and the Mac write the card, saskatchewan builds the boot code once, and the PC boots and installs from it.",
+     "system": "A Copal card",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "The Mac",
+       "side": "left"
+      },
+      {
+       "id": "sask",
+       "label": "saskatchewan",
+       "side": "right"
+      },
+      {
+       "id": "pc",
+       "label": "The PC",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Read what to do"
+      },
+      {
+       "id": "c2",
+       "label": "Install to its disk"
+      },
+      {
+       "id": "c3",
+       "label": "Write the card"
+      },
+      {
+       "id": "c4",
+       "label": "Build the boot code"
+      },
+      {
+       "id": "c5",
+       "label": "Boot by BIOS or UEFI"
+      },
+      {
+       "id": "c6",
+       "label": "Draw a hostname"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "c1"
+      ],
+      [
+       "paul",
+       "c2"
+      ],
+      [
+       "paul",
+       "c3"
+      ],
+      [
+       "mac",
+       "c3"
+      ],
+      [
+       "sask",
+       "c4"
+      ],
+      [
+       "pc",
+       "c5"
+      ],
+      [
+       "pc",
+       "c6"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From the Mac to a named machine",
+     "caption": "UML activity, one level in: partition, copy, write the boot code, read it back, then boot, read the message and draw a name.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Write on the Mac",
+       "kind": "start",
+       "sub": "make sd-pc"
+      },
+      {
+       "id": "a1",
+       "label": "MBR, p1 at 2048",
+       "kind": "action"
+      },
+      {
+       "id": "a2",
+       "label": "Copy files, starter",
+       "kind": "action"
+      },
+      {
+       "id": "a3",
+       "label": "Write boot code",
+       "kind": "action",
+       "sub": "dd"
+      },
+      {
+       "id": "d",
+       "label": "Read back right?",
+       "kind": "decision"
+      },
+      {
+       "id": "a4",
+       "label": "Write again, or a box",
+       "kind": "action"
+      },
+      {
+       "id": "a5",
+       "label": "Boot the PC",
+       "kind": "action",
+       "sub": "BIOS or UEFI"
+      },
+      {
+       "id": "a6",
+       "label": "Login says what to do",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Stage 1 draws a name",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a5",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "a4",
+       "label": "no"
+      },
+      {
+       "from": "a4",
+       "to": "a5"
+      },
+      {
+       "from": "a5",
+       "to": "a6"
+      },
+      {
+       "from": "a6",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Sector 0 holds boot.img's 440 bytes, then the disk's own signature and partition table. boot.img loads core.img from sector 1; core.img's first sector ends in a blocklist, start 2 and length 301; its prefix names partition 1 of whichever disk booted, with no UUID. With partition 1 at sector 2048, the gap is G = 2048 − 1 = 2047 sectors, and core.img needs n = B ÷ 512, rounded up, where B = 154,511 bytes is its size: n = 302 ≤ G, the same bytes on every card. biosboot keeps the disk's bytes 440 to 511, sets partition 1 active, and writes core.img first. The hostname is line i = (r mod N) + 1 of the pool, where N = 298 names and r is 16 random bits, drawn again while r ≥ 65,262, the largest multiple of N in 16 bits. After k draws, E = N(1 − (1 − 1/N)^k) names are expected: 258 at k = 600; 254 were seen.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts of a BIOS boot, built once",
+     "caption": "UML components, two levels in: GRUB built on saskatchewan, the two files kept in the repository, and the disk layer that writes them by dd.",
+     "system": "Boot code, Alpine to the card",
+     "parts": [
+      {
+       "id": "sask",
+       "label": "saskatchewan",
+       "sub": "grub-bios-build.sh"
+      },
+      {
+       "id": "vend",
+       "label": "vendor/grub-i386-pc",
+       "sub": "boot.img, core.img"
+      },
+      {
+       "id": "mac",
+       "label": "The Mac",
+       "sub": "make sd-pc"
+      },
+      {
+       "id": "bb",
+       "label": "biosboot",
+       "sub": "copal-disk.sh, dd"
+      },
+      {
+       "id": "s0",
+       "label": "Sector 0",
+       "sub": "440 bytes + table"
+      },
+      {
+       "id": "gap",
+       "label": "The gap",
+       "sub": "sectors 1 to 302"
+      },
+      {
+       "id": "p1",
+       "label": "Partition 1",
+       "sub": "grub.cfg, at 2048"
+      }
+     ],
+     "links": [
+      {
+       "from": "sask",
+       "to": "vend",
+       "label": "built once"
+      },
+      {
+       "from": "vend",
+       "to": "bb"
+      },
+      {
+       "from": "mac",
+       "to": "bb",
+       "label": "runs"
+      },
+      {
+       "from": "bb",
+       "to": "s0",
+       "label": "writes"
+      },
+      {
+       "from": "bb",
+       "to": "gap",
+       "label": "writes"
+      },
+      {
+       "from": "gap",
+       "to": "p1",
+       "label": "reads grub.cfg"
+      }
+     ],
+     "formulas": [
+      [
+       "G = 2048 − 1 = 2047",
+       "sectors in the gap before partition 1"
+      ],
+      [
+       "n = B ÷ 512, rounded up = 302",
+       "core.img's sectors, B = 154,511 bytes"
+      ],
+      [
+       "i = (r mod N) + 1, N = 298",
+       "the river's line; r ≥ 65,262 drawn again"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "biosboot writes one disk",
+     "caption": "UML sequence, the innermost level: read sector 0, check it, unmount, write the core, then sector 0, then read it back.",
+     "lifelines": [
+      {
+       "id": "build",
+       "label": "The build"
+      },
+      {
+       "id": "bb",
+       "label": "biosboot"
+      },
+      {
+       "id": "dev",
+       "label": "Raw device"
+      },
+      {
+       "id": "da",
+       "label": "Disk Arbitration"
+      }
+     ],
+     "messages": [
+      {
+       "from": "build",
+       "to": "bb",
+       "label": "biosboot DISK DIR"
+      },
+      {
+       "from": "bb",
+       "to": "dev",
+       "label": "read sector 0"
+      },
+      {
+       "from": "dev",
+       "to": "bb",
+       "label": "0x55AA, p1 at 2048",
+       "reply": true
+      },
+      {
+       "from": "bb",
+       "to": "da",
+       "label": "unmount, force"
+      },
+      {
+       "from": "bb",
+       "to": "dev",
+       "label": "core.img to sector 1"
+      },
+      {
+       "from": "bb",
+       "to": "dev",
+       "label": "new sector 0"
+      },
+      {
+       "from": "build",
+       "to": "dev",
+       "label": "biosboot-check"
+      },
+      {
+       "from": "dev",
+       "to": "build",
+       "label": "bytes 92 to 103 right",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "S₀ = boot[0..439] + disk[440..511]",
+       "GRUB's code, then the disk's own table"
+      ],
+      [
+       "byte 446 = 0x80; 0x66 = 90 90",
+       "partition 1 active; the drive-check patch"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. The hostname draw ran in a shell harness on the Mac with the real pool of 298 names: four runs of setup_answers, then 600 draws, then an empty pool and a missing one. The GRUB files' fields were read out of the files, and tools/grub-bios-build.sh checks them at every build. The disk layer's self-test ran on the Mac; biosboot ran on a copy of the 10 September image and on a fresh image from copal build pc --auto, read back with fdisk, od and cmp. The images were booted in QEMU on the Mac, its pc machine with SeaBIOS for legacy and its q35 machine with EDK2 for UEFI, each as a USB stick on xHCI, with screens taken through the monitor socket. The MBR layout and the Linux biosboot were run under busybox sh on saskatchewan. Then Paul's legacy PC was tried on 27 October with each stick written for it.",
+  "table": {
+   "head": [
+    "Test",
+    "Result"
+   ],
+   "rows": [
+    [
+     "copal-disk.sh self-test",
+     "61 checks pass, 16 verbs, both backends (66 with the worn stick's fixture, Section X)"
+    ],
+    [
+     "Hostname draw harness",
+     "254 of 298 names in 600 draws (chance predicts about 258); fallbacks work"
+    ],
+    [
+     "core.img",
+     "152,900 bytes, 299 sectors; with linux16 and search_fs_file, 154,511 bytes, 302 sectors"
+    ],
+    [
+     "SeaBIOS, the 10 September image",
+     "GRUB ran from sector 0; then Mounting boot media: failed"
+    ],
+    [
+     "EDK2 (UEFI), the same image (the control)",
+     "the same stop at the same line: the old image's fault"
+    ],
+    [
+     "SeaBIOS, a fresh image as a USB stick",
+     "boots to the login prompt, with the starter's message"
+    ],
+    [
+     "Paul's stick, 27 October",
+     "biosboot silent; partition 1 active at 2048"
+    ],
+    [
+     "Paul's legacy PC, with a new stick",
+     "installed to sda and started from it, the stick out"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "line",
+    "title": "Names seen after k draws of 298",
+    "caption": "A simulation: the names expected after each number of draws, from the formula for uniform draws, with the harness's measured point at six hundred.",
+    "x_label": "draws, k",
+    "y_label": "distinct names",
+    "series": [
+     {
+      "label": "expected",
+      "points": [
+       [
+        0,
+        0.0
+       ],
+       [
+        50,
+        46.1
+       ],
+       [
+        100,
+        85.1
+       ],
+       [
+        150,
+        118.0
+       ],
+       [
+        200,
+        145.9
+       ],
+       [
+        250,
+        169.4
+       ],
+       [
+        300,
+        189.3
+       ],
+       [
+        350,
+        206.1
+       ],
+       [
+        400,
+        220.3
+       ],
+       [
+        450,
+        232.3
+       ],
+       [
+        500,
+        242.5
+       ],
+       [
+        550,
+        251.1
+       ],
+       [
+        600,
+        258.3
+       ]
+      ]
+     },
+     {
+      "label": "measured",
+      "points": [
+       [
+        600,
+        254
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The gap before partition 1, in sectors",
+    "caption": "Test data: GRUB's boot code takes one sector, and its core image three hundred and two, inside a gap of two thousand and forty-seven.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "boot.img",
+      "value": 1,
+      "note": "sector 0"
+     },
+     {
+      "label": "core.img, first build",
+      "value": 299,
+      "note": "152,900 bytes"
+     },
+     {
+      "label": "core.img, with linux16",
+      "value": 302,
+      "note": "154,511 bytes"
+     }
+    ],
+    "ref": {
+     "value": 2047,
+     "label": "gap: 2,047"
+    }
+   }
+  ],
+  "simulation": "Fig. T1 is a simulation: the expected number of distinct names after k uniform draws from N = 298, E(k) = N(1 − (1 − 1/N)^k), computed for k from 0 to 600 in steps of 50. At k = 600 it gives 258.3, the report's \"about 258\"; the harness's measured 254 is drawn as one point beside it. Fig. T2 is a replay of the sector counts in Sections III.B and IX: one sector for boot.img, 299 for core.img as first built and 302 with linux16 and search_fs_file, against the gap of 2,047 sectors before partition 1."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three aims",
+     "caption": "The big picture: a hostname that changes on every install, a stick that boots a legacy BIOS, and a first login that says what to do.",
+     "panels": [
+      {
+       "icon": "dice",
+       "label": "A new name each install"
+      },
+      {
+       "icon": "usb",
+       "label": "Boot by legacy BIOS"
+      },
+      {
+       "icon": "document",
+       "label": "A login that guides"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who the work is for",
+     "caption": "UML use cases: Paul writes cards on the Mac and installs many machines from one; a legacy PC and a UEFI PC boot them and take a name.",
+     "system": "A Copal card",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul, on the Mac",
+       "side": "left"
+      },
+      {
+       "id": "bios",
+       "label": "A legacy PC",
+       "side": "right"
+      },
+      {
+       "id": "uefi",
+       "label": "A UEFI PC",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Write with no Linux tool"
+      },
+      {
+       "id": "c2",
+       "label": "Install many from one"
+      },
+      {
+       "id": "c3",
+       "label": "Say what to do next"
+      },
+      {
+       "id": "c4",
+       "label": "Boot by legacy BIOS"
+      },
+      {
+       "id": "c5",
+       "label": "Take its own name"
+      },
+      {
+       "id": "c6",
+       "label": "Boot by UEFI"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "c1"
+      ],
+      [
+       "paul",
+       "c2"
+      ],
+      [
+       "paul",
+       "c3"
+      ],
+      [
+       "bios",
+       "c4"
+      ],
+      [
+       "bios",
+       "c5"
+      ],
+      [
+       "uefi",
+       "c5"
+      ],
+      [
+       "uefi",
+       "c6"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The materials",
+     "caption": "UML components: saskatchewan, where GRUB was unpacked and the overlay rules read; the Mac that writes; the test images; and QEMU with two firmwares.",
+     "system": "Materials, 27 October",
+     "parts": [
+      {
+       "id": "sask",
+       "label": "saskatchewan",
+       "sub": "GRUB 2.14, unpacked"
+      },
+      {
+       "id": "init",
+       "label": "initramfs-init",
+       "sub": "mkinitfs 3.24"
+      },
+      {
+       "id": "mac",
+       "label": "The Mac",
+       "sub": "Apple M1, Darwin 25.6"
+      },
+      {
+       "id": "img",
+       "label": "Test images",
+       "sub": "10 Sep; a fresh build"
+      },
+      {
+       "id": "qemu",
+       "label": "QEMU",
+       "sub": "SeaBIOS and EDK2"
+      }
+     ],
+     "links": [
+      {
+       "from": "sask",
+       "to": "mac",
+       "label": "boot code"
+      },
+      {
+       "from": "init",
+       "to": "mac",
+       "label": "overlay rules"
+      },
+      {
+       "from": "mac",
+       "to": "img",
+       "label": "writes"
+      },
+      {
+       "from": "mac",
+       "to": "qemu",
+       "label": "runs"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Built as a user, booted emulated",
+     "caption": "The big picture: an Apple Mac, an Alpine machine used as an ordinary user, GRUB never installed, and two emulated firmwares.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Apple M1 Mac"
+      },
+      {
+       "icon": "server",
+       "label": "saskatchewan, as a user"
+      },
+      {
+       "icon": "box",
+       "label": "GRUB, not installed"
+      },
+      {
+       "icon": "computer",
+       "label": "QEMU: SeaBIOS, EDK2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Techniques",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three techniques",
+     "caption": "The big picture: find why the name never changed, boot a legacy BIOS from a Mac, and give the first login its message.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "A: why the name stuck"
+      },
+      {
+       "icon": "disk",
+       "label": "B: BIOS boot code"
+      },
+      {
+       "icon": "document",
+       "label": "C: the first login"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "How each change was made",
+     "caption": "UML activity: read the code, find the cause, change it, test it in a harness or an emulator, and go back if it fails.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Read the code",
+       "kind": "start"
+      },
+      {
+       "id": "a1",
+       "label": "Find the cause",
+       "kind": "action"
+      },
+      {
+       "id": "a2",
+       "label": "Make the change",
+       "kind": "action"
+      },
+      {
+       "id": "a3",
+       "label": "Test it",
+       "kind": "action",
+       "sub": "harness or QEMU"
+      },
+      {
+       "id": "d",
+       "label": "Works?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "Record it",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "a1",
+       "label": "no"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Finding why the hostname never changed",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Why the name never changed",
+     "caption": "UML activity: the picker was read and ruled out, then its callers: the answers file saved the name and the card fixed it.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Four called saskatchewan",
+       "kind": "start"
+      },
+      {
+       "id": "a1",
+       "label": "Read the picker",
+       "kind": "action",
+       "sub": "uniform"
+      },
+      {
+       "id": "a2",
+       "label": "Read its callers",
+       "kind": "action"
+      },
+      {
+       "id": "a3",
+       "label": "answers.txt saved it",
+       "kind": "action"
+      },
+      {
+       "id": "a4",
+       "label": "Card fixed it",
+       "kind": "action",
+       "sub": "HOSTNAMEOPTS"
+      },
+      {
+       "id": "e",
+       "label": "Draw on the machine",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "a4"
+      },
+      {
+       "from": "a4",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Legacy BIOS boot, written from a Mac",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Boot code from Alpine to the card",
+     "caption": "UML components: GRUB's packages fetched and run unpacked on saskatchewan, the two files kept, and the disk layer writing them.",
+     "system": "Built once, written by dd",
+     "parts": [
+      {
+       "id": "mk",
+       "label": "grub-mkimage",
+       "sub": "from apk fetch"
+      },
+      {
+       "id": "vend",
+       "label": "The two files",
+       "sub": "vendor/grub-i386-pc"
+      },
+      {
+       "id": "bb",
+       "label": "biosboot",
+       "sub": "both backends"
+      },
+      {
+       "id": "s0",
+       "label": "Sector 0",
+       "sub": "boot.img + table"
+      },
+      {
+       "id": "gap",
+       "label": "The gap",
+       "sub": "core.img"
+      }
+     ],
+     "links": [
+      {
+       "from": "mk",
+       "to": "vend"
+      },
+      {
+       "from": "vend",
+       "to": "bb"
+      },
+      {
+       "from": "bb",
+       "to": "s0",
+       "label": "dd"
+      },
+      {
+       "from": "bb",
+       "to": "gap",
+       "label": "dd"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The first login's message",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The starter's life on a card",
+     "caption": "UML states: a fresh card boots the starter overlay; stage 1 commits its message and deletes it; the message ends when every stage is done.",
+     "states": [
+      {
+       "id": "fresh",
+       "label": "Fresh card",
+       "initial": true
+      },
+      {
+       "id": "starter",
+       "label": "Starter overlay"
+      },
+      {
+       "id": "s1",
+       "label": "Stage 1 committed"
+      },
+      {
+       "id": "done",
+       "label": "Installed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "fresh",
+       "to": "starter",
+       "label": "boot"
+      },
+      {
+       "from": "starter",
+       "to": "s1",
+       "label": "commit"
+      },
+      {
+       "from": "s1",
+       "to": "done",
+       "label": "done"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A fresh card, sector 0 to login",
+     "caption": "The big picture: SeaBIOS ran GRUB from sector 0, then the kernel, the default services, and Copal's login message.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "SeaBIOS"
+      },
+      {
+       "icon": "disk",
+       "label": "GRUB from sector 0"
+      },
+      {
+       "icon": "gear",
+       "label": "Kernel, services"
+      },
+      {
+       "icon": "document",
+       "label": "Copal's message"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The control",
+     "caption": "UML activity: the old image stopped at the same line under both firmwares, so the stop was the image's, not the BIOS path's.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Old image",
+       "kind": "start",
+       "sub": "10 September"
+      },
+      {
+       "id": "d",
+       "label": "Firmware?",
+       "kind": "decision"
+      },
+      {
+       "id": "a1",
+       "label": "SeaBIOS",
+       "kind": "action",
+       "sub": "GRUB from sector 0"
+      },
+      {
+       "id": "a2",
+       "label": "EDK2, UEFI",
+       "kind": "action"
+      },
+      {
+       "id": "a3",
+       "label": "The same stop",
+       "kind": "action",
+       "sub": "boot media: failed"
+      },
+      {
+       "id": "e",
+       "label": "Not the BIOS path",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a1",
+       "label": "legacy"
+      },
+      {
+       "from": "d",
+       "to": "a2",
+       "label": "UEFI"
+      },
+      {
+       "from": "a1",
+       "to": "a3"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What legacy covers so far",
+     "caption": "The big picture: the stick boots by BIOS; installing to a BIOS machine's own disk needed stage 3 to lay out MBR.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "Stick: boots by BIOS"
+      },
+      {
+       "icon": "disk",
+       "label": "Disk install: not yet"
+      },
+      {
+       "icon": "gear",
+       "label": "Stage 3: GPT, EFI"
+      },
+      {
+       "icon": "wrench",
+       "label": "Next: MBR, grub-install"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Three choices discussed",
+     "caption": "A second picture: a DVD would be a hybrid image; the GRUB files are under the GPL; and one boot loader keeps one menu.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "A DVD: hybrid ISO"
+      },
+      {
+       "icon": "scale",
+       "label": "The GPL: kept, sourced"
+      },
+      {
+       "icon": "list",
+       "label": "GRUB, not syslinux"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Verifying a written stick, and adding the boot code to one",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Add the boot code, then check",
+     "caption": "UML activity: write the boot code to the stick, then three checks that change nothing, then eject.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Find the stick",
+       "kind": "start",
+       "sub": "diskutil list"
+      },
+      {
+       "id": "a1",
+       "label": "Write the boot code",
+       "kind": "action",
+       "sub": "biosboot disk4"
+      },
+      {
+       "id": "a2",
+       "label": "Partition 1 active?",
+       "kind": "action",
+       "sub": "fdisk"
+      },
+      {
+       "id": "a3",
+       "label": "GRUB in sector 0?",
+       "kind": "action",
+       "sub": "od"
+      },
+      {
+       "id": "a4",
+       "label": "Core after it?",
+       "kind": "action",
+       "sub": "cmp"
+      },
+      {
+       "id": "e",
+       "label": "Eject",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "a4"
+      },
+      {
+       "from": "a4",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Paul's stick, 27 October",
+     "caption": "The big picture: Paul's stick took the boot code silently, and its partition 1 reads active at sector 2048.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "A 64 GB stick"
+      },
+      {
+       "icon": "terminal",
+       "label": "biosboot: silent"
+      },
+      {
+       "icon": "check",
+       "label": "Active, at 2048"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. MBR and GPT",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "biosboot meets a disk",
+     "caption": "UML activity: the checks before any write; a disk with no signature, a GPT disk or a short gap is refused by name.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Read sector 0",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "MBR, room for core?",
+       "kind": "decision"
+      },
+      {
+       "id": "r",
+       "label": "Refuse, by name",
+       "kind": "action",
+       "sub": "no 55AA, GPT, small gap"
+      },
+      {
+       "id": "w",
+       "label": "Write core, sector 0",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "w",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "no"
+      },
+      {
+       "from": "w",
+       "to": "e"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Which disk boots which way",
+     "caption": "The big picture: a Copal card boots both ways; a GPT disk boots by UEFI only; a PC's own disk, GPT that day, not yet by BIOS.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "Copal card: both"
+      },
+      {
+       "icon": "disk",
+       "label": "GPT disk: UEFI only"
+      },
+      {
+       "icon": "computer",
+       "label": "PC's disk: not yet"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. The first test on the legacy PC, and stage 3 for a BIOS machine",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The first test on the legacy PC",
+     "caption": "The big picture: the stick booted by BIOS and drew a name, but the disk would not start and no login worked.",
+     "panels": [
+      {
+       "icon": "usb",
+       "label": "Stick boots by BIOS"
+      },
+      {
+       "icon": "dice",
+       "label": "Name drawn: frome"
+      },
+      {
+       "icon": "disk",
+       "label": "Stage 3 to sda"
+      },
+      {
+       "icon": "cross",
+       "label": "No bootable device"
+      },
+      {
+       "icon": "lock",
+       "label": "No login: no bash"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Stage 3, by firmware",
+     "caption": "UML activity: stage 3 asks how the machine booted; UEFI takes the old path, and a legacy BIOS gets MBR and the boot code.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 3",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Booted how?",
+       "kind": "decision"
+      },
+      {
+       "id": "u",
+       "label": "GPT, EFI, ext4",
+       "kind": "action",
+       "sub": "unchanged"
+      },
+      {
+       "id": "b1",
+       "label": "MBR, FAT32 active",
+       "kind": "action",
+       "sub": "at 2048"
+      },
+      {
+       "id": "b2",
+       "label": "Boot code to disk",
+       "kind": "action",
+       "sub": "biosboot"
+      },
+      {
+       "id": "e",
+       "label": "Disk starts",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "u",
+       "label": "UEFI"
+      },
+      {
+       "from": "d",
+       "to": "b1",
+       "label": "legacy BIOS"
+      },
+      {
+       "from": "b1",
+       "to": "b2"
+      },
+      {
+       "from": "b2",
+       "to": "e"
+      },
+      {
+       "from": "u",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The rewrite that came out UEFI only",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "A refused write, and its fix",
+     "caption": "UML sequence: a held file made the unmount fail and every write refused; a forced unmount and a read-back fixed it.",
+     "lifelines": [
+      {
+       "id": "sp",
+       "label": "Spotlight"
+      },
+      {
+       "id": "build",
+       "label": "The build"
+      },
+      {
+       "id": "du",
+       "label": "diskutil"
+      },
+      {
+       "id": "s0",
+       "label": "Sector 0"
+      }
+     ],
+     "messages": [
+      {
+       "from": "sp",
+       "to": "du",
+       "label": "a file held open"
+      },
+      {
+       "from": "build",
+       "to": "du",
+       "label": "unmountDisk"
+      },
+      {
+       "from": "du",
+       "to": "build",
+       "label": "failed",
+       "reply": true
+      },
+      {
+       "from": "build",
+       "to": "s0",
+       "label": "write, five tries"
+      },
+      {
+       "from": "s0",
+       "to": "build",
+       "label": "refused",
+       "reply": true
+      },
+      {
+       "from": "build",
+       "to": "du",
+       "label": "unmountDisk force"
+      },
+      {
+       "from": "build",
+       "to": "s0",
+       "label": "write"
+      },
+      {
+       "from": "build",
+       "to": "s0",
+       "label": "read back"
+      },
+      {
+       "from": "s0",
+       "to": "build",
+       "label": "GRUB's code there",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The installed disk boots",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The installed disk boots",
+     "caption": "The big picture: GRUB from the disk's sector 0, the installed system up, and one cache line in fstab dropped by its place.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "GRUB from sda"
+      },
+      {
+       "icon": "gear",
+       "label": "Kernel, OpenRC, network"
+      },
+      {
+       "icon": "cross",
+       "label": "One fstab line failed"
+      },
+      {
+       "icon": "check",
+       "label": "Dropped by place"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "One stick for many computers, and a menu that reaches both",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Two menus that reach each other",
+     "caption": "UML components: the stick's menu and the installed disk's menu find each other by marker files; stage 3 writes the markers and resets the stick.",
+     "system": "One stick, many computers",
+     "parts": [
+      {
+       "id": "stick",
+       "label": "The stick's menu",
+       "sub": "/copal-stick"
+      },
+      {
+       "id": "disk",
+       "label": "The disk's menu",
+       "sub": "/copal-installed"
+      },
+      {
+       "id": "s3",
+       "label": "Stage 3",
+       "sub": "markers, reset"
+      },
+      {
+       "id": "spare",
+       "label": "Spare starter",
+       "sub": "copal-starter.tar.gz"
+      }
+     ],
+     "links": [
+      {
+       "from": "stick",
+       "to": "disk",
+       "label": "search"
+      },
+      {
+       "from": "disk",
+       "to": "stick",
+       "label": "search"
+      },
+      {
+       "from": "s3",
+       "to": "disk",
+       "label": "writes marker"
+      },
+      {
+       "from": "spare",
+       "to": "stick",
+       "label": "starter back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Fallbacks from the boot menu: network boot and a rescue system",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Fallbacks in the boot menu",
+     "caption": "UML components: the menu starts netboot.xyz on either firmware, or a rescue Alpine with no saved settings.",
+     "system": "The boot menu's fallbacks",
+     "parts": [
+      {
+       "id": "menu",
+       "label": "Boot menu",
+       "sub": "grub.cfg"
+      },
+      {
+       "id": "nb",
+       "label": "netboot.xyz",
+       "sub": "3.0.3"
+      },
+      {
+       "id": "ipxe",
+       "label": "iPXE",
+       "sub": "DHCP, then a menu"
+      },
+      {
+       "id": "res",
+       "label": "Rescue entry",
+       "sub": "apkovl=none"
+      },
+      {
+       "id": "alp",
+       "label": "Clean Alpine",
+       "sub": "in RAM, root"
+      }
+     ],
+     "links": [
+      {
+       "from": "menu",
+       "to": "nb",
+       "label": "linux16 or chain"
+      },
+      {
+       "from": "nb",
+       "to": "ipxe",
+       "label": "starts"
+      },
+      {
+       "from": "menu",
+       "to": "res",
+       "label": "from the disk"
+      },
+      {
+       "from": "res",
+       "to": "alp",
+       "label": "no overlay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The install that nobody could log in to",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A login shell, before and after",
+     "caption": "UML states: a password file naming bash locked everyone out when bash was missing; with sh named, a login always works.",
+     "states": [
+      {
+       "id": "bash",
+       "label": "passwd names bash",
+       "initial": true
+      },
+      {
+       "id": "lock",
+       "label": "Locked out"
+      },
+      {
+       "id": "sh",
+       "label": "passwd names sh"
+      },
+      {
+       "id": "b",
+       "label": "Interactive bash"
+      },
+      {
+       "id": "ok",
+       "label": "A working prompt",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "bash",
+       "to": "lock",
+       "label": "bash missing"
+      },
+      {
+       "from": "bash",
+       "to": "sh",
+       "label": "the fix"
+      },
+      {
+       "from": "sh",
+       "to": "b",
+       "label": "bash there"
+      },
+      {
+       "from": "sh",
+       "to": "ok",
+       "label": "no bash"
+      },
+      {
+       "from": "b",
+       "to": "ok"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Ubuntu from the boot menu, for a CUDA machine",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Ubuntu from the stick, CUDA over SSH",
+     "caption": "UML sequence: the stick starts Ubuntu's network installer, the PC fetches the server image, and the Mac sets up CUDA over SSH.",
+     "lifelines": [
+      {
+       "id": "stick",
+       "label": "Copal stick"
+      },
+      {
+       "id": "pc",
+       "label": "The PC"
+      },
+      {
+       "id": "rel",
+       "label": "releases.ubuntu.com"
+      },
+      {
+       "id": "mac",
+       "label": "The Mac"
+      }
+     ],
+     "messages": [
+      {
+       "from": "stick",
+       "to": "pc",
+       "label": "Ubuntu kernel, initrd"
+      },
+      {
+       "from": "pc",
+       "to": "rel",
+       "label": "fetch the server ISO"
+      },
+      {
+       "from": "rel",
+       "to": "pc",
+       "label": "ISO into RAM",
+       "reply": true
+      },
+      {
+       "from": "mac",
+       "to": "pc",
+       "label": "ssh-copy-id"
+      },
+      {
+       "from": "mac",
+       "to": "pc",
+       "label": "driver 580, CUDA 12.9"
+      },
+      {
+       "from": "pc",
+       "to": "mac",
+       "label": "nvidia-smi, a sample",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. One stick, two firmwares: the layout",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "One stick, two firmwares",
+     "caption": "The big picture: UEFI reads a file, a BIOS reads sectors, and from the menu on both boots are one.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "UEFI reads a file"
+      },
+      {
+       "icon": "disk",
+       "label": "BIOS reads sectors"
+      },
+      {
+       "icon": "list",
+       "label": "One grub.cfg"
+      },
+      {
+       "icon": "check",
+       "label": "One menu on"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Power on to Copal, both ways",
+     "caption": "UML activity: the firmware decides the road; the BIOS road goes through sector 0 and the gap; both meet at one menu.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Power on",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Firmware?",
+       "kind": "decision"
+      },
+      {
+       "id": "u1",
+       "label": "Open the FAT p1",
+       "kind": "action"
+      },
+      {
+       "id": "u2",
+       "label": "Run BOOTX64.EFI",
+       "kind": "action"
+      },
+      {
+       "id": "b1",
+       "label": "Sector 0: boot.img",
+       "kind": "action",
+       "sub": "440 bytes"
+      },
+      {
+       "id": "b2",
+       "label": "core.img, 1 to 302",
+       "kind": "action",
+       "sub": "by its blocklist"
+      },
+      {
+       "id": "g",
+       "label": "Read grub.cfg",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Kernel, initramfs",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Alpine, then Copal",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "u1",
+       "label": "UEFI"
+      },
+      {
+       "from": "d",
+       "to": "b1",
+       "label": "legacy BIOS"
+      },
+      {
+       "from": "u1",
+       "to": "u2"
+      },
+      {
+       "from": "b1",
+       "to": "b2"
+      },
+      {
+       "from": "u2",
+       "to": "g"
+      },
+      {
+       "from": "b2",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The concept",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Who reads what",
+     "caption": "UML components: UEFI opens a file in partition 1; a BIOS runs sector 0, which loads the core from the gap; both read one menu.",
+     "system": "A Copal PC stick",
+     "parts": [
+      {
+       "id": "uefi",
+       "label": "UEFI firmware"
+      },
+      {
+       "id": "bios",
+       "label": "Legacy BIOS"
+      },
+      {
+       "id": "efi",
+       "label": "BOOTX64.EFI",
+       "sub": "a file in p1"
+      },
+      {
+       "id": "bimg",
+       "label": "boot.img",
+       "sub": "sector 0"
+      },
+      {
+       "id": "core",
+       "label": "core.img",
+       "sub": "sectors 1 to 302"
+      },
+      {
+       "id": "cfg",
+       "label": "grub.cfg",
+       "sub": "the one menu"
+      }
+     ],
+     "links": [
+      {
+       "from": "uefi",
+       "to": "efi",
+       "label": "opens"
+      },
+      {
+       "from": "bios",
+       "to": "bimg",
+       "label": "runs"
+      },
+      {
+       "from": "bimg",
+       "to": "core",
+       "label": "loads"
+      },
+      {
+       "from": "efi",
+       "to": "cfg",
+       "label": "reads"
+      },
+      {
+       "from": "core",
+       "to": "cfg",
+       "label": "reads"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Why it works",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why it works",
+     "caption": "The big picture: the two paths never touch, the table survives, the gap is free, the bytes are fixed, and GPT has no such gap.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Paths never touch"
+      },
+      {
+       "icon": "lock",
+       "label": "Table survives"
+      },
+      {
+       "icon": "box",
+       "label": "The gap is free"
+      },
+      {
+       "icon": "pin",
+       "label": "Bytes are fixed"
+      },
+      {
+       "icon": "disk",
+       "label": "GPT: no gap"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Lessons: macOS and removable disks",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four lessons about writing",
+     "caption": "The big picture: unmount right before writing, find what holds a volume, sector 0 is guarded, and raw devices take whole sectors.",
+     "panels": [
+      {
+       "icon": "loop",
+       "label": "Unmount is a moment"
+      },
+      {
+       "icon": "eye",
+       "label": "Something holds it"
+      },
+      {
+       "icon": "lock",
+       "label": "Sector 0 is guarded"
+      },
+      {
+       "icon": "terminal",
+       "label": "Whole sectors only"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "A volume on macOS",
+     "caption": "UML states: a volume unmounted is mounted again within seconds; a write to sector 0 succeeds only in the moment between.",
+     "states": [
+      {
+       "id": "m",
+       "label": "Mounted",
+       "initial": true
+      },
+      {
+       "id": "u",
+       "label": "Unmounted"
+      },
+      {
+       "id": "w",
+       "label": "Sector 0 written",
+       "final": true
+      },
+      {
+       "id": "r",
+       "label": "Write refused"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "m",
+       "to": "u",
+       "label": "unmount"
+      },
+      {
+       "from": "u",
+       "to": "m",
+       "label": "remounted"
+      },
+      {
+       "from": "u",
+       "to": "w",
+       "label": "write at once"
+      },
+      {
+       "from": "m",
+       "to": "r",
+       "label": "write sector 0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XI. Practice: what this work did, and should keep doing",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Eleven practices, four shortfalls",
+     "caption": "Test data: eleven practices in the table; seven met with no shortfall, and four fell short somewhere.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "Practices in the table",
+       "value": 11
+      },
+      {
+       "label": "Met, no shortfall",
+       "value": 7
+      },
+      {
+       "label": "Fell short somewhere",
+       "value": 4
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Habits that showed",
+     "caption": "The big picture: the objective first, the cause before the fix, a control, and a read-back instead of trust.",
+     "panels": [
+      {
+       "icon": "target",
+       "label": "Objective first"
+      },
+      {
+       "icon": "search",
+       "label": "Cause before fix"
+      },
+      {
+       "icon": "scale",
+       "label": "Use a control"
+      },
+      {
+       "icon": "check",
+       "label": "Read back, not trust"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XII. Trying it on the target PC",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Trying it on the target PC",
+     "caption": "UML activity: write the stick, turn on legacy boot, choose the plain entry, and log in, or photograph where it stopped.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Write the stick",
+       "kind": "start",
+       "sub": "make sd-pc"
+      },
+      {
+       "id": "a1",
+       "label": "CSM on",
+       "kind": "action",
+       "sub": "Secure Boot off"
+      },
+      {
+       "id": "a2",
+       "label": "Plain entry",
+       "kind": "action",
+       "sub": "not UEFI:"
+      },
+      {
+       "id": "d",
+       "label": "GRUB menu?",
+       "kind": "decision"
+      },
+      {
+       "id": "a3",
+       "label": "Log in as root",
+       "kind": "action"
+      },
+      {
+       "id": "a4",
+       "label": "Photo of the screen",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Report back",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a3",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "a4",
+       "label": "no"
+      },
+      {
+       "from": "a3",
+       "to": "e"
+      },
+      {
+       "from": "a4",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Where it stopped, by the screen",
+     "caption": "The big picture: a blinking cursor means the core did not load; GRUB and an error mean partition 1 could not be read.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "A photo of the screen"
+      },
+      {
+       "icon": "terminal",
+       "label": "Cursor: core not loaded"
+      },
+      {
+       "icon": "cross",
+       "label": "GRUB error: p1 unread"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "XIII. Open items",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five open items",
+     "caption": "The big picture: the five items the report leaves open; Section Eight already reports the first and the fourth, as the corrections say.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "A whole BIOS install"
+      },
+      {
+       "icon": "disk",
+       "label": "A hybrid ISO"
+      },
+      {
+       "icon": "check",
+       "label": "shellcheck"
+      },
+      {
+       "icon": "computer",
+       "label": "The target PC"
+      },
+      {
+       "icon": "lock",
+       "label": "Diskless login shell"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Item five: the login shell",
+     "caption": "UML activity: the first way the open item names: set bash as the login shell only once the root is persistent, and keep sh until then.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 1",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Root persistent?",
+       "kind": "decision"
+      },
+      {
+       "id": "a1",
+       "label": "Set bash",
+       "kind": "action"
+      },
+      {
+       "id": "a2",
+       "label": "Keep sh",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "A login that works",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a1",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "a2",
+       "label": "no"
+      },
+      {
+       "from": "a1",
+       "to": "e"
+      },
+      {
+       "from": "a2",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "Two details came from testing:",
+   "note": "The list below has three items, not two."
+  },
+  {
+   "find": "Three changes, each tested on that image:",
+   "note": "The table below has four rows of changes, not three: the forced unmount in biosboot, the new biosboot-check verb, the build's verify step, and eject's forced unmount."
+  },
+  {
+   "find": "7812504] Win95 FAT-32`.",
+   "note": "Section IX's map gives partition 1 as 4 GiB, which is 8,388,608 sectors of 512 bytes. This line gives it at most 7,812,504 sectors, 4,000,002,048 bytes: 4.0 GB, or 3.73 GiB."
+  },
+  {
+   "find": "PC still to confirm.",
+   "note": "Section VIII, under \"The installed disk boots\", reports a whole install: the legacy PC installed to sda and started from it with the stick out, with one fstab error, since fixed."
+  },
+  {
+   "find": "The first test on Paul's target PC.",
+   "note": "Section VIII, \"The first test on the legacy PC\", reports this test on 27 October: the stick booted under the PC's BIOS, and with a new stick the PC installed to sda and started from it."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "`grub-mkimage` already ends the first sector",
+   "done": "why the bytes never change",
+   "next": "building them without installing anything",
+   "icon": "wrench"
+  },
+  {
+   "after": "**Not taken:** `grub-bios-setup` on a disk image",
+   "done": "the boot code, built on Alpine",
+   "next": "writing it from the Mac",
+   "icon": "disk"
+  },
+  {
+   "after": "The active flag is set here, not by",
+   "done": "biosboot's four steps",
+   "next": "what testing added",
+   "icon": "bug"
+  },
+  {
+   "after": "The path is not written in: the script",
+   "done": "the starter overlay's four files",
+   "next": "two rules from Alpine's initramfs",
+   "icon": "book"
+  },
+  {
+   "after": "It asks for the sudo password unless",
+   "done": "writing the boot code to a stick",
+   "next": "three checks that change nothing",
+   "icon": "check"
+  },
+  {
+   "after": "BIOS boot from GPT is possible",
+   "done": "why GPT leaves no room",
+   "next": "which disk boots which way",
+   "icon": "disk"
+  },
+  {
+   "after": "1. **Stage 3 wrote a UEFI-only disk.**",
+   "done": "three causes of the failed first test",
+   "next": "fixes for BIOS machines only",
+   "icon": "wrench"
+  },
+  {
+   "after": "Stage 1 now writes a plain `/etc/issue`",
+   "done": "the BIOS layout and its boot code",
+   "next": "a test on Alpine, and recovery",
+   "icon": "check"
+  },
+  {
+   "after": "Reproduced on an image, with both volumes",
+   "done": "a stick that booted UEFI only",
+   "next": "the changes that fix it",
+   "icon": "wrench"
+  },
+  {
+   "after": "Booted again after the install, the stick",
+   "done": "a stick still holding the last computer",
+   "next": "two menus, markers and a reset",
+   "icon": "loop"
+  },
+  {
+   "after": "The two files are downloaded at build time",
+   "done": "network boot on both firmwares",
+   "next": "a rescue system on the disk",
+   "icon": "shield"
+  },
+  {
+   "after": "With the new stick the legacy PC installed",
+   "done": "a lockout by a missing bash",
+   "next": "a fix that makes it impossible",
+   "icon": "lock"
+  },
+  {
+   "after": "The 580 series is the last driver",
+   "done": "which Ubuntu for a Pascal card",
+   "next": "the menu entries that install it",
+   "icon": "gpu"
+  },
+  {
+   "after": "**Tested in QEMU under SeaBIOS** (6 GB",
+   "done": "the Ubuntu entries, tested",
+   "next": "the links and an iPXE script",
+   "icon": "globe"
+  },
+  {
+   "after": "**4. `/dev/rdiskN`, not `/dev/diskN`",
+   "done": "four lessons about unmounting and writing",
+   "next": "permissions, eject and checks",
+   "icon": "usb"
+  },
+  {
+   "after": "**7. A warning is not a check.**",
+   "done": "a read-back, not a warning",
+   "next": "a worn stick, and Linux",
+   "icon": "usb"
+  }
+ ],
+ "update": "Later work kept this report's findings and built on them. The same day, three Copal reports took up its threads: *Two Machines Called Saskatchewan* renamed, as columbia, a machine installed from a card written before the hostname fix of Section III.A; *The Console on a Screen That Is Not There* followed the install of Section VIII on an Acer Aspire 5750G, booted by legacy BIOS, whose console was drawn on a VGA port with no screen, so it was reached over SSH; and *Writing a Card from Linux* found a third cause beside the two of Section X, item 9: cp -Rp exits 1 after copying everything, because FAT cannot store the setgid bit. On 27 and 28 October, orrery's *A CUDA Node for the Fleet* installed Ubuntu 24.04.5 on calber's GTX 1080 Ti from a Copal stick's \"Install Ubuntu 24.04 LTS Server (network)\" entry, and kept Ubuntu's 580-server driver, with CUDA 12.9. On 29 October, *Two Copal Machines Join the Fleet* listed nasser, the name the legacy PC took in Section VIII, among the fleet's Copal machines. On 4 November, *An Old Server, Warm Again* booted a Supermicro X8DT3-LN4F, whose firmware has no UEFI, from a stick make sd-pc wrote with this boot code. On 4 December, *Alpine CUDA Mode* ran CUDA 12.9 under Copal's Alpine on saskatchewan's RTX 4060 Ti, with Ubuntu's glibc in a sandbox, so the card Section VIII sent to Ubuntu 26.04 stayed on Copal; the Pascal cards stay on Ubuntu. And on copal's main branch (5 December), stage 1 keeps the hostname of any machine set up before, whatever the card says; until 1 December it did so only over a card saying random. Copal's backlog still lists the hybrid ISO (B-03) and shellcheck over the changed scripts (B-04) as open."
+}

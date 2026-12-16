@@ -1,0 +1,2492 @@
+{
+ "name": "copal-static-stream",
+ "category": "copal",
+ "series_title": "Stopping a Stream in a File",
+ "one_line": "How a stream is written into a file with its order, pace and protection intact, and let go again as a stream: to a file, a player, or across a serial line.",
+ "prereqs": [
+  "copal-ytq-clipboard"
+ ],
+ "keywords": [
+  "static stream",
+  ".sstr",
+  "Reed–Solomon",
+  "XOR parity",
+  "SSH signatures",
+  "MPEG-TS",
+  "time-shift",
+  "serial armor"
+ ],
+ "tldr": "Static Stream's version-0 format, .sstr, recorded a 20-second live MPEG-TS byte-identically while another process played it, at 22.4 % measured redundancy against 21.5 % by design. Signed captures came back identical through bit errors up to 3 in 1,000, one wiped record per group of 16 and a lost stream header, and its armor carried 4,500 payload bytes a second over a 115200-baud serial line with 5 % of lines dropped.",
+ "question": "Can a stream be stopped in a file, with its order, its pace and its tolerance for damage intact, and let go again as a stream?",
+ "summary": "The report takes stopped light as its model: what the experiments keep is not moving light but the pulse's state, written into matter and read back out. A static stream is a stream written into a file with its order, pace and tolerance for damage intact, so that it can be let go again as a stream. After surveying the VCR and the time-shift buffer, VideoLAN's server and client, damage-tolerant containers, Reed–Solomon, XOR and fountain codes, chained and signed logs, and serial-line transfer, it specifies version 0 of .sstr and a prototype, tools/copal-sstr.py, in the Python standard library with ssh-keygen as its only outside program. Every record carries its arrival time, two copies of a repairable header and a body of interleaved RS(255,223) codewords; each group of 16 data records gets an XOR parity record; checkpoints chain SHA-256 digests signed with the user's SSH key, and nothing is encrypted or decoded. On an aarch64 Alpine guest, 20 MB of random data recorded at 6.7 MB/s to 1.2242 of its size and played back identical in 0.16 s. A 20-second live MPEG-TS, played while it was still being recorded, came back byte-identical to what ffmpeg emitted; paced playback took 19.48 s, and mpv and VLC decoded it served over HTTP. Signed captures came back identical through bit errors up to 3 in 1,000, a burst of 4 KiB, one wiped record per group and a lost stream header; truncation and a forged record were caught, and they failed at 1 in 100 and at two records lost in one group. Over a pty at 115200 baud the armor carried 4,500 payload bytes a second and failed from 8 % of lines dropped. A version 1, built later in Rust, adds a second parity row that rebuilds two records per group at about 6 % more.",
+ "passes": [
+  {
+   "text": "Scientists can slow light down until it seems to stand still, and then let it go again. What they really keep is not the light but a note of it, written into a cloud of atoms and read back out. This report does the same with a stream, like a live TV show coming down a cable. It writes the show into a file as it arrives, every piece in order, each with the time it came. Later it lets the show go again: into a new file, to a player at the same speed, or to many players at once. The file carries spare pieces, so if a few bits get scratched, or a whole piece is lost, the show still comes back exactly the same. And it is signed with its owner's key, like a name on a letter, so anyone can tell if it was changed.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Stopping a stream, then letting it go",
+     "caption": "The big picture: a live stream is written into a file in order, each piece timed, and let go again at its pace.",
+     "panels": [
+      {
+       "icon": "wave",
+       "label": "A live show arrives"
+      },
+      {
+       "icon": "disk",
+       "label": "Written down in order"
+      },
+      {
+       "icon": "clock",
+       "label": "Each piece keeps its time"
+      },
+      {
+       "icon": "film",
+       "label": "Let go again, same pace"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Scratched, but it comes back whole",
+     "caption": "A second picture: damage is mended from spare pieces, and the owner's signature shows that nothing was changed.",
+     "panels": [
+      {
+       "icon": "bug",
+       "label": "A few bits get scratched"
+      },
+      {
+       "icon": "shield",
+       "label": "Spare pieces mend them"
+      },
+      {
+       "icon": "key",
+       "label": "Signed with the owner's key"
+      },
+      {
+       "icon": "check",
+       "label": "Comes back exactly"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The prototype, a Python program called copal-sstr, has two verbs. Record freezes a stream from a pipe, or a file, into a .sstr file. Play lets it go: into a new file, to a player at the pace it was captured, or over HTTP to VLC or mpv, each client reading from the start. Every piece of the stream becomes a record stamped with when it arrived and guarded by an error-correcting code; every 16 data records share a parity record that can rebuild one of them; and checkpoints sign a running chain of hashes with the user's SSH key. Nothing is encrypted and nothing is decoded. A third layer, the armor, turns the file into short, checked text lines for a serial cable. On a Copal guest, a 20-second live capture played while it was still being recorded came back byte for byte, and damage was repaired up to the limit the design predicts.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses copal-sstr, and for what",
+     "caption": "UML use cases, the outside: a live source, the user, the players and a serial line, and what each uses the prototype for.",
+     "system": "copal-sstr.py, version 0",
+     "actors": [
+      {
+       "id": "src",
+       "label": "ffmpeg, a live source",
+       "side": "left"
+      },
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "left"
+      },
+      {
+       "id": "player",
+       "label": "VLC or mpv",
+       "side": "right"
+      },
+      {
+       "id": "tty",
+       "label": "a serial line",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "rec",
+       "label": "Record a stream"
+      },
+      {
+       "id": "file",
+       "label": "Play into a file"
+      },
+      {
+       "id": "ver",
+       "label": "Verify the signature"
+      },
+      {
+       "id": "pace",
+       "label": "Play at its pace"
+      },
+      {
+       "id": "serve",
+       "label": "Serve over HTTP"
+      },
+      {
+       "id": "arm",
+       "label": "Armor for a tty"
+      }
+     ],
+     "links": [
+      [
+       "src",
+       "rec"
+      ],
+      [
+       "user",
+       "rec"
+      ],
+      [
+       "user",
+       "file"
+      ],
+      [
+       "user",
+       "ver"
+      ],
+      [
+       "player",
+       "pace"
+      ],
+      [
+       "player",
+       "serve"
+      ],
+      [
+       "tty",
+       "arm"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From bytes in to the stream again",
+     "caption": "UML activity, one level in: a record is cut, coded, grouped and signed; on reading, damage is repaired before the stream plays.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "bytes arrive",
+       "kind": "start"
+      },
+      {
+       "id": "cut",
+       "label": "Cut a record",
+       "kind": "action",
+       "sub": "64 KiB or 200 ms"
+      },
+      {
+       "id": "rs",
+       "label": "Inner code",
+       "kind": "action",
+       "sub": "RS(255,223)"
+      },
+      {
+       "id": "par",
+       "label": "Outer code",
+       "kind": "action",
+       "sub": "XOR per 16"
+      },
+      {
+       "id": "ck",
+       "label": "Checkpoint",
+       "kind": "action",
+       "sub": "signed"
+      },
+      {
+       "id": "dmg",
+       "label": "Damaged on read?",
+       "kind": "decision"
+      },
+      {
+       "id": "fix",
+       "label": "Repair, rebuild",
+       "kind": "action"
+      },
+      {
+       "id": "play",
+       "label": "Play",
+       "kind": "action",
+       "sub": "file or HTTP"
+      },
+      {
+       "id": "e",
+       "label": "the stream again",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "cut"
+      },
+      {
+       "from": "cut",
+       "to": "rs"
+      },
+      {
+       "from": "rs",
+       "to": "par"
+      },
+      {
+       "from": "par",
+       "to": "ck"
+      },
+      {
+       "from": "ck",
+       "to": "dmg"
+      },
+      {
+       "from": "dmg",
+       "to": "fix",
+       "label": "yes"
+      },
+      {
+       "from": "dmg",
+       "to": "play",
+       "label": "no"
+      },
+      {
+       "from": "fix",
+       "to": "play"
+      },
+      {
+       "from": "play",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "A record is two copies of its 32-byte header, each an RS(64,32) codeword behind a sync marker, then a body of 223-byte pieces, each given 32 parity bytes, then interleaved. With n − k parity symbols, Reed–Solomon corrects e errors at unknown places and f erasures at known ones while 2e + f ≤ n − k, here 32. Every G = 16 data records get a parity record, the XOR of their bodies, so by design the file is R = (1 + 32/223) × (1 + 1/G) = 1.215 times the payload. Each checkpoint digest Dₙ is the SHA-256 of the digest before it and of the new entries, each a record's number and hash; ssh-keygen signs Dₙ. At bit error rate p, a byte is wrong with probability q = 1 − (1 − p) to the eighth power; at p = 0.01, q ≈ 8 %, about 20 wrong bytes a codeword against a limit of 16.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The prototype's parts, and what each hands on",
+     "caption": "UML components, two levels in: the source, the recorder, the signer, the file, the reader, the armor and the players.",
+     "parts": [
+      {
+       "id": "ff",
+       "label": "ffmpeg",
+       "sub": "MPEG-TS on stdin"
+      },
+      {
+       "id": "rec",
+       "label": "record",
+       "sub": "copal-sstr.py"
+      },
+      {
+       "id": "ssh",
+       "label": "ssh-keygen -Y",
+       "sub": "signs each digest"
+      },
+      {
+       "id": "cap",
+       "label": "cap.sstr",
+       "sub": "records on disk"
+      },
+      {
+       "id": "play",
+       "label": "play, verify",
+       "sub": "repair, check, emit"
+      },
+      {
+       "id": "arm",
+       "label": "armor, recv",
+       "sub": "80-column lines"
+      },
+      {
+       "id": "vlc",
+       "label": "VLC, mpv",
+       "sub": "HTTP clients"
+      }
+     ],
+     "links": [
+      {
+       "from": "ff",
+       "to": "rec",
+       "label": "bytes"
+      },
+      {
+       "from": "rec",
+       "to": "ssh",
+       "label": "digest"
+      },
+      {
+       "from": "rec",
+       "to": "cap",
+       "label": "records"
+      },
+      {
+       "from": "cap",
+       "to": "play",
+       "label": "records"
+      },
+      {
+       "from": "play",
+       "to": "vlc",
+       "label": "the stream"
+      },
+      {
+       "from": "cap",
+       "to": "arm",
+       "label": "bytes"
+      }
+     ],
+     "formulas": [
+      [
+       "2e + f ≤ n − k = 32",
+       "what one RS(255,223) codeword corrects"
+      ],
+      [
+       "R = (1 + 32/223) × (1 + 1/16) = 1.215",
+       "the designed size over the payload"
+      ],
+      [
+       "255 × 0.077 ≈ 20 > 16",
+       "wrong bytes a codeword at a bit error rate of 0.01"
+      ]
+     ],
+     "system": "one Copal guest"
+    },
+    {
+     "kind": "sequence",
+     "title": "A live capture, recorded and followed",
+     "caption": "UML sequence, the innermost level: ffmpeg feeds record, which writes data, parity and signed checkpoints while play follows the growing file.",
+     "lifelines": [
+      {
+       "id": "ff",
+       "label": "ffmpeg"
+      },
+      {
+       "id": "rec",
+       "label": "record"
+      },
+      {
+       "id": "file",
+       "label": "cap.sstr"
+      },
+      {
+       "id": "ssh",
+       "label": "ssh-keygen"
+      },
+      {
+       "id": "fol",
+       "label": "play --follow"
+      }
+     ],
+     "messages": [
+      {
+       "from": "ff",
+       "to": "rec",
+       "label": "TS bytes, live"
+      },
+      {
+       "from": "rec",
+       "to": "file",
+       "label": "H, then D records"
+      },
+      {
+       "from": "fol",
+       "to": "file",
+       "label": "read as it grows"
+      },
+      {
+       "from": "rec",
+       "to": "file",
+       "label": "P after 16 D"
+      },
+      {
+       "from": "rec",
+       "to": "ssh",
+       "label": "sign digest Dn"
+      },
+      {
+       "from": "ssh",
+       "to": "rec",
+       "label": "signature",
+       "reply": true
+      },
+      {
+       "from": "rec",
+       "to": "file",
+       "label": "C checkpoint, twice"
+      },
+      {
+       "from": "rec",
+       "to": "file",
+       "label": "E end record"
+      },
+      {
+       "from": "file",
+       "to": "fol",
+       "label": "E read: exit 0",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "Dn = SHA-256(tag, Dn−1, seq, h, …)",
+       "each checkpoint folds in the one before"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was measured on a Copal aarch64 guest under UTM (Alpine 3.24.1, kernel 6.18.50-0-virt, 4 CPUs), with the prototype in Python 3.14.7, OpenSSH 10.3p1 for signing with throwaway Ed25519 keys, ffmpeg 8.1.2 test sources in MPEG-TS, mpv 0.41.0, VLC 3.0.23 and curl 8.22.0 as clients, and a socat pty pair at 115200 baud as the serial line. The code was given 2,000 random codewords within its bound and 1,000 beyond it. Random payloads of 20 MB, 4 MB and 500 KB were recorded, played with -o and compared with cmp, with timings. A 20-second live stream was captured while another process followed it from four seconds in. Copies of a signed capture were damaged in seven ways, then played and verified against the signer's and a stranger's allowed signers. The armor was sent through the pty, and through a noise script that dropped lines, flipped bits and injected a kernel message every 50 lines.",
+  "table": {
+   "head": [
+    "Test",
+    "Result"
+   ],
+   "rows": [
+    [
+     "20 MB random, recorded and played with -o",
+     "1.2242 of the payload; record 2.98 s (6.7 MB/s); play 0.16 s, identical"
+    ],
+    [
+     "20 s live MPEG-TS, played while captured",
+     "follow.ts and out.ts identical to ref.ts; --paced 19.48 s"
+    ],
+    [
+     "Bit errors 3e-3, 500 KB capture",
+     "identical; 52 header and 14,714 body bytes corrected"
+    ],
+    [
+     "Bit errors 1e-2, 500 KB capture",
+     "nothing; exit 1; 31 data records lost"
+    ],
+    [
+     "Two data records wiped in one group",
+     "3,868,928 bytes; exit 1"
+    ],
+    [
+     "Record 11 re-encoded with byte 1000 changed",
+     "4,000,000 bytes; exit 1; 1 checkpoint bad"
+    ],
+    [
+     "Armor over the pty at 115200 baud",
+     "11,471 bytes a second against 11,520; 4,500 payload bytes a second"
+    ],
+    [
+     "5 % and 8 % of lines dropped",
+     "identical, exit 0; 69,748 of 78,020, exit 1"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Size on disk over the payload, by capture",
+    "caption": "Test data: each capture's size on disk over its payload, against the 1.215 the design gives for full records.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "20 MB random",
+      "value": 1.2242,
+      "note": "1.2242; 64 KiB records"
+     },
+     {
+      "label": "4 MB random, signed",
+      "value": 1.2256,
+      "note": "1.2256"
+     },
+     {
+      "label": "500 KB, 16 KiB records",
+      "value": 1.2506,
+      "note": "1.2506"
+     },
+     {
+      "label": "20 s live MPEG-TS",
+      "value": 1.3042,
+      "note": "1.3042; records 21,265 B on average"
+     },
+     {
+      "label": "8 s tone, 4,136 B records",
+      "value": 1.4153,
+      "note": "1.4153"
+     }
+    ],
+    "ref": {
+     "value": 1.215,
+     "label": "designed: 1.215"
+    }
+   },
+   {
+    "kind": "bars",
+    "title": "Wrong bytes per codeword, by bit error rate",
+    "caption": "A simulation from the report's reasoning: expected wrong bytes in a 255-byte codeword at each tested bit error rate, against the limit of 16.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "1e-5",
+      "value": 0.0204,
+      "note": "measured: identical"
+     },
+     {
+      "label": "1e-4",
+      "value": 0.204,
+      "note": "measured: identical"
+     },
+     {
+      "label": "1e-3",
+      "value": 2.03,
+      "note": "measured: identical"
+     },
+     {
+      "label": "3e-3",
+      "value": 6.06,
+      "note": "measured: identical"
+     },
+     {
+      "label": "1e-2",
+      "value": 19.7,
+      "note": "measured: everything lost"
+     }
+    ],
+    "ref": {
+     "value": 16,
+     "label": "limit: 16"
+    }
+   }
+  ],
+  "simulation": "Fig. T1 is not a simulation: it is a replay of the ratios in Table V-B, drawn against the designed 1.215 = (1 + 32/223) × (1 + 1/16) of Section III-D. Fig. T2 is a simulation, computed from the relation behind Section VI's cliff: a byte of eight bits is wrong with probability q = 1 − (1 − p) to the eighth power, where p is the bit error rate, so a 255-byte codeword expects 255 × q wrong bytes, against the 16 errors RS(255,223) corrects. At p = 0.01 that is 19.7, the \"about 20\" of Section VI; at the rates the captures survived, 3e-3 and below, it is 6.1 or fewer. It is an average over codewords, not a count of any one of them."
+ },
+ "corrections": [
+  {
+   "find": "up to 3 in 1,000",
+   "note": "Table V-E ran bit errors of 1e-3 and 3e-3 on the 500 KB capture in 16 KiB records, not on the 4 MB one; the 4 MB capture was tested up to 1e-4, 1 in 10,000. Both captures were signed."
+  },
+  {
+   "find": "1.059.",
+   "note": "The same measurement in One Workspace for Streams, Section IX-A, gives 1.2439 and 1.3198 at a 16 KiB chunk, and 1.3198 ÷ 1.2439 = 1.061, not 1.064; 1.064 is the ratio of the rounded figures, 1.32 ÷ 1.24. Its three chunk sizes give 1.055 to 1.072."
+  }
+ ],
+ "update": "Later reports changed parts of this story. *One Workspace for Streams* (from 15 September) reports that the Rust `sstr` of the staticstream project does everything this prototype does, with no external crates, and agrees with it in 44 comparisons through thirteen kinds of damage and a noisy serial line. It records 5.9 times faster and repairs a damaged capture 14.5 times faster; on an undamaged capture Python, whose SHA-256 and CRC-32 run in C, still plays and verifies faster. Its phase 4 made version 1 what `sstr record` writes, and found that version 1 also recovers a burst of 4 KiB that falls across two records of one group. On 29 September, *Text Is Data* found that the Rust `sstr verify` printed a capture header's control characters to the terminal and let a newline in a one-line field forge rows under `note`; both were closed that day (backlog entries T-03 and T-04). The Python prototype measured here stays at version 0.",
+ "bridges": [
+  {
+   "after": "The holding time has grown since:",
+   "done": "how stopped light is held, and for how long",
+   "next": "the same move, in software",
+   "icon": "wave"
+  },
+  {
+   "after": "Newer designs make streaming authenticated encryption",
+   "done": "streams that are encrypted and authenticated",
+   "next": "integrity without encryption",
+   "icon": "lock"
+  },
+  {
+   "after": "and measured on 4 MiB with groups full",
+   "done": "version 1's second row and its cost",
+   "next": "why a version 0 reader still reads it",
+   "icon": "document"
+  },
+  {
+   "after": "A checkpoint is written after every 64 hashed records",
+   "done": "when a checkpoint is written",
+   "next": "how its digest is chained and signed",
+   "icon": "key"
+  },
+  {
+   "after": "`recv` joins the lines back into the",
+   "done": "the armor's lines and what recv does",
+   "next": "how fast the armor moves",
+   "icon": "clock"
+  },
+  {
+   "after": "**Parity that could not rebuild.**",
+   "done": "the parity fault and its fix",
+   "next": "a header written only once",
+   "icon": "list"
+  },
+  {
+   "after": "The server makes a growing capture into",
+   "done": "three ways a static stream plays",
+   "next": "what the 20 percent buys",
+   "icon": "shield"
+  },
+  {
+   "after": "A different split of the same budget",
+   "done": "where the measured cliff sits",
+   "next": "the weak part, the outer code",
+   "icon": "wrench"
+  },
+  {
+   "after": "A code that made parity independent of record sizes",
+   "done": "what version 1 fixed, and what it did not",
+   "next": "the serial line's lower cliff",
+   "icon": "usb"
+  },
+  {
+   "after": "A receiver with a return channel could also",
+   "done": "how the serial limit could rise",
+   "next": "whether a cipher with an IV is a stream",
+   "icon": "key"
+  },
+  {
+   "after": "\"Seed\" fits a second way too.",
+   "done": "the shape kept from a cipher",
+   "next": "signing with keys people already have",
+   "icon": "seal"
+  },
+  {
+   "after": "`play` writes records as they come and verifies",
+   "done": "validity, trust, and when to verify",
+   "next": "no codecs, compression and speed",
+   "icon": "gear"
+  },
+  {
+   "after": "A C implementation of the same format",
+   "done": "compression and speed in pure Python",
+   "next": "what a capture format does not settle",
+   "icon": "scale"
+  },
+  {
+   "after": "A signature adds provenance",
+   "done": "what a signature does and does not prove",
+   "next": "the format among its neighbors",
+   "icon": "map"
+  }
+ ],
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the report sets out to do",
+     "caption": "The big picture of Section I: define a static stream, survey what exists, specify a format, then build a prototype and measure it.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "Define a static stream"
+      },
+      {
+       "icon": "search",
+       "label": "Survey what exists"
+      },
+      {
+       "icon": "document",
+       "label": "Specify a format"
+      },
+      {
+       "icon": "wrench",
+       "label": "Build it and measure"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "The format, as it was asked for",
+     "caption": "UML use cases of the objectives: record and play, serve clients, sign with the user's key, correct bit errors, and cross a tty.",
+     "system": ".sstr, as asked",
+     "actors": [
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "left"
+      },
+      {
+       "id": "player",
+       "label": "a player",
+       "side": "right"
+      },
+      {
+       "id": "port",
+       "label": "a COM port",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "rec",
+       "label": "Record (compress)"
+      },
+      {
+       "id": "sign",
+       "label": "Sign with own key"
+      },
+      {
+       "id": "play",
+       "label": "Play (expand)"
+      },
+      {
+       "id": "serve",
+       "label": "Serve clients"
+      },
+      {
+       "id": "fec",
+       "label": "Correct bit errors"
+      },
+      {
+       "id": "tty",
+       "label": "Carry over a tty"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "rec"
+      ],
+      [
+       "user",
+       "sign"
+      ],
+      [
+       "player",
+       "play"
+      ],
+      [
+       "player",
+       "serve"
+      ],
+      [
+       "port",
+       "fec"
+      ],
+      [
+       "port",
+       "tty"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Background: What Already Exists",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the format borrows from",
+     "caption": "The big picture of Section II: what already exists, from tape and time-shift recording to codes, seals and serial lines.",
+     "panels": [
+      {
+       "icon": "film",
+       "label": "Tape and time-shift"
+      },
+      {
+       "icon": "server",
+       "label": "Server and client"
+      },
+      {
+       "icon": "shield",
+       "label": "Codes for damage"
+      },
+      {
+       "icon": "lock",
+       "label": "Chains and seals"
+      },
+      {
+       "icon": "terminal",
+       "label": "Serial lines"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Where each borrowed idea lands",
+     "caption": "UML components of the survey: each family of prior work hands one idea to the format.",
+     "parts": [
+      {
+       "id": "vcr",
+       "label": "VCR, TiVo",
+       "sub": "pace, timeshift"
+      },
+      {
+       "id": "vlc",
+       "label": "VLS and VLC",
+       "sub": "server, client"
+      },
+      {
+       "id": "ts",
+       "label": "MPEG-TS, DVB-S",
+       "sub": "sync, RS"
+      },
+      {
+       "id": "par",
+       "label": "SMPTE, PAR2",
+       "sub": "parity"
+      },
+      {
+       "id": "age",
+       "label": "age, journald",
+       "sub": "chain, seal"
+      },
+      {
+       "id": "ser",
+       "label": "XMODEM, Intel HEX",
+       "sub": "checked lines"
+      },
+      {
+       "id": "sstr",
+       "label": ".sstr",
+       "sub": "version 0"
+      }
+     ],
+     "links": [
+      {
+       "from": "vcr",
+       "to": "sstr"
+      },
+      {
+       "from": "vlc",
+       "to": "sstr"
+      },
+      {
+       "from": "ts",
+       "to": "sstr"
+      },
+      {
+       "from": "par",
+       "to": "sstr"
+      },
+      {
+       "from": "age",
+       "to": "sstr"
+      },
+      {
+       "from": "ser",
+       "to": "sstr"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Stopped light, the analogy",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Light stopped, then let go",
+     "caption": "Section II-A: in stopped-light experiments the pulse's state is written into matter and read back out as light.",
+     "panels": [
+      {
+       "icon": "sun",
+       "label": "A light pulse"
+      },
+      {
+       "icon": "snow",
+       "label": "Slowed to 17 m/s"
+      },
+      {
+       "icon": "lock",
+       "label": "Held in matter"
+      },
+      {
+       "icon": "arrow",
+       "label": "Read back out"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Recording what was broadcast",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "From broadcast to object",
+     "caption": "Section II-B: the VCR made broadcast an object, the Supreme Court held time-shifting fair use, and a hard disk added pause and rewind.",
+     "panels": [
+      {
+       "icon": "film",
+       "label": "1975: Betamax"
+      },
+      {
+       "icon": "film",
+       "label": "1976: VHS"
+      },
+      {
+       "icon": "scale",
+       "label": "1984: time-shifting fair"
+      },
+      {
+       "icon": "disk",
+       "label": "1999: TiVo, ReplayTV"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The server and the client",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "VideoLAN's two halves",
+     "caption": "Section II-C: VideoLAN began as a server and a client; VLC now holds stream output, dump and timeshift itself.",
+     "parts": [
+      {
+       "id": "vls",
+       "label": "VLS",
+       "sub": "VideoLAN Server"
+      },
+      {
+       "id": "vlc",
+       "label": "VLC",
+       "sub": "VideoLAN Client"
+      },
+      {
+       "id": "sout",
+       "label": "stream output",
+       "sub": "to a file or network"
+      },
+      {
+       "id": "dump",
+       "label": "demuxdump",
+       "sub": "no decoding"
+      },
+      {
+       "id": "ts",
+       "label": "timeshift",
+       "sub": "in the core"
+      }
+     ],
+     "links": [
+      {
+       "from": "vls",
+       "to": "vlc",
+       "label": "stream"
+      },
+      {
+       "from": "vlc",
+       "to": "sout"
+      },
+      {
+       "from": "vlc",
+       "to": "dump"
+      },
+      {
+       "from": "vlc",
+       "to": "ts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Containers built to be damaged",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Containers that expect damage",
+     "caption": "Section II-D: transport stream packets, DVB-S codes, Ogg pages, asciicast events and WARC records, built to be damaged or to keep time.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "MPEG-TS: sync 0x47"
+      },
+      {
+       "icon": "shield",
+       "label": "DVB-S: RS(204,188)"
+      },
+      {
+       "icon": "check",
+       "label": "Ogg: a CRC a page"
+      },
+      {
+       "icon": "clock",
+       "label": "asciicast: timed events"
+      },
+      {
+       "icon": "globe",
+       "label": "WARC: web archives"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Archives read like tape",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Archives that read like tape",
+     "caption": "Section II-E: tar's blocks read in order, zstd's frames with a seek table, and xz's blocks with an index.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "tar: 512-byte blocks"
+      },
+      {
+       "icon": "box",
+       "label": "zstd: frames, seek table"
+      },
+      {
+       "icon": "search",
+       "label": "xz: blocks and an index"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Error correction",
+   "after": "The SMPTE matrix is the one that lands",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five ways to correct",
+     "caption": "Section II-F: codes for space links, QR codes, file archives, video over IP and fountain codes, each correcting a different loss.",
+     "panels": [
+      {
+       "icon": "star",
+       "label": "CCSDS: 16 a codeword"
+      },
+      {
+       "icon": "target",
+       "label": "QR: up to 30 %"
+      },
+      {
+       "icon": "disk",
+       "label": "PAR2: lost file blocks"
+      },
+      {
+       "icon": "film",
+       "label": "SMPTE: XOR matrix"
+      },
+      {
+       "icon": "wave",
+       "label": "RaptorQ: a fountain"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Chaining, sealing and signing",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Chains, ends and seals",
+     "caption": "Section II-G: cipher modes that run over a stream, end markers that catch truncation, and integrity without encryption.",
+     "panels": [
+      {
+       "icon": "loop",
+       "label": "CBC: chained blocks"
+      },
+      {
+       "icon": "key",
+       "label": "CTR: a keystream"
+      },
+      {
+       "icon": "flag",
+       "label": "age: a final chunk"
+      },
+      {
+       "icon": "lock",
+       "label": "journald, CT: sealed"
+      },
+      {
+       "icon": "seal",
+       "label": "ssh-keygen -Y: sign"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. Bytes over a serial line",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Bytes across a serial line",
+     "caption": "Section II-H: text encodings, transfer protocols, checked line records, framing and file signatures, the ways bytes have crossed a serial line.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "base64: short lines"
+      },
+      {
+       "icon": "box",
+       "label": "XMODEM: 128-byte blocks"
+      },
+      {
+       "icon": "check",
+       "label": "Intel HEX: a checksum a line"
+      },
+      {
+       "icon": "usb",
+       "label": "8N1: 10 bits a byte"
+      },
+      {
+       "icon": "shield",
+       "label": "PNG: a guarding signature"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "I. Archival practice",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Fixity at the core",
+     "caption": "Section II-I: archival practice makes fixity the core: a stored object comes with a digest to check it against.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "OAIS and BagIt"
+      },
+      {
+       "icon": "box",
+       "label": "A stored object"
+      },
+      {
+       "icon": "key",
+       "label": "Comes with a digest"
+      },
+      {
+       "icon": "check",
+       "label": "Checked against it"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Design: the Static Stream Format, Version 0",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Version 0, in one picture",
+     "caption": "The big picture of Section III: a file signature, then records, each with two header copies and a coded body, parity, and signed checkpoints.",
+     "panels": [
+      {
+       "icon": "seal",
+       "label": "A signature, after PNG"
+      },
+      {
+       "icon": "list",
+       "label": "Records, two headers"
+      },
+      {
+       "icon": "shield",
+       "label": "Bodies in RS(255,223)"
+      },
+      {
+       "icon": "box",
+       "label": "Parity per 16 records"
+      },
+      {
+       "icon": "key",
+       "label": "Signed checkpoints"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "A record, as the reader meets it",
+     "caption": "UML activity of a record on read: found by its sync, header decoded, body checked, decoded only if bad, rebuilt from parity if lost.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a sync marker",
+       "kind": "start"
+      },
+      {
+       "id": "head",
+       "label": "Decode the header",
+       "kind": "action"
+      },
+      {
+       "id": "crc",
+       "label": "Body CRC good?",
+       "kind": "decision"
+      },
+      {
+       "id": "rs",
+       "label": "Reed–Solomon decode",
+       "kind": "action"
+      },
+      {
+       "id": "ok",
+       "label": "Corrected?",
+       "kind": "decision"
+      },
+      {
+       "id": "par",
+       "label": "Rebuild from parity",
+       "kind": "action"
+      },
+      {
+       "id": "out",
+       "label": "Emit the payload",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "played",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "head"
+      },
+      {
+       "from": "head",
+       "to": "crc"
+      },
+      {
+       "from": "crc",
+       "to": "out",
+       "label": "yes"
+      },
+      {
+       "from": "crc",
+       "to": "rs",
+       "label": "no"
+      },
+      {
+       "from": "rs",
+       "to": "ok"
+      },
+      {
+       "from": "ok",
+       "to": "out",
+       "label": "yes"
+      },
+      {
+       "from": "ok",
+       "to": "par",
+       "label": "no"
+      },
+      {
+       "from": "par",
+       "to": "out"
+      },
+      {
+       "from": "out",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Principles",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The principles of version 0",
+     "caption": "Section III-A: time is content, write once in order, bytes not codecs, find your place again, then detect, correct and prove.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "Order and time are content"
+      },
+      {
+       "icon": "document",
+       "label": "Write once, in order"
+      },
+      {
+       "icon": "box",
+       "label": "Bytes, not codecs"
+      },
+      {
+       "icon": "search",
+       "label": "Find your place again"
+      },
+      {
+       "icon": "shield",
+       "label": "Detect, correct, prove"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Layout",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A file and one record, in order",
+     "caption": "Section III-B: the file opens with an eight-byte signature, then records: two header copies of 68 bytes each, then the coded body.",
+     "panels": [
+      {
+       "icon": "seal",
+       "label": "Signature: 8 bytes"
+      },
+      {
+       "icon": "list",
+       "label": "Header copy A: 68 bytes"
+      },
+      {
+       "icon": "list",
+       "label": "Header copy B: 68 bytes"
+      },
+      {
+       "icon": "shield",
+       "label": "Body: RS(255,223)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The inner code",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Cut, code, interleave",
+     "caption": "Section III-C: the body is cut into 223-byte pieces, each given 32 parity bytes, then interleaved so a burst is spread across them.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "plain body",
+       "kind": "start"
+      },
+      {
+       "id": "cut",
+       "label": "Cut into 223 bytes",
+       "kind": "action"
+      },
+      {
+       "id": "rs",
+       "label": "Add 32 parity bytes",
+       "kind": "action",
+       "sub": "each piece"
+      },
+      {
+       "id": "il",
+       "label": "Interleave",
+       "kind": "action",
+       "sub": "byte by byte"
+      },
+      {
+       "id": "e",
+       "label": "body on disk",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "cut"
+      },
+      {
+       "from": "cut",
+       "to": "rs"
+      },
+      {
+       "from": "rs",
+       "to": "il"
+      },
+      {
+       "from": "il",
+       "to": "e"
+      }
+     ],
+     "note": "A 64 KiB record is 294 codewords: a burst of B bytes puts about B/294 in each."
+    }
+   ]
+  },
+  {
+   "heading": "D. The outer code",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Sixteen records, one parity record",
+     "caption": "Section III-D: after every 16 data records, a parity record lists them and holds their XOR, so any one lost can be rebuilt.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "16 data records"
+      },
+      {
+       "icon": "list",
+       "label": "Entries: seq, time, CRC"
+      },
+      {
+       "icon": "shield",
+       "label": "XOR, padded to longest"
+      },
+      {
+       "icon": "wrench",
+       "label": "Rebuild any one"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Checkpoints and signing",
+   "after": "where each hᵢ is the SHA-256",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "From digest to signature",
+     "caption": "Section III-E: each checkpoint folds the digest before it and the new entries into a new digest, which ssh-keygen signs.",
+     "lifelines": [
+      {
+       "id": "w",
+       "label": "writer"
+      },
+      {
+       "id": "sha",
+       "label": "SHA-256"
+      },
+      {
+       "id": "ssh",
+       "label": "ssh-keygen -Y"
+      },
+      {
+       "id": "file",
+       "label": "the file"
+      }
+     ],
+     "messages": [
+      {
+       "from": "w",
+       "to": "sha",
+       "label": "previous digest, entries"
+      },
+      {
+       "from": "sha",
+       "to": "w",
+       "label": "new digest",
+       "reply": true
+      },
+      {
+       "from": "w",
+       "to": "ssh",
+       "label": "sign, -n sstr@copal"
+      },
+      {
+       "from": "ssh",
+       "to": "w",
+       "label": "signature",
+       "reply": true
+      },
+      {
+       "from": "w",
+       "to": "file",
+       "label": "C record, twice"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Timing and cutting",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "When a record is cut",
+     "caption": "Section III-F: a record is cut when full or after 200 milliseconds, stamped with its first byte's time, and aligned to whole packets.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "64 KiB, or 200 ms"
+      },
+      {
+       "icon": "pin",
+       "label": "Time of its first byte"
+      },
+      {
+       "icon": "box",
+       "label": "Whole 188-byte packets"
+      },
+      {
+       "icon": "flag",
+       "label": "SIGTERM: an end record"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. The interface: record and play",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Record, then play six ways",
+     "caption": "Section III-G: the interface: record, then play into a file, at pace, following a growing file, or served, and verify.",
+     "system": "copal-sstr.py",
+     "actors": [
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "left"
+      },
+      {
+       "id": "fs",
+       "label": "the filesystem",
+       "side": "left"
+      },
+      {
+       "id": "player",
+       "label": "mpv or VLC",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "rec",
+       "label": "record OUT"
+      },
+      {
+       "id": "ver",
+       "label": "verify IN"
+      },
+      {
+       "id": "o",
+       "label": "play -o FILE"
+      },
+      {
+       "id": "paced",
+       "label": "play --paced"
+      },
+      {
+       "id": "follow",
+       "label": "play --follow"
+      },
+      {
+       "id": "serve",
+       "label": "play --serve"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "rec"
+      ],
+      [
+       "user",
+       "ver"
+      ],
+      [
+       "fs",
+       "o"
+      ],
+      [
+       "player",
+       "paced"
+      ],
+      [
+       "player",
+       "follow"
+      ],
+      [
+       "player",
+       "serve"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. The tty layer",
+   "after": "The line format gives these guarantees:",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Armor, a tty, and recv",
+     "caption": "Section III-H: armor turns bytes into checked 80-column lines; recv rebuilds the file and hands lost ranges to the decoder as erasures.",
+     "lifelines": [
+      {
+       "id": "arm",
+       "label": "armor"
+      },
+      {
+       "id": "tty",
+       "label": "the tty"
+      },
+      {
+       "id": "recv",
+       "label": "recv"
+      },
+      {
+       "id": "play",
+       "label": "play, verify"
+      }
+     ],
+     "messages": [
+      {
+       "from": "arm",
+       "to": "tty",
+       "label": "BEGIN line"
+      },
+      {
+       "from": "arm",
+       "to": "tty",
+       "label": "offset, 45 bytes, CRC"
+      },
+      {
+       "from": "tty",
+       "to": "recv",
+       "label": "lines; some lost, some noise"
+      },
+      {
+       "from": "arm",
+       "to": "tty",
+       "label": "END: length, hash"
+      },
+      {
+       "from": "tty",
+       "to": "recv",
+       "label": "END line"
+      },
+      {
+       "from": "recv",
+       "to": "play",
+       "label": ".sstr + erasure mask"
+      },
+      {
+       "from": "play",
+       "to": "recv",
+       "label": "payload, exit 0",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Method",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "What the tests did",
+     "caption": "The big picture of Section IV: the test scripts, the live source, the players and a noisy line, and what each exercised.",
+     "system": "the bench, a Copal guest",
+     "actors": [
+      {
+       "id": "tests",
+       "label": "the test scripts",
+       "side": "left"
+      },
+      {
+       "id": "ff",
+       "label": "ffmpeg",
+       "side": "left"
+      },
+      {
+       "id": "clients",
+       "label": "mpv, VLC, curl",
+       "side": "right"
+      },
+      {
+       "id": "noise",
+       "label": "the noise script",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "rt",
+       "label": "Record and compare"
+      },
+      {
+       "id": "dmg",
+       "label": "Damage and verify"
+      },
+      {
+       "id": "live",
+       "label": "Capture a live stream"
+      },
+      {
+       "id": "follow",
+       "label": "Follow a growing file"
+      },
+      {
+       "id": "serve",
+       "label": "Serve and decode"
+      },
+      {
+       "id": "tty",
+       "label": "Cross a pty"
+      }
+     ],
+     "links": [
+      [
+       "tests",
+       "rt"
+      ],
+      [
+       "tests",
+       "dmg"
+      ],
+      [
+       "ff",
+       "live"
+      ],
+      [
+       "ff",
+       "follow"
+      ],
+      [
+       "clients",
+       "serve"
+      ],
+      [
+       "noise",
+       "tty"
+      ]
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "The live-capture rig",
+     "caption": "UML components of the live-capture rig: ffmpeg through tee into record, followed while it grew, then compared and probed.",
+     "parts": [
+      {
+       "id": "ff",
+       "label": "ffmpeg -re",
+       "sub": "20 s test source"
+      },
+      {
+       "id": "tee",
+       "label": "tee",
+       "sub": "ref.ts"
+      },
+      {
+       "id": "rec",
+       "label": "record",
+       "sub": "cap.sstr, signed"
+      },
+      {
+       "id": "fol",
+       "label": "play --follow",
+       "sub": "follow.ts, from 4 s"
+      },
+      {
+       "id": "out",
+       "label": "play -o",
+       "sub": "out.ts"
+      },
+      {
+       "id": "cmp",
+       "label": "cmp, ffprobe",
+       "sub": "compare, count"
+      }
+     ],
+     "links": [
+      {
+       "from": "ff",
+       "to": "tee",
+       "label": "TS"
+      },
+      {
+       "from": "tee",
+       "to": "rec",
+       "label": "TS"
+      },
+      {
+       "from": "rec",
+       "to": "fol",
+       "label": "growing file"
+      },
+      {
+       "from": "rec",
+       "to": "out",
+       "label": "finished file"
+      },
+      {
+       "from": "fol",
+       "to": "cmp"
+      },
+      {
+       "from": "out",
+       "to": "cmp"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Materials",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The bench and its tools",
+     "caption": "Section IV, the materials: a Copal guest under UTM, the prototype in plain Python, throwaway SSH keys, test streams, players and a pty pair.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Copal aarch64 guest"
+      },
+      {
+       "icon": "code",
+       "label": "Python 3.14.7, stdlib"
+      },
+      {
+       "icon": "key",
+       "label": "Ed25519 test keys"
+      },
+      {
+       "icon": "film",
+       "label": "ffmpeg, mpv, VLC"
+      },
+      {
+       "icon": "usb",
+       "label": "socat pty pair"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Procedures",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Seven procedures, in order",
+     "caption": "UML activity of the procedures: the code first, then round trip, live capture, clients, damage, the serial line and files.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "begin",
+       "kind": "start"
+      },
+      {
+       "id": "code",
+       "label": "1. The code",
+       "kind": "action"
+      },
+      {
+       "id": "rt",
+       "label": "2. Round trip",
+       "kind": "action"
+      },
+      {
+       "id": "live",
+       "label": "3. Live capture",
+       "kind": "action"
+      },
+      {
+       "id": "cl",
+       "label": "4. Clients",
+       "kind": "action"
+      },
+      {
+       "id": "dmg",
+       "label": "5. Damage",
+       "kind": "action"
+      },
+      {
+       "id": "ser",
+       "label": "6. Serial line",
+       "kind": "action"
+      },
+      {
+       "id": "fil",
+       "label": "7. Files",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "measured",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "code"
+      },
+      {
+       "from": "code",
+       "to": "rt"
+      },
+      {
+       "from": "rt",
+       "to": "live"
+      },
+      {
+       "from": "live",
+       "to": "cl"
+      },
+      {
+       "from": "cl",
+       "to": "dmg"
+      },
+      {
+       "from": "dmg",
+       "to": "ser"
+      },
+      {
+       "from": "ser",
+       "to": "fil"
+      },
+      {
+       "from": "fil",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the measurements found",
+     "caption": "The big picture of Section V: round trips identical, the live capture played while recorded, players decoded it, and damage repaired to a limit.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Round trips identical"
+      },
+      {
+       "icon": "wave",
+       "label": "Live: played while recorded"
+      },
+      {
+       "icon": "film",
+       "label": "mpv, VLC decoded it"
+      },
+      {
+       "icon": "shield",
+       "label": "Damage: mended to a limit"
+      },
+      {
+       "icon": "usb",
+       "label": "Serial: 4,500 B/s"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Payload recovered from the 4 MB capture",
+     "caption": "Section V's damage results for the 4 MB capture: payload recovered in megabytes, whole until two records of one group were lost.",
+     "unit": "MB",
+     "bars": [
+      {
+       "label": "No damage",
+       "value": 4.0,
+       "note": "identical"
+      },
+      {
+       "label": "Bit errors 1e-4",
+       "value": 4.0,
+       "note": "identical"
+      },
+      {
+       "label": "One record wiped",
+       "value": 4.0,
+       "note": "rebuilt from parity"
+      },
+      {
+       "label": "Two in one group",
+       "value": 3.87,
+       "note": "3,868,928 bytes"
+      },
+      {
+       "label": "200 KiB burst",
+       "value": 3.8,
+       "note": "3,803,392 bytes"
+      },
+      {
+       "label": "Truncated at 60 %",
+       "value": 2.42,
+       "note": "2,424,832 bytes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The code",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Codewords corrected and refused",
+     "caption": "Section V-A: all 2,000 codewords within the bound were corrected, all 1,000 beyond it reported uncorrectable, and none decoded wrongly.",
+     "unit": "codewords",
+     "bars": [
+      {
+       "label": "Within 2e + f ≤ 32",
+       "value": 2000,
+       "note": "all corrected"
+      },
+      {
+       "label": "17 to 25 errors",
+       "value": 1000,
+       "note": "all reported uncorrectable"
+      },
+      {
+       "label": "Decoded wrongly",
+       "value": 0,
+       "note": "none"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Round trip and overhead",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Twenty megabytes, there and back",
+     "caption": "Section V-B: 20 MB of random data recorded in 2.98 seconds to 1.2242 of its size, and played back identical in 0.16 seconds.",
+     "panels": [
+      {
+       "icon": "dice",
+       "label": "20 MB random"
+      },
+      {
+       "icon": "disk",
+       "label": "Record: 2.98 s"
+      },
+      {
+       "icon": "box",
+       "label": "24,485,254 bytes"
+      },
+      {
+       "icon": "check",
+       "label": "Play: 0.16 s, identical"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. A live stream, captured and played while captured",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "A live capture, timed",
+     "caption": "Section V-C: the recorder and the follower finished a tenth of a second apart; paced replay took 19.48 seconds, and four times faster, 4.95.",
+     "unit": "s",
+     "bars": [
+      {
+       "label": "Recorder finished",
+       "value": 19.59,
+       "note": "19.59 s"
+      },
+      {
+       "label": "--follow finished",
+       "value": 19.69,
+       "note": "19.69 s; started at 4 s"
+      },
+      {
+       "label": "play --paced",
+       "value": 19.48,
+       "note": "19.48 s"
+      },
+      {
+       "label": "--paced --speed 4",
+       "value": 4.95,
+       "note": "4.95 s"
+      },
+      {
+       "label": "--start 10, length",
+       "value": 9.6,
+       "note": "9.60 s, from 10.42 s in"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Serving players",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Three clients, one server",
+     "caption": "Section V-D: curl got an identical copy; mpv and VLC each got their own paced reader and decoded video and audio.",
+     "lifelines": [
+      {
+       "id": "play",
+       "label": "play --serve"
+      },
+      {
+       "id": "curl",
+       "label": "curl"
+      },
+      {
+       "id": "mpv",
+       "label": "mpv"
+      },
+      {
+       "id": "vlc",
+       "label": "VLC (cvlc)"
+      }
+     ],
+     "messages": [
+      {
+       "from": "curl",
+       "to": "play",
+       "label": "GET, --once"
+      },
+      {
+       "from": "play",
+       "to": "curl",
+       "label": "200 OK, identical",
+       "reply": true
+      },
+      {
+       "from": "mpv",
+       "to": "play",
+       "label": "GET, paced"
+      },
+      {
+       "from": "play",
+       "to": "mpv",
+       "label": "MPEG-2 video, mp2",
+       "reply": true
+      },
+      {
+       "from": "vlc",
+       "to": "play",
+       "label": "GET, paced"
+      },
+      {
+       "from": "play",
+       "to": "vlc",
+       "label": "demux ts, mpgv, mpga",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Damage",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Seven kinds of damage",
+     "caption": "Section V-E: scattered bit errors, bursts, a wiped record and a lost header were repaired; truncation and a forged record were caught.",
+     "panels": [
+      {
+       "icon": "bug",
+       "label": "Bit errors: to 3e-3"
+      },
+      {
+       "icon": "lightning",
+       "label": "Bursts: rebuilt"
+      },
+      {
+       "icon": "key",
+       "label": "Header lost: key kept"
+      },
+      {
+       "icon": "cross",
+       "label": "Forged record: caught"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. The tty layer on a pty",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "The armor's rate on the pty",
+     "caption": "Section V-F: the armor ran at 11,471 bytes a second against a theoretical 11,520, carrying 4,500 payload bytes a second, with nothing lost.",
+     "unit": "B/s",
+     "bars": [
+      {
+       "label": "Theory, 8N1 at 115200",
+       "value": 11520
+      },
+      {
+       "label": "Measured line rate",
+       "value": 11471,
+       "note": "198,864 bytes in 17.33 s"
+      },
+      {
+       "label": "Payload carried",
+       "value": 4500
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. The tty layer on a noisy line",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Payload back as lines are dropped",
+     "caption": "Section V-G: the payload came back whole with up to five percent of lines dropped, and lost whole records from eight percent.",
+     "unit": "bytes",
+     "bars": [
+      {
+       "label": "1 % dropped",
+       "value": 78020,
+       "note": "identical"
+      },
+      {
+       "label": "5 % dropped",
+       "value": 78020,
+       "note": "identical"
+      },
+      {
+       "label": "8 % dropped",
+       "value": 69748,
+       "note": "2 data records lost"
+      },
+      {
+       "label": "10 % dropped",
+       "value": 65612
+      },
+      {
+       "label": "12 % dropped",
+       "value": 33088
+      },
+      {
+       "label": "15 % dropped",
+       "value": 20680
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. Files",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "A shell script: size over the original",
+     "caption": "Section V-H: on a 1.7 MB shell script, deflate came to 0.443 of the original, against gzip's 0.335, xz's 0.267 and zstd's 0.330.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "record --deflate",
+       "value": 0.443
+      },
+      {
+       "label": "record",
+       "value": 1.24
+      },
+      {
+       "label": "gzip -6",
+       "value": 0.335
+      },
+      {
+       "label": "xz -6",
+       "value": 0.267
+      },
+      {
+       "label": "zstd -3",
+       "value": 0.33
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "I. What failed first",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three faults, three fixes",
+     "caption": "Section V-I: three faults of the first version, and their fixes: keep bodies for parity, write headers twice, repeat the header in checkpoints.",
+     "panels": [
+      {
+       "icon": "bug",
+       "label": "First version: three faults"
+      },
+      {
+       "icon": "box",
+       "label": "Keep bodies for parity"
+      },
+      {
+       "icon": "list",
+       "label": "Write each header twice"
+      },
+      {
+       "icon": "key",
+       "label": "Header in every checkpoint"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three ways to play",
+     "caption": "The big picture of Section VI: a static stream plays three ways, as tape, as an archive, and as a broadcast joined live.",
+     "panels": [
+      {
+       "icon": "film",
+       "label": "Tape: in order, at pace"
+      },
+      {
+       "icon": "disk",
+       "label": "Archive: as fast as it goes"
+      },
+      {
+       "icon": "wave",
+       "label": "Broadcast: joined live"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Where the budget went, by design",
+     "caption": "Section VI's budget by design: fourteen percent on the inner code, six and a quarter on the outer, twenty-one and a half together.",
+     "unit": "%",
+     "bars": [
+      {
+       "label": "Inner: RS(255,223)",
+       "value": 14.35,
+       "note": "32 / 223 = 14.35 %"
+      },
+      {
+       "label": "Outer: XOR per 16",
+       "value": 6.25,
+       "note": "1 / 16"
+      },
+      {
+       "label": "Both, compounded",
+       "value": 21.5,
+       "note": "1.1435 × 1.0625 = 1.215"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Procedures",
+   "after": "tools/copal-sstr.py play cap.sstr --follow | mpv -",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The procedures",
+     "caption": "The big picture of Section VII: freeze a stream signed, let it go, check whose it is, compress a file, cross a serial line.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "Freeze it, signed"
+      },
+      {
+       "icon": "film",
+       "label": "Let it go again"
+      },
+      {
+       "icon": "key",
+       "label": "Check whose it is"
+      },
+      {
+       "icon": "box",
+       "label": "Compress a file"
+      },
+      {
+       "icon": "usb",
+       "label": "Over a serial line"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Checking whose a capture is",
+     "caption": "UML activity of the check: list your own key in an allowed signers file, verify, and use the capture only on exit zero.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a capture",
+       "kind": "start"
+      },
+      {
+       "id": "list",
+       "label": "List your key",
+       "kind": "action",
+       "sub": "allowed_signers"
+      },
+      {
+       "id": "ver",
+       "label": "verify",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Valid and listed?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Trusted: exit 0",
+       "kind": "action"
+      },
+      {
+       "id": "bad",
+       "label": "Not listed: exit 1",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "list"
+      },
+      {
+       "from": "list",
+       "to": "ver"
+      },
+      {
+       "from": "ver",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "bad",
+       "label": "no"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "bad",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Files touched",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What this work changed",
+     "caption": "Section VIII: one new program, the prototype, and this report, revised after the Rust implementation added version 1.",
+     "panels": [
+      {
+       "icon": "code",
+       "label": "copal-sstr.py: new"
+      },
+      {
+       "icon": "terminal",
+       "label": "record, play, verify, armor"
+      },
+      {
+       "icon": "document",
+       "label": "This report"
+      },
+      {
+       "icon": "gear",
+       "label": "Revised for version 1"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

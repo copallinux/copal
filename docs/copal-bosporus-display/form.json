@@ -1,0 +1,2318 @@
+{
+ "name": "copal-bosporus-display",
+ "category": "copal",
+ "series_title": "Typing That Runs Backwards on a Server",
+ "one_line": "How a terminal session traced typing that ran backwards on a server's Matrox console to one test inside Hyprland, and how a 30-line library put the frames back in order at no cost in speed.",
+ "prereqs": [
+  "x8dt3",
+  "copal-display-refresh",
+  "copal-virgl-hyprland"
+ ],
+ "keywords": [
+  "Hyprland",
+  "llvmpipe",
+  "glFinish",
+  "Matrox G200eW",
+  "mgag200",
+  "LD_PRELOAD",
+  "IO_STRICT_DEVMEM",
+  "btrfs"
+ ],
+ "tldr": "Hyprland 0.54.3 decides whether it draws in software by the kernel driver's name, which on bosporus is mgag200, so it calls glFlush where it means glFinish and hands the card a buffer llvmpipe is still drawing. A 30-line preloaded library that finishes each frame first restored the order at the same 34 to 35 FPS; read from the card's memory, the glass showed 44 backward steps stock and 0 with the fix.",
+ "question": "Why does Hyprland show old frames on bosporus's Matrox G200eW, a card with no 3D engine, and how can that be found and fixed from a terminal?",
+ "summary": "On bosporus, a Super Micro X8DT3 whose only display is the BMC's Matrox G200eW, typed text ran backwards and forwards and patches of the screen stayed stale. The card has no 3D engine and no render node, so Mesa's llvmpipe draws every frame on the CPU, with 24 rasterizer threads inside Hyprland 0.54.3. Read-only discovery from a terminal (a compositor log of 176,524 lines, /proc, nm, and the sources of Hyprland 0.54.3 and aquamarine 0.12.0) found the cause in Hyprland itself: it calls glFinish() before a commit on a software renderer, but it decides \"software\" from the kernel DRM driver's name, here mgag200, so it calls glFlush(), which returns while llvmpipe is still drawing. mgag200 then copies the damaged rectangles of a buffer that still holds the frame drawn into it two or three frames earlier. Upstream fixed the test on 27 September 2026, first in Hyprland 0.57.0; Alpine 3.24 ships 0.54.3. A 30-line preloaded library whose glFlush() calls glFinish() restored the order: under the fleet's load it ran at 34 and 35 FPS and 28.92 and 28.54 ms a frame, against stock's 35 FPS and 28.30 ms. It is now in the installer as copal glfinish. A recording read from the card's VRAM on a diagnostic boot with iomem=relaxed counted 44 backward steps in 379 frames stock, 38 of exactly two characters, and 0 in 361 frames with the fix. The session also found aquamarine retrying a GPU renderer on every frame, five error lines a frame, and that twelveQuad is not ZFS but btrfs, built from twelve 8 TB drives, nine of them in bosporus and a tenth, on PHY 6, dropped by the SAS controller.",
+ "passes": [
+  {
+   "text": "A screen is like a flip book: the computer draws a new page many times a second. This big computer, bosporus, has no drawing helper, so its main chip draws every page, with many little workers painting at once. The program that runs the desktop is meant to wait until the workers finish a page before it hands that page to the screen. But to decide whether to wait, it reads the name of the screen's plug, not the name of the painter, so it never waits. The screen gets a page that is part new and part old, and the letters you type seem to jump back and forth. A tiny helper that says \"wait until the page is done\" fixed it, and the desktop is just as fast as before.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A page sent before it is painted",
+     "caption": "The big picture: many workers paint each page, nobody waits for them, and the screen mixes old and new, so letters jump back.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "You type a letter"
+      },
+      {
+       "icon": "cpu",
+       "label": "Many workers paint"
+      },
+      {
+       "icon": "cross",
+       "label": "Nobody waits"
+      },
+      {
+       "icon": "loop",
+       "label": "Old and new mixed"
+      },
+      {
+       "icon": "eye",
+       "label": "Letters jump back"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "A tiny helper that waits",
+     "caption": "Before and after: a helper that waits for each page to be finished puts the letters back in order, just as fast.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "The helper says wait"
+      },
+      {
+       "icon": "check",
+       "label": "Pages arrive whole"
+      },
+      {
+       "icon": "terminal",
+       "label": "Letters go forward"
+      },
+      {
+       "icon": "lightning",
+       "label": "Just as fast"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "bosporus is a Super Micro server in orrery's fleet. Its only display is a Matrox G200eW on the board's management controller, a card that can show a picture but cannot draw one, so Mesa's llvmpipe draws every frame on the CPU, beside 17 to 20 of the fleet's census jobs. The author sat at the monitor and ran scripts that keep their own logs; the AI assistant read those logs, the compositor's log and /proc over ssh, and the sources from GitHub. The trail led to one test in Hyprland, the compositor: it waits for a software renderer to finish a frame only if the kernel driver's name says llvmpipe, and here the name is mgag200. A preloaded library that waits fixed it at the same frame rate, and it is now in Copal's installer as copal glfinish. A recording read from the card's own memory confirmed it.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the bosporus desktop, and for what",
+     "caption": "UML use cases, the outside: the author runs and watches, the assistant reads, and the fleet's jobs share the same CPUs.",
+     "system": "bosporus's Copal desktop",
+     "actors": [
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "left"
+      },
+      {
+       "id": "ai",
+       "label": "the AI assistant",
+       "side": "left"
+      },
+      {
+       "id": "fleet",
+       "label": "the fleet's census jobs",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "watch",
+       "label": "Watch the monitor"
+      },
+      {
+       "id": "run",
+       "label": "Run a lab script"
+      },
+      {
+       "id": "logs",
+       "label": "Read the logs over ssh"
+      },
+      {
+       "id": "src",
+       "label": "Read the sources"
+      },
+      {
+       "id": "fix",
+       "label": "Load the fix"
+      },
+      {
+       "id": "cpu",
+       "label": "Share the 24 threads"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "watch"
+      ],
+      [
+       "author",
+       "run"
+      ],
+      [
+       "author",
+       "fix"
+      ],
+      [
+       "ai",
+       "logs"
+      ],
+      [
+       "ai",
+       "src"
+      ],
+      [
+       "fleet",
+       "cpu"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From backwards typing to a fix",
+     "caption": "UML activity, one level in: the card, the log, the renderer and the sources, then the test that fails, and the fix.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Typing runs backwards",
+       "kind": "start"
+      },
+      {
+       "id": "card",
+       "label": "Find the card",
+       "kind": "action",
+       "sub": "mgag200"
+      },
+      {
+       "id": "log",
+       "label": "Count the log",
+       "kind": "action",
+       "sub": "uniq -c"
+      },
+      {
+       "id": "thr",
+       "label": "Name the renderer",
+       "kind": "action",
+       "sub": "llvmpipe"
+      },
+      {
+       "id": "src",
+       "label": "Read the sources",
+       "kind": "action",
+       "sub": "Renderer.cpp"
+      },
+      {
+       "id": "dec",
+       "label": "Name says llvmpipe?",
+       "kind": "decision"
+      },
+      {
+       "id": "flush",
+       "label": "glFlush, commit",
+       "kind": "action",
+       "sub": "still drawing"
+      },
+      {
+       "id": "fix",
+       "label": "Preload glFinish",
+       "kind": "action",
+       "sub": "copal glfinish"
+      },
+      {
+       "id": "e",
+       "label": "Frames in order",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "card"
+      },
+      {
+       "from": "card",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "thr"
+      },
+      {
+       "from": "thr",
+       "to": "src"
+      },
+      {
+       "from": "src",
+       "to": "dec"
+      },
+      {
+       "from": "dec",
+       "to": "flush",
+       "label": "no"
+      },
+      {
+       "from": "flush",
+       "to": "fix"
+      },
+      {
+       "from": "fix",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Hyprland 0.54.3's endRender() takes its implicit-sync branch, with no EGL_ANDROID_native_fence_sync; on a card that is not NVIDIA it calls glFinish() only if S is true, where S, its m_software flag, is set when the DRM driver's name, from drmGetVersion(), has llvmpipe, softpipe or Software Rasterizer. Here it is mgag200, so S is false, and glFlush() returns while llvmpipe's 24 threads still write. aquamarine commits buffer B with its FB_DAMAGE_CLIPS, and mgag200 copies those rectangles to VRAM at once. With N = 3 buffers, B last held frame n − N, n being the frame drawn, so the glass mixes frames n and n − 3. On the bench, a step back of s = 2 characters at w = 20 a second lasts s ÷ w = 100 ms, about 3 frames at 31 FPS. The preloaded glFlush() calls glFinish(); frame time stays near 1000 ÷ F milliseconds, F being frames a second: 28.54 ms at F = 35.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From Hyprland to the glass",
+     "caption": "UML components, two levels in: Hyprland has llvmpipe draw, aquamarine commits, mgag200 copies the damage, and the library makes Hyprland wait.",
+     "system": "bosporus",
+     "parts": [
+      {
+       "id": "lib",
+       "label": "copal-glfinish.so",
+       "sub": "preloaded"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "endRender()"
+      },
+      {
+       "id": "llvm",
+       "label": "llvmpipe",
+       "sub": "24 CPU threads"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine 0.12.0",
+       "sub": "atomic commit"
+      },
+      {
+       "id": "mga",
+       "label": "mgag200",
+       "sub": "copies damage"
+      },
+      {
+       "id": "vram",
+       "label": "VRAM, BAR0",
+       "sub": "scanned out"
+      }
+     ],
+     "links": [
+      {
+       "from": "lib",
+       "to": "hypr"
+      },
+      {
+       "from": "hypr",
+       "to": "llvm",
+       "label": "draw"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "commit"
+      },
+      {
+       "from": "aq",
+       "to": "mga",
+       "label": "damage"
+      },
+      {
+       "from": "mga",
+       "to": "vram",
+       "label": "copy"
+      }
+     ],
+     "formulas": [
+      [
+       "S: driver name has llvmpipe",
+       "the software test; mgag200, so S is false"
+      ],
+      [
+       "B held frame n − N, N = 3",
+       "the committed buffer's older frame"
+      ],
+      [
+       "s ÷ w = 2 ÷ 20 = 100 ms",
+       "a step back: about 3 frames at 31 FPS"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One frame, stock and with the fix",
+     "caption": "UML sequence, the innermost level: stock, glFlush returns at once and the glass mixes two frames; with the fix, glFinish waits.",
+     "lifelines": [
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "llvm",
+       "label": "llvmpipe"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine"
+      },
+      {
+       "id": "mga",
+       "label": "mgag200"
+      },
+      {
+       "id": "glass",
+       "label": "the glass"
+      }
+     ],
+     "messages": [
+      {
+       "from": "hypr",
+       "to": "llvm",
+       "label": "draw frame n into B"
+      },
+      {
+       "from": "hypr",
+       "to": "llvm",
+       "label": "glFlush()"
+      },
+      {
+       "from": "llvm",
+       "to": "hypr",
+       "label": "returns at once",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "commit B, damage"
+      },
+      {
+       "from": "aq",
+       "to": "mga",
+       "label": "atomic commit"
+      },
+      {
+       "from": "mga",
+       "to": "glass",
+       "label": "frames n and n − 3 mixed"
+      },
+      {
+       "from": "hypr",
+       "to": "llvm",
+       "label": "fix: glFinish()"
+      },
+      {
+       "from": "llvm",
+       "to": "hypr",
+       "label": "returns when drawn",
+       "reply": true
+      },
+      {
+       "from": "mga",
+       "to": "glass",
+       "label": "frame n, whole"
+      }
+     ],
+     "formulas": [
+      [
+       "1000 ÷ F = 1000 ÷ 35 ≈ 28.6 ms",
+       "frame time at F = 35 FPS; 28.54 measured"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Every number was measured on bosporus on 5 December 2026. Under one fixed load, 02-typing.sh's window typing 20 characters a second for 30 s, Hyprland's debug overlay gave frames a second, frame time and render time, read from 8 s of the overlay saved by grim; the script also counted Hyprland's CPU and, from aquamarine's per-commit log line, the frames committed. The fleet's census jobs and load average were recorded for the later runs. The glass itself was read from the Matrox's VRAM by glass.py on a diagnostic boot with iomem=relaxed, every third row, about 18 frames a second: the cursor was found in each frame and its steps counted as forward, held or backward. The first full snapshot matched grim with a mean difference of 0.00.",
+  "table": {
+   "head": [
+    "Measured on bosporus, 5 December",
+    "Value"
+   ],
+   "rows": [
+    [
+     "Stock, 13:58, about 20 census jobs",
+     "35 FPS, 28.30 ms a frame, 230 % CPU"
+    ],
+    [
+     "Fix, 14:02, load not recorded",
+     "74 FPS, 13.35 ms (an outlier)"
+    ],
+    [
+     "Fix, 14:26, load not recorded",
+     "20 FPS, 48.70 ms (one long stall)"
+    ],
+    [
+     "Fix, 14:35, 17 census jobs",
+     "34 FPS, 28.92 ms, 241 % CPU"
+    ],
+    [
+     "Fix, 14:36, 17 census jobs",
+     "35 FPS, 28.54 ms, 244 % CPU"
+    ],
+    [
+     "Frames committed a second, all six runs",
+     "18.3 to 19.6, for 20 characters a second"
+    ],
+    [
+     "Read from VRAM, fix (15:45)",
+     "0 backward steps in 361 frames; 0 frames with a ghost cursor"
+    ],
+    [
+     "Read from VRAM, stock",
+     "44 backward steps in 379 frames (38 of exactly two characters); 110 frames with a ghost cursor"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Frames a second, run by run",
+    "caption": "Test data: Hyprland's frame rate in each typing run; under the fleet's load the fix matches stock's 35 frames a second.",
+    "unit": "FPS",
+    "bars": [
+     {
+      "label": "13:58\nstock",
+      "value": 35
+     },
+     {
+      "label": "14:02\nfix",
+      "value": 74,
+      "note": "outlier"
+     },
+     {
+      "label": "14:24\nfix",
+      "value": 31
+     },
+     {
+      "label": "14:26\nfix",
+      "value": 20,
+      "note": "one stall"
+     },
+     {
+      "label": "14:35\nfix",
+      "value": 34,
+      "note": "17 jobs"
+     },
+     {
+      "label": "14:36\nfix",
+      "value": 35,
+      "note": "17 jobs"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Read from the card's memory",
+    "caption": "Test data: the recording read from VRAM at 15:45; with the fix, no backward step and no ghost cursor.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Fix:\nbackward steps",
+      "value": 0
+     },
+     {
+      "label": "Stock:\nbackward steps",
+      "value": 44,
+      "note": "38 of two characters"
+     },
+     {
+      "label": "Fix:\nghost frames",
+      "value": 0
+     },
+     {
+      "label": "Stock:\nghost frames",
+      "value": 110,
+      "note": "longest 3.25 s"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation: the report runs no model forward. Fig. T1 is a replay of the measured frame rates in Section VI.B's table, and Fig. T2 a replay of the counts read from the card's VRAM in Section VII's table."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four objectives",
+     "caption": "Section I: find the cause from a terminal, fix it on bosporus and in the installer, work as a pair, and record each command.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Find why, from a terminal"
+      },
+      {
+       "icon": "wrench",
+       "label": "Fix it, reversibly"
+      },
+      {
+       "icon": "people",
+       "label": "Work as a pair"
+      },
+      {
+       "icon": "document",
+       "label": "Write each command down"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who does what on bosporus",
+     "caption": "UML use cases of the objective: the author runs scripts and watches the monitor; the assistant reads the logs and records each command.",
+     "system": "the bosporus session",
+     "actors": [
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "left"
+      },
+      {
+       "id": "ai",
+       "label": "the AI assistant",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "run",
+       "label": "Run each script"
+      },
+      {
+       "id": "watch",
+       "label": "Watch the monitor"
+      },
+      {
+       "id": "fix",
+       "label": "Fix bosporus, then the installer"
+      },
+      {
+       "id": "read",
+       "label": "Read the logs"
+      },
+      {
+       "id": "rec",
+       "label": "Record each command"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "run"
+      ],
+      [
+       "author",
+       "watch"
+      ],
+      [
+       "author",
+       "fix"
+      ],
+      [
+       "ai",
+       "fix"
+      ],
+      [
+       "ai",
+       "read"
+      ],
+      [
+       "ai",
+       "rec"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "bosporus, from the card to the compositor",
+     "caption": "UML components of Section II: Hyprland has llvmpipe draw on the Xeons, and aquamarine commits through mgag200 to the Matrox.",
+     "system": "bosporus, Alpine 3.24.4",
+     "parts": [
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3",
+       "sub": "blur, animations on"
+      },
+      {
+       "id": "mesa",
+       "label": "Mesa 26.1.6 llvmpipe",
+       "sub": "24 threads"
+      },
+      {
+       "id": "cpu",
+       "label": "2 × Xeon E5645",
+       "sub": "24 threads, 48 GB"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine 0.12.0",
+       "sub": "atomic KMS, 3 buffers"
+      },
+      {
+       "id": "drv",
+       "label": "mgag200",
+       "sub": "card0 only"
+      },
+      {
+       "id": "card",
+       "label": "Matrox G200eW",
+       "sub": "on the WPCM450 BMC"
+      }
+     ],
+     "links": [
+      {
+       "from": "hypr",
+       "to": "mesa",
+       "label": "draw"
+      },
+      {
+       "from": "mesa",
+       "to": "cpu",
+       "label": "runs on"
+      },
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "frame"
+      },
+      {
+       "from": "aq",
+       "to": "drv",
+       "label": "commit"
+      },
+      {
+       "from": "drv",
+       "to": "card",
+       "label": "VGA-1, 1024x768"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What shares the machine",
+     "caption": "The materials as a picture: 24 threads, a card that cannot draw, the fleet's census jobs, and the lab kit.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "24 threads, 48 GB"
+      },
+      {
+       "icon": "gpu",
+       "label": "Matrox: no 3D"
+      },
+      {
+       "icon": "people",
+       "label": "17–20 census jobs"
+      },
+      {
+       "icon": "terminal",
+       "label": "Lab kit: ~/copal-lab"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "One step of the pair's method",
+     "caption": "UML activity of Section III: the author runs a script, root asked for once, its output teed to a log the assistant reads.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A question",
+       "kind": "start"
+      },
+      {
+       "id": "run",
+       "label": "Author runs a script",
+       "kind": "action",
+       "sub": "~/copal-lab"
+      },
+      {
+       "id": "root",
+       "label": "Needs root?",
+       "kind": "decision"
+      },
+      {
+       "id": "doas",
+       "label": "doas once, re-run",
+       "kind": "action",
+       "sub": "inside the user's tee"
+      },
+      {
+       "id": "tee",
+       "label": "Output teed to a log",
+       "kind": "action",
+       "sub": "NAME.latest.log"
+      },
+      {
+       "id": "read",
+       "label": "Assistant reads it",
+       "kind": "action",
+       "sub": "over ssh"
+      },
+      {
+       "id": "e",
+       "label": "The next question",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "root"
+      },
+      {
+       "from": "root",
+       "to": "doas",
+       "label": "yes"
+      },
+      {
+       "from": "root",
+       "to": "tee",
+       "label": "no"
+      },
+      {
+       "from": "doas",
+       "to": "tee"
+      },
+      {
+       "from": "tee",
+       "to": "read"
+      },
+      {
+       "from": "read",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Three ways of seeing",
+     "caption": "Section III's three instruments: scripts that keep their own logs, Hyprland's overlay read from a picture, and the author's eyes.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Logs that keep themselves"
+      },
+      {
+       "icon": "camera",
+       "label": "The overlay, via grim"
+      },
+      {
+       "icon": "eye",
+       "label": "The author's eyes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The working arrangement: scripts that keep their own logs",
+   "after": "lab_tee() {",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "A script that tees itself",
+     "caption": "UML sequence of Section III.A: the script re-runs itself inside a tee, the log is written and linked, and the assistant reads it.",
+     "lifelines": [
+      {
+       "id": "author",
+       "label": "the author"
+      },
+      {
+       "id": "script",
+       "label": "lab script"
+      },
+      {
+       "id": "tee",
+       "label": "tee"
+      },
+      {
+       "id": "log",
+       "label": "the log"
+      },
+      {
+       "id": "ai",
+       "label": "the assistant"
+      }
+     ],
+     "messages": [
+      {
+       "from": "author",
+       "to": "script",
+       "label": "run NAME.sh"
+      },
+      {
+       "from": "script",
+       "to": "tee",
+       "label": "re-run inside the tee"
+      },
+      {
+       "from": "tee",
+       "to": "log",
+       "label": "write NAME-STAMP.log"
+      },
+      {
+       "from": "tee",
+       "to": "log",
+       "label": "link NAME.latest.log"
+      },
+      {
+       "from": "ai",
+       "to": "log",
+       "label": "read over ssh"
+      },
+      {
+       "from": "log",
+       "to": "ai",
+       "label": "the output",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Reading Hyprland's overlay from a picture",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Reading the overlay from a picture",
+     "caption": "Section III.B: grim keeps the corner, near-white pixels are kept and enlarged, and the colored FPS is read from the original.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "grim keeps the corner"
+      },
+      {
+       "icon": "eye",
+       "label": "Keep near-white pixels"
+      },
+      {
+       "icon": "search",
+       "label": "Enlarge, then read"
+      },
+      {
+       "icon": "chart",
+       "label": "FPS from the original"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The eyes",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The judge is the author",
+     "caption": "Section III.C: grim asks the compositor and always looks right, so the author judges the glass under a fixed typing load.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "grim: always right"
+      },
+      {
+       "icon": "eye",
+       "label": "The author at the monitor"
+      },
+      {
+       "icon": "terminal",
+       "label": "20 characters a second"
+      },
+      {
+       "icon": "cross",
+       "label": "A step back: the fault"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Discovery: Commands, Intentions, Parsing",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Seven questions, outside in",
+     "caption": "UML activity of Section IV: the card, the session, the log and the renderer, then the two sources, and the mechanism.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Old frames",
+       "kind": "start"
+      },
+      {
+       "id": "card",
+       "label": "What draws the screen",
+       "kind": "action",
+       "sub": "A"
+      },
+      {
+       "id": "sess",
+       "label": "Find the session",
+       "kind": "action",
+       "sub": "B"
+      },
+      {
+       "id": "log",
+       "label": "Count the log",
+       "kind": "action",
+       "sub": "C"
+      },
+      {
+       "id": "rend",
+       "label": "Name the renderer",
+       "kind": "action",
+       "sub": "D"
+      },
+      {
+       "id": "aq",
+       "label": "Read aquamarine",
+       "kind": "action",
+       "sub": "E"
+      },
+      {
+       "id": "hy",
+       "label": "Read Hyprland",
+       "kind": "action",
+       "sub": "F"
+      },
+      {
+       "id": "e",
+       "label": "The mechanism",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "card"
+      },
+      {
+       "from": "card",
+       "to": "sess"
+      },
+      {
+       "from": "sess",
+       "to": "log"
+      },
+      {
+       "from": "log",
+       "to": "rend"
+      },
+      {
+       "from": "rend",
+       "to": "aq"
+      },
+      {
+       "from": "aq",
+       "to": "hy"
+      },
+      {
+       "from": "hy",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Each entry, three parts",
+     "caption": "How Section IV is written: each entry gives the command, what it was looking for, and how its answer was read.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "The command"
+      },
+      {
+       "icon": "target",
+       "label": "What it looks for"
+      },
+      {
+       "icon": "search",
+       "label": "How it was read"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What draws the screen",
+   "after": "*Looking for:* the card and whether it can render.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A card that only shows",
+     "caption": "Section IV.A: a Matrox G200eW on mgag200, with no render node, so Mesa draws on the CPU, as for the ASPEED before.",
+     "panels": [
+      {
+       "icon": "server",
+       "label": "Supermicro X8DT3"
+      },
+      {
+       "icon": "gpu",
+       "label": "Matrox G200eW"
+      },
+      {
+       "icon": "cross",
+       "label": "No renderD128"
+      },
+      {
+       "icon": "cpu",
+       "label": "Mesa draws on the CPU"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Finding the session from outside it",
+   "after": "*Looking for:* where the compositor keeps its socket",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The session, found from outside",
+     "caption": "Section IV.B: Hyprland's process, its environment, Copal's runtime folder, and from it hyprctl's instance and the log.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "pgrep -x Hyprland"
+      },
+      {
+       "icon": "list",
+       "label": "/proc/PID/environ"
+      },
+      {
+       "icon": "map",
+       "label": "/tmp/xdg-runtime-1000"
+      },
+      {
+       "icon": "key",
+       "label": "hyprctl and the log"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Counting what the log says",
+   "after": "59290 ERR from aquamarine",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Folding 176,524 lines into rows",
+     "caption": "UML activity of Section IV.C: strip what differs, keep the errors, and count each repeated message once.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "hyprland.log",
+       "kind": "start",
+       "sub": "28 MB, 17.5 hours"
+      },
+      {
+       "id": "sed",
+       "label": "Strip times, numbers",
+       "kind": "action",
+       "sub": "sed -E"
+      },
+      {
+       "id": "grep",
+       "label": "Keep errors",
+       "kind": "action",
+       "sub": "ERR, WARN, CRIT"
+      },
+      {
+       "id": "uniq",
+       "label": "Count repeats",
+       "kind": "action",
+       "sub": "sort | uniq -c"
+      },
+      {
+       "id": "rank",
+       "label": "Rank them",
+       "kind": "action",
+       "sub": "sort -rn | head"
+      },
+      {
+       "id": "e",
+       "label": "Counted rows",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "sed"
+      },
+      {
+       "from": "sed",
+       "to": "grep"
+      },
+      {
+       "from": "grep",
+       "to": "uniq"
+      },
+      {
+       "from": "uniq",
+       "to": "rank"
+      },
+      {
+       "from": "rank",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The renderer, without a log line",
+   "after": "*Looking for:* proof of llvmpipe when the log",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "llvmpipe, by its threads",
+     "caption": "Section IV.D: Hyprland's thread names, folded and counted, give 24 llvmpipe threads, and the maps and a test program agree.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "Thread names"
+      },
+      {
+       "icon": "gear",
+       "label": "Fold the numbers"
+      },
+      {
+       "icon": "cpu",
+       "label": "24 llvmpipe-N"
+      },
+      {
+       "icon": "check",
+       "label": "Maps agree"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. What aquamarine sends the card",
+   "after": "`impl/Atomic.cpp`: each commit carries the frame's damage as",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What aquamarine sends the card",
+     "caption": "UML components of Section IV.E: each commit carries its damage, mgag200 copies only those rectangles, and initMgpu fails every frame.",
+     "system": "aquamarine 0.12.0 on mgag200",
+     "parts": [
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "a frame"
+      },
+      {
+       "id": "aq",
+       "label": "aquamarine",
+       "sub": "applyCommit()"
+      },
+      {
+       "id": "mga",
+       "label": "mgag200",
+       "sub": "framebuffers in RAM"
+      },
+      {
+       "id": "vram",
+       "label": "VRAM",
+       "sub": "scanned out"
+      },
+      {
+       "id": "mgpu",
+       "label": "initMgpu()",
+       "sub": "fails, 5 lines"
+      }
+     ],
+     "links": [
+      {
+       "from": "hypr",
+       "to": "aq",
+       "label": "buffer"
+      },
+      {
+       "from": "aq",
+       "to": "mga",
+       "label": "FB_DAMAGE_CLIPS"
+      },
+      {
+       "from": "mga",
+       "to": "vram",
+       "label": "copy rectangles"
+      },
+      {
+       "from": "aq",
+       "to": "mgpu",
+       "label": "every frame"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. What Hyprland does before it commits",
+   "after": "nm -D /usr/bin/Hyprland",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Hyprland's choice before a commit",
+     "caption": "UML activity of Section IV.F: with no explicit sync, Hyprland waits only for a software renderer, and mgag200 does not read as one.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "endRender(), implicit sync",
+       "kind": "start"
+      },
+      {
+       "id": "soft",
+       "label": "Software, by name?",
+       "kind": "decision"
+      },
+      {
+       "id": "fin",
+       "label": "glFinish()",
+       "kind": "action",
+       "sub": "waits"
+      },
+      {
+       "id": "flush",
+       "label": "glFlush()",
+       "kind": "action",
+       "sub": "returns at once"
+      },
+      {
+       "id": "e",
+       "label": "Commit",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "soft"
+      },
+      {
+       "from": "soft",
+       "to": "fin",
+       "label": "yes"
+      },
+      {
+       "from": "soft",
+       "to": "flush",
+       "label": "no: mgag200"
+      },
+      {
+       "from": "fin",
+       "to": "e"
+      },
+      {
+       "from": "flush",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. The mechanism",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A region of the screen, stock",
+     "caption": "UML states of Section IV.G: a region copied before llvmpipe finishes stays stale until the software cursor damages it again.",
+     "states": [
+      {
+       "id": "ok",
+       "label": "Up to date",
+       "initial": true
+      },
+      {
+       "id": "draw",
+       "label": "Being drawn"
+      },
+      {
+       "id": "old",
+       "label": "Copied early"
+      },
+      {
+       "id": "stale",
+       "label": "Stale"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "ok",
+       "to": "draw",
+       "label": "keystroke"
+      },
+      {
+       "from": "draw",
+       "to": "old",
+       "label": "commit"
+      },
+      {
+       "from": "old",
+       "to": "stale",
+       "label": "delivered"
+      },
+      {
+       "from": "stale",
+       "to": "ok",
+       "label": "the cursor passes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. The Fix",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Two versions of the fix",
+     "caption": "UML components of Section V: the hand fix preloaded from a profile, and the installer's tool, library, session and stage 17.",
+     "system": "the fix",
+     "parts": [
+      {
+       "id": "hand",
+       "label": "glfinish.c",
+       "sub": "by hand"
+      },
+      {
+       "id": "prof",
+       "label": "~/.profile.local",
+       "sub": "a marked block"
+      },
+      {
+       "id": "tool",
+       "label": "copal-glfinish",
+       "sub": "in /usr/local/bin"
+      },
+      {
+       "id": "so",
+       "label": "copal-glfinish.so",
+       "sub": "checks GL_RENDERER"
+      },
+      {
+       "id": "sess",
+       "label": "copal-session",
+       "sub": "Hyprland below 0.57"
+      },
+      {
+       "id": "st",
+       "label": "Stage 17",
+       "sub": "build --if-needed"
+      }
+     ],
+     "links": [
+      {
+       "from": "prof",
+       "to": "hand",
+       "label": "preloads"
+      },
+      {
+       "from": "st",
+       "to": "tool",
+       "label": "runs"
+      },
+      {
+       "from": "tool",
+       "to": "so",
+       "label": "builds"
+      },
+      {
+       "from": "sess",
+       "to": "so",
+       "label": "preloads"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "From one machine to every machine",
+     "caption": "Section V as a picture: a fix by hand on bosporus, then the installer, only where the CPU draws, until Hyprland 0.57.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "By hand on bosporus"
+      },
+      {
+       "icon": "box",
+       "label": "Into the installer"
+      },
+      {
+       "icon": "cpu",
+       "label": "Only on CPU drawing"
+      },
+      {
+       "icon": "arrow",
+       "label": "Steps aside at 0.57"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. On bosporus, by hand: `03-fix.sh apply`",
+   "after": "-> glfinish.so IS loaded in Hyprland",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Hyprland gets it; its children do not",
+     "caption": "UML sequence of Section V.A: the login preloads the library into Hyprland, and Hyprland starts its programs without it.",
+     "lifelines": [
+      {
+       "id": "tty",
+       "label": "tty1 autologin"
+      },
+      {
+       "id": "prof",
+       "label": "~/.profile"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "conf",
+       "label": "local.conf"
+      },
+      {
+       "id": "kids",
+       "label": "swaybg, mako, Xwayland"
+      }
+     ],
+     "messages": [
+      {
+       "from": "tty",
+       "to": "prof",
+       "label": "read .profile.local"
+      },
+      {
+       "from": "prof",
+       "to": "hypr",
+       "label": "start, library preloaded"
+      },
+      {
+       "from": "hypr",
+       "to": "conf",
+       "label": "read at start-up"
+      },
+      {
+       "from": "conf",
+       "to": "hypr",
+       "label": "env = LD_PRELOAD,",
+       "reply": true
+      },
+      {
+       "from": "hypr",
+       "to": "kids",
+       "label": "start, no library"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. In the installer: `copal glfinish`",
+   "after": "**Stage 17** runs",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Stage 17 decides",
+     "caption": "UML activity of Section V.B: stage 17 builds the library only below Hyprland 0.57 and only where no card has a 3D driver.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 17",
+       "kind": "start"
+      },
+      {
+       "id": "ver",
+       "label": "Hyprland 0.57 or later?",
+       "kind": "decision"
+      },
+      {
+       "id": "gpu",
+       "label": "A card with 3D?",
+       "kind": "decision"
+      },
+      {
+       "id": "build",
+       "label": "Build the library",
+       "kind": "action",
+       "sub": "copal-glfinish.so"
+      },
+      {
+       "id": "skip",
+       "label": "Quietly nothing",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "ver"
+      },
+      {
+       "from": "ver",
+       "to": "skip",
+       "label": "yes"
+      },
+      {
+       "from": "ver",
+       "to": "gpu",
+       "label": "no"
+      },
+      {
+       "from": "gpu",
+       "to": "skip",
+       "label": "yes"
+      },
+      {
+       "from": "gpu",
+       "to": "build",
+       "label": "no: display-only"
+      },
+      {
+       "from": "build",
+       "to": "e"
+      },
+      {
+       "from": "skip",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two kinds of result",
+     "caption": "The big picture of Section VI: the author's eyes say the order is restored, and Hyprland's numbers say the speed is the same.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "The author's eyes"
+      },
+      {
+       "icon": "check",
+       "label": "Order restored"
+      },
+      {
+       "icon": "chart",
+       "label": "Hyprland's numbers"
+      },
+      {
+       "icon": "scale",
+       "label": "Same speed"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Frame time under the fleet's load",
+     "caption": "Section VI's measure of speed: frame time under the fleet's load, stock and with the fix, all between 28 and 29 milliseconds.",
+     "unit": "ms",
+     "bars": [
+      {
+       "label": "13:58\nstock",
+       "value": 28.3
+      },
+      {
+       "label": "14:35\nfix",
+       "value": 28.92
+      },
+      {
+       "label": "14:36\nfix",
+       "value": 28.54
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What the author saw",
+   "after": "After the 14:24 run:",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the author saw",
+     "caption": "Section VI.A: stock was unusable, the stock rating was lost to a paste, and with the fix it looked fixed, maybe perfect.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Stock: unusable"
+      },
+      {
+       "icon": "terminal",
+       "label": "Rating lost to a paste"
+      },
+      {
+       "icon": "check",
+       "label": "14:24: looks fixed"
+      },
+      {
+       "icon": "star",
+       "label": "14:26: might be perfect"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. What Hyprland measured",
+   "after": "| 13:58 | stock |",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Hyprland's CPU, run by run",
+     "caption": "Section VI.B's table: Hyprland's CPU in each run, 230 percent of a core stock and 217 to 254 with the fix.",
+     "unit": "%",
+     "bars": [
+      {
+       "label": "13:58\nstock",
+       "value": 230
+      },
+      {
+       "label": "14:02\nfix",
+       "value": 217
+      },
+      {
+       "label": "14:24\nfix",
+       "value": 248
+      },
+      {
+       "label": "14:26\nfix",
+       "value": 254
+      },
+      {
+       "label": "14:35\nfix",
+       "value": 241
+      },
+      {
+       "label": "14:36\nfix",
+       "value": 244
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. A Recording From Inside the Machine",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Recording the glass",
+     "caption": "UML activity of Section VII: the map is refused, a diagnostic boot lifts the block, and frames are snapped, recorded and scored.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "VRAM, BAR0",
+       "kind": "start",
+       "sub": "16 MiB"
+      },
+      {
+       "id": "map",
+       "label": "Map resource0",
+       "kind": "action"
+      },
+      {
+       "id": "ok",
+       "label": "mmap allowed?",
+       "kind": "decision"
+      },
+      {
+       "id": "boot",
+       "label": "Diagnostic boot",
+       "kind": "action",
+       "sub": "iomem=relaxed"
+      },
+      {
+       "id": "snap",
+       "label": "Snap a full frame",
+       "kind": "action",
+       "sub": "matches grim: 0.00"
+      },
+      {
+       "id": "rec",
+       "label": "Record 640x240",
+       "kind": "action",
+       "sub": "every third row"
+      },
+      {
+       "id": "score",
+       "label": "Find the cursor",
+       "kind": "action",
+       "sub": "a 6×12 dark box"
+      },
+      {
+       "id": "e",
+       "label": "Steps counted",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "map"
+      },
+      {
+       "from": "map",
+       "to": "ok"
+      },
+      {
+       "from": "ok",
+       "to": "boot",
+       "label": "no: IO_STRICT"
+      },
+      {
+       "from": "boot",
+       "to": "map"
+      },
+      {
+       "from": "ok",
+       "to": "snap",
+       "label": "yes"
+      },
+      {
+       "from": "snap",
+       "to": "rec"
+      },
+      {
+       "from": "rec",
+       "to": "score"
+      },
+      {
+       "from": "score",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Finding the cursor",
+     "caption": "How Section VII scores a frame: a snapshot from VRAM, a solid dark box only the cursor can hold, and each step counted.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "Snap from VRAM"
+      },
+      {
+       "icon": "search",
+       "label": "A 6×12 dark box"
+      },
+      {
+       "icon": "target",
+       "label": "Cursor at (32, 75)"
+      },
+      {
+       "icon": "loop",
+       "label": "Forward, held, back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Other Findings",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three other findings",
+     "caption": "Section VIII: aquamarine logs five errors a frame, Copal's color switch never fires on bare metal, and the fleet shares the CPUs.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Five log lines a frame"
+      },
+      {
+       "icon": "gear",
+       "label": "Color switch never fires"
+      },
+      {
+       "icon": "people",
+       "label": "The fleet shares the CPUs"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Copal's color-management switch",
+     "caption": "UML activity of finding VIII.2: the switch reads the log for llvmpipe, and on bare metal that line is never written.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Hyprland starts",
+       "kind": "start"
+      },
+      {
+       "id": "dec",
+       "label": "Log names llvmpipe?",
+       "kind": "decision"
+      },
+      {
+       "id": "off",
+       "label": "cm_enabled off",
+       "kind": "action"
+      },
+      {
+       "id": "on",
+       "label": "cm stays on",
+       "kind": "action",
+       "sub": "bosporus: no line"
+      },
+      {
+       "id": "e",
+       "label": "Session runs",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "dec"
+      },
+      {
+       "from": "dec",
+       "to": "off",
+       "label": "yes"
+      },
+      {
+       "from": "dec",
+       "to": "on",
+       "label": "no Renderer line"
+      },
+      {
+       "from": "off",
+       "to": "e"
+      },
+      {
+       "from": "on",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. The Disks (in progress)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "twelveQuad: btrfs, not ZFS",
+     "caption": "The big picture of Section IX: asked if it is a ZFS pool, twelveQuad is btrfs on twelve whole drives, nine of them here.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Asked: a ZFS pool?"
+      },
+      {
+       "icon": "disk",
+       "label": "btrfs, whole drives"
+      },
+      {
+       "icon": "box",
+       "label": "Twelve 8 TB drives"
+      },
+      {
+       "icon": "server",
+       "label": "Nine in bosporus"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Where the twelve drives are",
+     "caption": "Section IX's count: nine drives read in bosporus, a tenth linked on PHY 6 with no disk, and two not yet accounted for.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "Read in\nbosporus",
+       "value": 9
+      },
+      {
+       "label": "PHY 6,\nno disk",
+       "value": 1
+      },
+      {
+       "label": "Not yet\nfound",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What was read, and how",
+   "after": "smartctl -H -i -A /dev/sdX",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Reading the drives, read only",
+     "caption": "UML activity of Section IX.A: blkid, wipefs, a look for a ZFS label, and SMART, all without writing a byte.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Nine 8 TB drives",
+       "kind": "start"
+      },
+      {
+       "id": "blkid",
+       "label": "blkid -p",
+       "kind": "action",
+       "sub": "TYPE, LABEL, UUID"
+      },
+      {
+       "id": "wipefs",
+       "label": "wipefs",
+       "kind": "action",
+       "sub": "magic at 0x10040"
+      },
+      {
+       "id": "dd",
+       "label": "dd at 16 KiB",
+       "kind": "action",
+       "sub": "no ZFS label"
+      },
+      {
+       "id": "smart",
+       "label": "smartctl",
+       "kind": "action",
+       "sub": "SMART"
+      },
+      {
+       "id": "e",
+       "label": "One btrfs, 12 devices",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "blkid"
+      },
+      {
+       "from": "blkid",
+       "to": "wipefs"
+      },
+      {
+       "from": "wipefs",
+       "to": "dd"
+      },
+      {
+       "from": "dd",
+       "to": "smart"
+      },
+      {
+       "from": "smart",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The tenth drive",
+   "after": "dmesg | grep -iE",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The tenth drive drops out",
+     "caption": "UML sequence of Section IX.B: commands go unfinished, aborts and resets repeat, and the driver removes the port.",
+     "lifelines": [
+      {
+       "id": "drv",
+       "label": "mpt3sas"
+      },
+      {
+       "id": "disk",
+       "label": "target 2:0:5"
+      },
+      {
+       "id": "log",
+       "label": "kernel log"
+      }
+     ],
+     "messages": [
+      {
+       "from": "drv",
+       "to": "disk",
+       "label": "commands"
+      },
+      {
+       "from": "disk",
+       "to": "drv",
+       "label": "no completion",
+       "reply": true
+      },
+      {
+       "from": "drv",
+       "to": "disk",
+       "label": "abort after 30–63 s"
+      },
+      {
+       "from": "disk",
+       "to": "drv",
+       "label": "device reset",
+       "reply": true
+      },
+      {
+       "from": "drv",
+       "to": "log",
+       "label": "port removed, 7,854 s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Can it mount? (`07-btrfs.sh`)",
+   "after": "**single or RAID0:** a chunk is lost if",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A btrfs chunk with drives absent",
+     "caption": "UML states of a chunk in Section IX.C: whole, degraded while a copy or parity remains, lost when none does.",
+     "states": [
+      {
+       "id": "whole",
+       "label": "Whole",
+       "initial": true
+      },
+      {
+       "id": "deg",
+       "label": "Degraded"
+      },
+      {
+       "id": "lost",
+       "label": "Lost",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "whole",
+       "to": "deg",
+       "label": "a drive absent"
+      },
+      {
+       "from": "deg",
+       "to": "lost",
+       "label": "no copy left"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Procedures",
+   "after": "~/copal-lab/05-glass.sh ab",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The lab steps, one command at a time",
+     "caption": "UML activity of Section X: read the disks, set the diagnostic boot for once, reboot, then record the glass.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "On bosporus",
+       "kind": "start"
+      },
+      {
+       "id": "btrfs",
+       "label": "07-btrfs.sh",
+       "kind": "action",
+       "sub": "twelveQuad"
+      },
+      {
+       "id": "once",
+       "label": "06-diag-boot.sh once",
+       "kind": "action",
+       "sub": "next boot"
+      },
+      {
+       "id": "boot",
+       "label": "doas reboot",
+       "kind": "action",
+       "sub": "jobs stop"
+      },
+      {
+       "id": "glass",
+       "label": "05-glass.sh ab",
+       "kind": "action",
+       "sub": "windows closed"
+      },
+      {
+       "id": "e",
+       "label": "Recording made",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "btrfs"
+      },
+      {
+       "from": "btrfs",
+       "to": "once"
+      },
+      {
+       "from": "once",
+       "to": "boot"
+      },
+      {
+       "from": "boot",
+       "to": "glass"
+      },
+      {
+       "from": "glass",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From the hand fix to the installer's",
+     "caption": "UML activity of Section X's second list: update the installer, run stage 17, drop the hand block, and check after a restart.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "The hand fix",
+       "kind": "start"
+      },
+      {
+       "id": "u",
+       "label": "doas copal -U",
+       "kind": "action",
+       "sub": "from main"
+      },
+      {
+       "id": "st",
+       "label": "doas copal --stage 17",
+       "kind": "action",
+       "sub": "the library"
+      },
+      {
+       "id": "rev",
+       "label": "03-fix.sh revert",
+       "kind": "action",
+       "sub": "drop the block"
+      },
+      {
+       "id": "chk",
+       "label": "copal glfinish",
+       "kind": "action",
+       "sub": "has it loaded"
+      },
+      {
+       "id": "e",
+       "label": "The installer's fix",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "u"
+      },
+      {
+       "from": "u",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "rev"
+      },
+      {
+       "from": "rev",
+       "to": "chk"
+      },
+      {
+       "from": "chk",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "was prepared for it (§VII).",
+   "note": "Section VII records that the recording was then made, at 15:45 on that diagnostic boot: with the fix, 0 backward steps in 361 frames; stock, 44 in 379, 38 of them exactly two characters."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "| `01-probe.sh` | the display path",
+   "done": "six scripts, each keeping its own log",
+   "next": "a lesson about pasted commands",
+   "icon": "terminal"
+  },
+  {
+   "after": "There is no `EGL_ANDROID_native_fence_sync`, so",
+   "done": "the branch that runs calls glFlush",
+   "next": "upstream has already fixed the test",
+   "icon": "code"
+  },
+  {
+   "after": "Hyprland draws frame *n* into GBM buffer *B*",
+   "done": "the mechanism, step by step",
+   "next": "how the bench's recording fits it",
+   "icon": "loop"
+  },
+  {
+   "after": "asks `glGetString(GL_RENDERER)` once per context and thread.",
+   "done": "what the installer's library does",
+   "next": "a spy library that proves it",
+   "icon": "search"
+  },
+  {
+   "after": "`06-diag-boot.sh add` copies the first entry",
+   "done": "a boot entry that lifts the block",
+   "next": "the recording, fix against stock",
+   "icon": "film"
+  },
+  {
+   "after": "from 7,464 s after boot, target",
+   "done": "the tenth drive was removed",
+   "next": "which connector it sits on",
+   "icon": "plug"
+  },
+  {
+   "after": "If any metadata chunk is lost, the filesystem",
+   "done": "lost metadata means no mount",
+   "next": "a script that reads the layout",
+   "icon": "disk"
+  },
+  {
+   "after": "~/copal-lab/05-glass.sh ab",
+   "done": "the lab steps, one at a time",
+   "next": "moving to the installer's fix",
+   "icon": "wrench"
+  }
+ ],
+ "update": "Later work of the same day carried this report forward. *The Ping-Pong*, the post-mortem written that evening, gathers this report with *The Display That Does Not Finish Drawing* and *Giving Hyprland the Host's GPU*. It counts Section VII's recording over the frames in which the cursor was found, 0 backward steps in 354 with the fix and 44 in 375 stock, adds a first recording with the fix at 15:19, 0 backward steps in 143 frames, and finds bosporus's step back to be the bench's to the character: 38 of 44 here and 61 of 71 there are two characters long. Its action items leave open what Section X prescribes and what Section VIII found: moving bosporus from the lab's preload to the installer's copal glfinish, removing the iomem=relaxed entry, confirming the bench without virgl, a renderer test for Copal's color-management switch, a report of aquamarine's retry upstream, and deleting the library once Alpine ships Hyprland 0.57. *Screen Capture on a Server Console* (docs/screen-capture-tools.md), of the same evening, replaced glass.py's Python reader, 4.4 MB/s, with vramcap, a threaded C reader of the Matrox's memory, at up to 9.5 MB/s, about 3 full frames a second. No later report records 07-btrfs.sh's verdict on twelveQuad."
+}

@@ -1,0 +1,104 @@
+[
+ {"after": "Copal Linux, Alpine 3.24.3 aarch64 guest under UTM", "diagrams": [
+  {"kind": "story", "title": "Third of three reports", "caption": "The first report found the fault, the second fixed it by hand, and this one moves the fix into the installer, on the M1 bench.",
+   "panels": [{"icon": "search", "label": "1: the fault found"}, {"icon": "wrench", "label": "2: fixed by hand"}, {"icon": "gear", "label": "3: into the installer"}, {"icon": "laptop", "label": "The bench: UTM, M1"}]}
+ ]},
+ {"after": "The hand fix of the previous report built Mesa 26.1.6", "diagrams": [
+  {"kind": "story", "title": "From one home to every guest", "caption": "The hand fix lived in one user's home and three lines of ~/.profile; now the installer gives it to every guest whose host offers a GPU.",
+   "panels": [{"icon": "person", "label": "One user's home"}, {"icon": "document", "label": "Three lines, ~/.profile"}, {"icon": "gear", "label": "Now the installer"}, {"icon": "laptop", "label": "Every GPU guest"}]},
+  {"kind": "bars", "title": "Out-of-order frames, before and after", "caption": "On the bench, the hand fix took the frames recorded out of order from 71 to none.", "unit": "frames",
+   "bars": [{"label": "llvmpipe", "value": 71}, {"label": "virgl", "value": 0}]}
+ ]},
+ {"after": "The prefix moves from `$HOME` to `/opt/copal/mesa-virgl`", "diagrams": [
+  {"kind": "story", "title": "One prefix, shared", "caption": "The prefix moves to /opt for every user and the tty1 autologin, and two runs are left open.",
+   "panels": [{"icon": "disk", "label": "Prefix in /opt"}, {"icon": "people", "label": "Every user shares it"}, {"icon": "terminal", "label": "tty1 autologin too"}, {"icon": "clock", "label": "Open: stage 17, root"}]},
+  {"kind": "story", "title": "Nothing to undo", "caption": "Take the host's GPU away in UTM, or remove the prefix, and the next login is back on llvmpipe.",
+   "panels": [{"icon": "gpu", "label": "GPU taken away"}, {"icon": "cross", "label": "Or prefix removed"}, {"icon": "cpu", "label": "Back on llvmpipe"}, {"icon": "check", "label": "Nothing to undo"}]}
+ ]},
+ {"after": "a guest whose virtio-gpu offers VIRGL gets the virgl Mesa", "diagrams": [
+  {"kind": "story", "title": "Only the VIRGL guest changes", "caption": "Objective 2: a Pi, a PC and a guest with no GL display are left exactly as they were.",
+   "panels": [{"icon": "gpu", "label": "VIRGL guest: the GPU"}, {"icon": "cpu", "label": "A Pi: untouched"}, {"icon": "computer", "label": "A PC: untouched"}, {"icon": "laptop", "label": "No GL: untouched"}]}
+ ]},
+ {"after": "**Is the host offering VIRGL?**", "diagrams": [
+  {"kind": "story", "title": "Reading the host's offer", "caption": "The virtio-gpu driver binds on the virtio bus, sysfs prints the feature bits bit 0 first, and bit 0 is VIRGL.",
+   "panels": [{"icon": "gpu", "label": "virtio-gpu binds"}, {"icon": "document", "label": "sysfs: feature string"}, {"icon": "eye", "label": "Read bit 0"}, {"icon": "check", "label": "1 means VIRGL"}]}
+ ]},
+ {"after": "On the bench, `/sys/bus/virtio/devices/virtio1/features`", "diagrams": [
+  {"kind": "bars", "title": "The bench's first four bits", "caption": "The bench's feature string begins 1100: bit 0, VIRGL, is set.", "unit": "bit",
+   "bars": [{"label": "bit 0: VIRGL", "value": 1}, {"label": "bit 1", "value": 1}, {"label": "bit 2", "value": 0}, {"label": "bit 3", "value": 0}]}
+ ]},
+ {"after": "**Does the system Mesa already have virgl?**", "diagrams": [
+  {"kind": "story", "title": "The library is the proof", "caption": "Alpine already ships a virtio_gpu_dri.so name; only the library's symbols prove virgl was compiled in.",
+   "panels": [{"icon": "document", "label": "File name: no proof"}, {"icon": "search", "label": "Look in libgallium"}, {"icon": "box", "label": "Alpine: one virgl_"}, {"icon": "check", "label": "Prefix: hundreds"}]}
+ ]},
+ {"after": "When that matches in", "diagrams": [
+  {"kind": "story", "title": "Objective 5, in one test", "caption": "When Alpine's own library has the symbol, build reports nothing to build and suggests remove.",
+   "panels": [{"icon": "search", "label": "Symbol in Alpine's"}, {"icon": "flag", "label": "Alpine ships virgl"}, {"icon": "cross", "label": "Nothing to build"}, {"icon": "wrench", "label": "Suggests remove"}]}
+ ]},
+ {"after": "**Is the prefix there and whole?**", "diagrams": [
+  {"kind": "story", "title": "A whole prefix", "caption": "The prefix is whole when it has its driver file and a libgallium that passes the virgl test.",
+   "panels": [{"icon": "disk", "label": "The prefix"}, {"icon": "document", "label": "Driver file there"}, {"icon": "check", "label": "libgallium has virgl"}, {"icon": "gpu", "label": "Whole: usable"}]}
+ ]},
+ {"after": "The build itself, with the reasons kept", "diagrams": [
+  {"kind": "story", "title": "The build, in four moves", "caption": "Tools in, the pinned tarball checked, meson and ninja, then a staged install swapped in with one move.",
+   "panels": [{"icon": "box", "label": "Tools: one package"}, {"icon": "lock", "label": "Tarball: sha512 checked"}, {"icon": "gear", "label": "meson and ninja"}, {"icon": "disk", "label": "Stage, then one mv"}]}
+ ]},
+ {"after": "**A virtual package.**", "diagrams": [
+  {"kind": "story", "title": "Nothing left behind", "caption": "The build tools come and go under one name, the trap clears the 530 MB work tree, and a login never sees half a prefix.",
+   "panels": [{"icon": "box", "label": "One virtual package"}, {"icon": "flame", "label": "trap: work tree gone"}, {"icon": "disk", "label": "DESTDIR, then mv"}, {"icon": "eye", "label": "Never half-written"}]},
+  {"kind": "story", "title": "Small, quiet and repeatable", "caption": "Headers and shared files are dropped, --if-offered keeps quiet where VIRGL is not offered, and VERSION makes a rerun free.",
+   "panels": [{"icon": "cross", "label": "No include/, share/"}, {"icon": "flag", "label": "--if-offered: quiet"}, {"icon": "document", "label": "A VERSION file"}, {"icon": "loop", "label": "Rerun: nothing done"}]}
+ ]},
+ {"after": "**Decided per login, not per install.**", "diagrams": [
+  {"kind": "story", "title": "Why decide at login", "caption": "Stage 1 writes the script before the prefix exists, and UTM lets the user change the display card between boots.",
+   "panels": [{"icon": "document", "label": "Stage 1 writes first"}, {"icon": "disk", "label": "Prefix comes later"}, {"icon": "gear", "label": "UTM: card can change"}, {"icon": "key", "label": "So: each login"}]},
+  {"kind": "story", "title": "Two more changes", "caption": "LD_LIBRARY_PATH is prepended rather than replaced, and the Qt line stays until MuseScore is tried under virgl.",
+   "panels": [{"icon": "document", "label": "Path prepended"}, {"icon": "check", "label": "Qt line in both"}, {"icon": "search", "label": "MuseScore: not tried"}, {"icon": "wrench", "label": "Later: one line"}]}
+ ]},
+ {"after": "# the dispatch", "diagrams": [
+  {"kind": "story", "title": "One new verb", "caption": "copal virgl hands its arguments to the tool, in the same pattern as copal firmware.",
+   "panels": [{"icon": "terminal", "label": "copal virgl …"}, {"icon": "gear", "label": "The dispatch"}, {"icon": "code", "label": "exec copal-virgl"}, {"icon": "check", "label": "As copal firmware"}]}
+ ]},
+ {"after": "# copal --help", "diagrams": [
+  {"kind": "story", "title": "One new help entry", "caption": "The help line says what copal virgl reports, and how build and remove are run.",
+   "panels": [{"icon": "list", "label": "copal --help"}, {"icon": "eye", "label": "Offered? Drawing on it?"}, {"icon": "wrench", "label": "build, as root"}, {"icon": "cross", "label": "remove, as root"}]}
+ ]},
+ {"after": "# the program itself, after copal-firmware's", "diagrams": [
+  {"kind": "story", "title": "The tool, carried inside", "caption": "The installer carries the tool verbatim in a heredoc and moves it into place in one step.",
+   "panels": [{"icon": "code", "label": "Tool, verbatim"}, {"icon": "document", "label": "copal-virgl.new"}, {"icon": "lock", "label": "chmod 0755"}, {"icon": "check", "label": "mv -f into place"}]}
+ ]},
+ {"after": "**Only on a virtio-gpu guest.**", "diagrams": [
+  {"kind": "story", "title": "Stage 17's new step", "caption": "Only a virtio-gpu guest sees the step; it rewrites the old login script, and a failed build only warns.",
+   "panels": [{"icon": "gpu", "label": "virtio-gpu guests only"}, {"icon": "cpu", "label": "Pi, PC: no heading"}, {"icon": "document", "label": "Login script rewritten"}, {"icon": "cross", "label": "Failure: not fatal"}]},
+  {"kind": "story", "title": "A loop, not a pipe", "caption": "shell-lint rejected ls piped into grep, so the step loops over the glob instead.",
+   "panels": [{"icon": "bug", "label": "shell-lint: SC2010"}, {"icon": "cross", "label": "Not ls | grep"}, {"icon": "loop", "label": "A for over the glob"}]}
+ ]},
+ {"after": "Stage 17 belongs to the full level.", "diagrams": [
+  {"kind": "story", "title": "Beyond stage 17", "caption": "A guest on stage 4's X desktop can build by hand and log in again; the Zero has no virgl to offer.",
+   "panels": [{"icon": "star", "label": "Stage 17: full level"}, {"icon": "computer", "label": "Stage 4: X desktop"}, {"icon": "terminal", "label": "Build by hand"}, {"icon": "cross", "label": "Zero: no virgl"}]}
+ ]},
+ {"after": "`make lint` gains a check", "diagrams": [
+  {"kind": "story", "title": "One source, one guarded copy", "caption": "The tool is the source, the installer's heredoc the copy, and make lint keeps them equal, as it does for copal-firmware.",
+   "panels": [{"icon": "code", "label": "The tool: the source"}, {"icon": "document", "label": "Heredoc: the copy"}, {"icon": "lock", "label": "make lint guards"}, {"icon": "gear", "label": "As copal-firmware"}]}
+ ]},
+ {"after": "`PREFIX`, `WORK` and `LOG` pointed into", "diagrams": [
+  {"kind": "story", "title": "What the test copy changed", "caption": "The test copy's paths pointed into the session's scratch directory, with no root check and no apk add or apk del (see the correction).",
+   "panels": [{"icon": "disk", "label": "Paths: scratch"}, {"icon": "cross", "label": "No root check"}, {"icon": "box", "label": "No apk add, del"}, {"icon": "person", "label": "Run as the user"}]}
+ ]},
+ {"after": "Every other line ran as written", "diagrams": [
+  {"kind": "story", "title": "What ran as written", "caption": "The download, the checksum, the unpack, meson and ninja, the staged install and the swap all ran, and the run exited 0.",
+   "panels": [{"icon": "globe", "label": "Download, checksum"}, {"icon": "gear", "label": "meson and ninja"}, {"icon": "disk", "label": "DESTDIR, then swap"}, {"icon": "check", "label": "Exit status 0"}]},
+  {"kind": "bars", "title": "libgallium, by hand and by tool", "caption": "The library built by the tool is 21,703,488 bytes, the same size as the hand build's.", "unit": "MB",
+   "bars": [{"label": "Hand build", "value": 21.7, "note": "21,703,488 bytes"}, {"label": "From the tool", "value": 21.7, "note": "21,703,488 bytes"}]}
+ ]},
+ {"after": "**The timing is not representative.**", "diagrams": [
+  {"kind": "story", "title": "Why it took 39 seconds", "caption": "meson found ccache, which held every object from the morning's hand build; a fresh guest has no such cache.",
+   "panels": [{"icon": "clock", "label": "39 s, not nine min"}, {"icon": "disk", "label": "ccache: every object"}, {"icon": "laptop", "label": "Fresh guest: no cache"}, {"icon": "clock", "label": "Expect nine to ten"}]}
+ ]},
+ {"after": "**The previous report's open tests**", "diagrams": [
+  {"kind": "story", "title": "Clearing the hand fix away", "caption": "After the root build, the hand-made ~/.profile lines still win, so they are restored away and the home copy removed.",
+   "panels": [{"icon": "document", "label": "~/.profile lines win"}, {"icon": "loop", "label": "Restore the old file"}, {"icon": "cross", "label": "Remove ~/opt copy"}, {"icon": "disk", "label": "Optional: 531 MB"}]},
+  {"kind": "story", "title": "The other open runs", "caption": "Stage 17 on a rebuilt VM, a guest without VIRGL, and the previous report's tests on the shared prefix.",
+   "panels": [{"icon": "gpu", "label": "Stage 17, rebuilt VM"}, {"icon": "cross", "label": "No VIRGL: silent"}, {"icon": "star", "label": "MuseScore, no Qt line"}, {"icon": "eye", "label": "cm_enabled back on"}]}
+ ]}
+]

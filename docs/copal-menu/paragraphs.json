@@ -1,0 +1,383 @@
+[
+ {
+  "after": "`--lines 15` and `--height 560 --lines 18` were also stuck",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Other flags, stuck or not",
+    "caption": "--lines 15 and --height 560 --lines 18 were also stuck; --normal-window was not; the fix is a fixed pixel height and no --lines.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "--lines 15: stuck"
+     },
+     {
+      "icon": "cross",
+      "label": "Height and --lines: stuck"
+     },
+     {
+      "icon": "check",
+      "label": "--normal-window: fine"
+     },
+     {
+      "icon": "wrench",
+      "label": "Fix: pixel height"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`USR2` on the applications pane",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each signal, and what it did",
+    "caption": "Driven with the signals directly: USR2 left status 140 and the system pane, USR1 138 and the applications pane, TERM 143 and the exit.",
+    "panels": [
+     {
+      "icon": "arrow",
+      "label": "USR2: 140, system"
+     },
+     {
+      "icon": "arrow",
+      "label": "USR1: 138, applications"
+     },
+     {
+      "icon": "cross",
+      "label": "TERM: 143, exit"
+     },
+     {
+      "icon": "check",
+      "label": "Every step behaved"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Hyprland's event socket showed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the event socket showed",
+    "caption": "Hyprland's event socket showed submap>>menu 0.3 s before openlayer>>wofi, and the reset after the last picker closed.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "submap>>menu"
+     },
+     {
+      "icon": "clock",
+      "label": "0.3 s later"
+     },
+     {
+      "icon": "list",
+      "label": "openlayer>>wofi"
+     },
+     {
+      "icon": "check",
+      "label": "Reset after the last"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A caveat on the instrument.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why wtype lost the submap",
+    "caption": "Every key wtype sends comes from a new virtual keyboard, and Hyprland resets the submap before the key lands.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "wtype sends a key"
+     },
+     {
+      "icon": "plug",
+      "label": "A new virtual keyboard"
+     },
+     {
+      "icon": "gear",
+      "label": "Submap reset first"
+     },
+     {
+      "icon": "cross",
+      "label": "Then the key lands"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "A real keyboard keeps it",
+    "caption": "A physical keyboard does not change keymaps mid-session, and under the author's own keyboard Left and Right switch panes.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "A physical keyboard"
+     },
+     {
+      "icon": "check",
+      "label": "Keymap never changes"
+     },
+     {
+      "icon": "arrow",
+      "label": "Left, Right switch panes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Meanwhile `sudo shutdown now`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No shutdown command on Alpine",
+    "caption": "sudo shutdown now was logged and did nothing: busybox provides poweroff, halt and reboot only, so doas poweroff, or copal-halt.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "sudo shutdown now"
+     },
+     {
+      "icon": "cross",
+      "label": "Not a command"
+     },
+     {
+      "icon": "box",
+      "label": "busybox: poweroff, halt, reboot"
+     },
+     {
+      "icon": "check",
+      "label": "doas poweroff"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The search box names the pane",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each pane says where you are",
+    "caption": "The search box names the pane and the way to the other; headings are rows that do nothing, and typing filters past them.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Box names the pane"
+     },
+     {
+      "icon": "arrow",
+      "label": "And the way across"
+     },
+     {
+      "icon": "list",
+      "label": "Headings: inert rows"
+     },
+     {
+      "icon": "check",
+      "label": "Typing filters past"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Caching.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When the cache is stale",
+    "caption": "The list lives in one cache file per session type, and is stale when anything it was built from is newer, or once a day.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "One list per session"
+     },
+     {
+      "icon": "search",
+      "label": "A stat each source"
+     },
+     {
+      "icon": "clock",
+      "label": "Newer, or a day"
+     },
+     {
+      "icon": "cross",
+      "label": "Then it is stale"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Rebuilt behind the open menu",
+    "caption": "A stale cache is shown at once and rebuilt in the background under a lock; the walker re-reads it on every pane change.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Shown at once"
+     },
+     {
+      "icon": "gear",
+      "label": "Rebuilt at nice 10"
+     },
+     {
+      "icon": "lock",
+      "label": "Under a mkdir lock"
+     },
+     {
+      "icon": "loop",
+      "label": "Re-read each pane"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why a submap and not fuzzel.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "fuzzel, or a submap?",
+    "caption": "fuzzel 1.14's custom keys do exit, but it needs installing, a theme and freed arrows; the submap is fifteen lines of config.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "fuzzel: keys exit"
+     },
+     {
+      "icon": "cross",
+      "label": "Install, theme, arrows"
+     },
+     {
+      "icon": "check",
+      "label": "Submap: fifteen lines"
+     },
+     {
+      "icon": "arrow",
+      "label": "Walker takes 10 to 29"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The cost, unchanged.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The cost, unchanged",
+    "caption": "Left and Right do not move the cursor in the search box; typing, Backspace and Ctrl-W still edit it.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Arrows: no cursor"
+     },
+     {
+      "icon": "check",
+      "label": "Typing still edits"
+     },
+     {
+      "icon": "check",
+      "label": "Backspace, Ctrl-W work"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Verified since.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Verified since, by hand",
+    "caption": "Verified since, under the author's own keyboard: Left and Right switch panes as Section IV.D describes.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "The author's keyboard"
+     },
+     {
+      "icon": "arrow",
+      "label": "Left and Right"
+     },
+     {
+      "icon": "check",
+      "label": "Panes switch"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Safe to unplug.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A Pi with no power button",
+    "caption": "On a Raspberry Pi with no power button, the only sign that a halt had finished was the console going quiet.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "No power button"
+     },
+     {
+      "icon": "terminal",
+      "label": "Kernel: Power down"
+     },
+     {
+      "icon": "cross",
+      "label": "Then only quiet"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "copal-unplug says it plainly",
+    "caption": "Stage 4's copal-unplug runs after mount-ro in the shutdown runlevel and prints a plain notice, on a Pi only.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Filesystems read-only"
+     },
+     {
+      "icon": "document",
+      "label": "A plain notice"
+     },
+     {
+      "icon": "check",
+      "label": "Safe to unplug"
+     },
+     {
+      "icon": "cpu",
+      "label": "On a Pi only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Open.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Open: the submap's label",
+    "caption": "Open: whether the bar's hyprland/submap module should show its menu label while the menu is open, or hide it.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "The bar shows menu"
+     },
+     {
+      "icon": "scale",
+      "label": "Wanted, or hidden?"
+     }
+    ]
+   }
+  ]
+ }
+]

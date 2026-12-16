@@ -1,0 +1,420 @@
+[
+ {
+  "after": "Each phase ended with its checks run, its screenshots looked at",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Each phase's stop",
+    "caption": "Each phase ended with its checks run, its screenshots looked at, and a report to the author, who decided.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Checks run"
+     },
+     {
+      "icon": "eye",
+      "label": "Screenshots seen"
+     },
+     {
+      "icon": "document",
+      "label": "Report to author"
+     },
+     {
+      "icon": "person",
+      "label": "Author decides"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two decisions at the stops",
+    "caption": "Two decisions came at the stops: a welcome window two-thirds wide, and the page's own search box.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Lone window hid all"
+     },
+     {
+      "icon": "computer",
+      "label": "Welcome: two-thirds"
+     },
+     {
+      "icon": "search",
+      "label": "The page's own search"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Screenshots are the other half, and they need two concessions",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two concessions for screenshots",
+    "caption": "A headless screenshot is taken at the load event, so the screenshot page makes fetch synchronous and fades instant.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Shot at load"
+     },
+     {
+      "icon": "clock",
+      "label": "Before fetch or fade"
+     },
+     {
+      "icon": "wrench",
+      "label": "fetch made synchronous"
+     },
+     {
+      "icon": "check",
+      "label": "Fades made instant"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The site is served, not opened from `file://`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Served, not opened",
+    "caption": "From file://, Firefox gives each file its own origin; served, the desktop can reach into the pages it frames.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "file://: own origins"
+     },
+     {
+      "icon": "server",
+      "label": "Served locally"
+     },
+     {
+      "icon": "document",
+      "label": "Desktop reaches frames"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first screen loads what the old page's two simulations loaded",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the first screen loads",
+    "caption": "The first screen loads the data, the icon sheet and the wallpaper, plus the welcome page; the cards come later.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "The menu data"
+     },
+     {
+      "icon": "box",
+      "label": "The icon sheet"
+     },
+     {
+      "icon": "sun",
+      "label": "The wallpaper"
+     },
+     {
+      "icon": "document",
+      "label": "Plus the welcome page"
+     },
+     {
+      "icon": "clock",
+      "label": "Cards: later"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "All 55 pass, headless, in about 40 seconds on the bench.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "All of them pass",
+    "caption": "All 55 checks pass, headless, in about 40 seconds on the bench.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "55 of 55 pass"
+     },
+     {
+      "icon": "eye",
+      "label": "Headless"
+     },
+     {
+      "icon": "clock",
+      "label": "About 40 s"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Games, Graphics and Sound & Video icons are the one defect",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The one defect in Copal",
+    "caption": "Adwaita dropped the full-color section icons; copal-gui gives symbolic ones, and three sections had been missed.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Color icons dropped"
+     },
+     {
+      "icon": "list",
+      "label": "Symbolic ones given"
+     },
+     {
+      "icon": "bug",
+      "label": "Three were missed"
+     },
+     {
+      "icon": "wrench",
+      "label": "Fixed in copal-gui"
+     },
+     {
+      "icon": "computer",
+      "label": "On every machine"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Tiling is the truth and not always the right first impression.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Tiling, and its one exception",
+    "caption": "A lone tiled window fills its workspace; the first window is the exception, because it introduces the desktop.",
+    "panels": [
+     {
+      "icon": "queue",
+      "label": "Lone window fills"
+     },
+     {
+      "icon": "computer",
+      "label": "Every later one too"
+     },
+     {
+      "icon": "star",
+      "label": "First window: exception"
+     },
+     {
+      "icon": "eye",
+      "label": "Shows the desktop"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The harness matters as much as the checks.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Runs spoiled by the harness",
+    "caption": "Runs spoiled by the harness: a port held elsewhere, a server that outlived its kill, a log read as binary, a small /tmp.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Port held elsewhere"
+     },
+     {
+      "icon": "server",
+      "label": "Server outlived kill"
+     },
+     {
+      "icon": "document",
+      "label": "Log read as binary"
+     },
+     {
+      "icon": "disk",
+      "label": "/tmp too small"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What was not tested.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What was not tested",
+    "caption": "Not tested: a screen reader speaking, a real phone, and the Super keys browsers keep; Ctrl+Alt is the one to rely on.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Markup, not speech"
+     },
+     {
+      "icon": "laptop",
+      "label": "390 px, not a phone"
+     },
+     {
+      "icon": "key",
+      "label": "Browsers keep Super"
+     },
+     {
+      "icon": "check",
+      "label": "Rely on Ctrl+Alt"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The page first, the desktop on scroll.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The page first, then the desktop",
+    "caption": "The page again; half in view, copal-gui opens by itself, gold arrows point, and all goes at the first click.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "A page again"
+     },
+     {
+      "icon": "computer",
+      "label": "Desktop: a panel"
+     },
+     {
+      "icon": "list",
+      "label": "Menu opens itself"
+     },
+     {
+      "icon": "arrow",
+      "label": "Gold arrows"
+     },
+     {
+      "icon": "check",
+      "label": "Gone at first click"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The whole screen",
+    "caption": "The bar's corner button makes the desktop the whole screen, and a shared address opens straight into it.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "Corner button"
+     },
+     {
+      "icon": "computer",
+      "label": "Whole screen"
+     },
+     {
+      "icon": "globe",
+      "label": "Shared address"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Ctrl+Alt only.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why Ctrl+Alt only",
+    "caption": "Off a Copal machine Super is Cmd or the Windows key, and Cmd+Tab opened the menu by itself.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Super tap: menu"
+     },
+     {
+      "icon": "laptop",
+      "label": "Off Copal: Cmd"
+     },
+     {
+      "icon": "cross",
+      "label": "Cmd+Tab opened it"
+     },
+     {
+      "icon": "check",
+      "label": "Now Ctrl+Alt only"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Versioned files.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Versioned files",
+    "caption": "A browser may keep a file ten minutes; versioning each file by its content keeps a new page from an old script.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Kept ten minutes"
+     },
+     {
+      "icon": "cross",
+      "label": "New page, old script"
+     },
+     {
+      "icon": "wrench",
+      "label": "Versioned by content"
+     },
+     {
+      "icon": "check",
+      "label": "Lint checks it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The checks follow: 61 of them",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The checks grew",
+    "caption": "The checks grew from 55 at phase five to 61 after the addendum.",
+    "unit": "checks",
+    "bars": [
+     {
+      "label": "Phase 5",
+      "value": 55
+     },
+     {
+      "label": "After the addendum",
+      "value": 61
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "What the new checks drive",
+    "caption": "The first page rewritten for the page, the arrival, the cues and the whole screen, and a second load at a shared address.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "First page rewritten"
+     },
+     {
+      "icon": "arrow",
+      "label": "Arrival and cues"
+     },
+     {
+      "icon": "globe",
+      "label": "Shared address"
+     }
+    ]
+   }
+  ]
+ }
+]

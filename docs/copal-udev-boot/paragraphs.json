@@ -1,0 +1,520 @@
+[
+ {
+  "after": "Copal Linux, Alpine 3.24.3 aarch64 guest under UTM",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The bench, and how it was reached",
+    "caption": "Copal Linux on Alpine 3.24.3 aarch64, a guest under UTM on an M1 Mac, worked over the serial console first, then on the repaired desktop.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "An M1 Mac"
+     },
+     {
+      "icon": "box",
+      "label": "A UTM guest"
+     },
+     {
+      "icon": "plug",
+      "label": "Serial console first"
+     },
+     {
+      "icon": "terminal",
+      "label": "Then the desktop"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "After the virgl work of 30 November, the bench booted",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two separate faults",
+    "caption": "After the virgl work of 30 November, the bench booted with Hyprland about 95 s late, and then it ignored the keyboard.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Desktop 95 s late"
+     },
+     {
+      "icon": "document",
+      "label": "login: over it"
+     },
+     {
+      "icon": "cross",
+      "label": "No keystrokes"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two causes, two fixes",
+    "caption": "Fault 1, a getty on tty0, is fixed by commenting out its line; fault 2, the switch to mdev, by DEVDOPTS and ensure_udev.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "A getty on tty0"
+     },
+     {
+      "icon": "wrench",
+      "label": "Comment it out"
+     },
+     {
+      "icon": "gear",
+      "label": "Switched to mdev"
+     },
+     {
+      "icon": "check",
+      "label": "DEVDOPTS and ensure_udev"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The bench was repaired by hand (`setup-devd udev`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Repaired by hand, then checked",
+    "caption": "The bench was repaired by hand and checked: Hyprland starts 6 s after the tty1 autologin, 5 of them the countdown in ~/.profile.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "setup-devd udev"
+     },
+     {
+      "icon": "document",
+      "label": "tty0 line out"
+     },
+     {
+      "icon": "power",
+      "label": "A reboot"
+     },
+     {
+      "icon": "clock",
+      "label": "Hyprland in 6 s"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "In the installer, not committed",
+    "caption": "The installer changes are in copal-prep.sh and are not committed; make lint passes but for two older shellcheck warnings.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "copal-prep.sh changed"
+     },
+     {
+      "icon": "cross",
+      "label": "Not yet committed"
+     },
+     {
+      "icon": "check",
+      "label": "make lint passes"
+     },
+     {
+      "icon": "bug",
+      "label": "Two older warnings"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Only one Hyprland ran during that boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One Hyprland, the second autologin",
+    "caption": "Only one Hyprland ran during that boot, started from the second autologin, pid 3261; the first never reached copal-session.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "First autologin, 3087"
+     },
+     {
+      "icon": "cross",
+      "label": "Never reached the session"
+     },
+     {
+      "icon": "terminal",
+      "label": "Second autologin, 3261"
+     },
+     {
+      "icon": "check",
+      "label": "The one Hyprland"
+     }
+    ],
+    "kicker": "Section II.A · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "Serial gettys (`ttyAMA0`, `ttyS0`) are real terminals",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Serial gettys are left alone",
+    "caption": "Serial gettys, on ttyAMA0 and ttyS0, are real terminals and are left alone; the serial console is how this investigation was done.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "ttyAMA0 and ttyS0"
+     },
+     {
+      "icon": "check",
+      "label": "Real terminals: kept"
+     },
+     {
+      "icon": "search",
+      "label": "This work ran there"
+     }
+    ],
+    "kicker": "Section II.D · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "libinput: New device spice vdagent tablet: 0-0",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One device in Hyprland's log",
+    "caption": "Hyprland's log listed one input device: libinput's new device, the spice vdagent tablet.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Hyprland's log"
+     },
+     {
+      "icon": "list",
+      "label": "One input device"
+     },
+     {
+      "icon": "eye",
+      "label": "The SPICE tablet"
+     }
+    ],
+    "kicker": "Section III.A · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "That is `setup-alpine` running, step by step",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the install log confirms",
+    "caption": "/boot/copal.log confirms it: stage 1 ran with --auto, answered yes to running setup-alpine again, stopped udev and started busybox mdev.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Stage 1 with --auto"
+     },
+     {
+      "icon": "check",
+      "label": "It answered yes"
+     },
+     {
+      "icon": "cross",
+      "label": "A boot service stopped"
+     },
+     {
+      "icon": "box",
+      "label": "busybox mdev started"
+     }
+    ],
+    "kicker": "Section III.B · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "setup-devd -C mdev # just to bootstrap",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Line 212, then line 309",
+    "caption": "On every run, setup-alpine starts with mdev at line 212, and switches at line 309 only if DEVDOPTS names another.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Line 212: mdev"
+     },
+     {
+      "icon": "search",
+      "label": "DEVDOPTS names another?"
+     },
+     {
+      "icon": "arrow",
+      "label": "Line 309: switch"
+     }
+    ],
+    "kicker": "Section III.B · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "It always starts with mdev, because mdev is inside busybox",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why mdev first, and why it stayed",
+    "caption": "mdev is inside busybox and needs no packages from the network; Copal's answers.txt set no DEVDOPTS, so the machine stayed on mdev.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "mdev is in busybox"
+     },
+     {
+      "icon": "cloud",
+      "label": "No network needed"
+     },
+     {
+      "icon": "cross",
+      "label": "No DEVDOPTS set"
+     },
+     {
+      "icon": "pin",
+      "label": "Stayed on mdev"
+     }
+    ],
+    "kicker": "Section III.B · the big picture"
+   }
+  ]
+ },
+ {
+  "after": "udevd was still running at the next boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Running, but never replayed",
+    "caption": "udevd ran at the next boot, but nothing ran udev-trigger, so only the SPICE tablet, created at 08:18, got a record.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "udevd running"
+     },
+     {
+      "icon": "cross",
+      "label": "No udev-trigger"
+     },
+     {
+      "icon": "search",
+      "label": "Boot devices: no record"
+     },
+     {
+      "icon": "check",
+      "label": "SPICE tablet: a record"
+     }
+    ],
+    "kicker": "Section III.B · the big picture"
+   },
+   {
+    "kind": "bars",
+    "title": "Devices, and devices with records",
+    "caption": "The kernel had five input devices; one, the SPICE tablet, had a udev record, and libinput found only it.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "in the kernel",
+      "value": 5,
+      "note": "/proc/bus/input/devices"
+     },
+     {
+      "label": "with a udev record",
+      "value": 1,
+      "note": "the SPICE tablet"
+     }
+    ],
+    "kicker": "Section III.B · test data"
+   }
+  ]
+ },
+ {
+  "after": "The device managers Alpine offers",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three device managers",
+    "caption": "Alpine offers three device managers through setup-devd: mdev, a busybox applet; mdevd, skarnet's daemon; and udev, from Gentoo's eudev.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "mdev, a busybox applet"
+     },
+     {
+      "icon": "gear",
+      "label": "mdevd, skarnet's daemon"
+     },
+     {
+      "icon": "server",
+      "label": "udev, from eudev"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Is there a single direction? No",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Small machines, and desktops",
+    "caption": "Alpine's default is mdev because its default machine is small; a graphical desktop is the opposite, its stack built against libudev.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Alpine's small machines"
+     },
+     {
+      "icon": "check",
+      "label": "mdev is the right size"
+     },
+     {
+      "icon": "laptop",
+      "label": "A graphical desktop"
+     },
+     {
+      "icon": "list",
+      "label": "Built on libudev"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "libudev-zero: not for Copal",
+    "caption": "Alpine also packages libudev-zero, for mdev and libinput together; Copal does not use it, a second and less-tested path.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "libudev-zero"
+     },
+     {
+      "icon": "gear",
+      "label": "mdev with libinput"
+     },
+     {
+      "icon": "cross",
+      "label": "Copal does not use it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Copal's direction, stated once:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copal's direction: udev",
+    "caption": "Every Copal machine runs a desktop, so every Copal machine runs udev; mdev only for the seconds setup-alpine needs to bootstrap.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Every one a desktop"
+     },
+     {
+      "icon": "check",
+      "label": "So every one: udev"
+     },
+     {
+      "icon": "clock",
+      "label": "mdev: bootstrap only"
+     },
+     {
+      "icon": "document",
+      "label": "answers.txt says udev"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Finish the installer build of virgl**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Decode on the CPU, draw on the GPU",
+    "caption": "virgl gives the guest OpenGL, not video decoding: mpv decodes in software and presents through the GPU, and H.264 is the cheap codec.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "mpv decodes: hwdec=no"
+     },
+     {
+      "icon": "gpu",
+      "label": "virgl draws: vo=gpu"
+     },
+     {
+      "icon": "film",
+      "label": "H.264 is cheap"
+     },
+     {
+      "icon": "cross",
+      "label": "AV1 costs the most"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The M1's eight cores",
+    "caption": "The M1 has 8 cores; the guest has 4 vCPUs, and 6 in UTM would leave the host two.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "M1 cores",
+      "value": 8,
+      "note": "4 performance, 4 efficiency"
+     },
+     {
+      "label": "guest now",
+      "value": 4,
+      "note": "4 vCPU, 7.9 GB"
+     },
+     {
+      "label": "guest, proposed",
+      "value": 6,
+      "note": "decoding scales with threads"
+     },
+     {
+      "label": "left to the host",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Not yet run: the installer's own path",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not yet run: the installer's path",
+    "caption": "Not yet run: the installer's own path for either fix: copal -U, then stage 17 with --auto, a reboot, and the two checks again.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "copal -U from the code"
+     },
+     {
+      "icon": "gear",
+      "label": "Stage 17, --auto"
+     },
+     {
+      "icon": "power",
+      "label": "A reboot"
+     },
+     {
+      "icon": "search",
+      "label": "Check both again"
+     }
+    ]
+   }
+  ]
+ }
+]

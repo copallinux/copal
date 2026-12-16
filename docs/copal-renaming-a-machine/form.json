@@ -1,0 +1,1075 @@
+{
+ "name": "copal-renaming-a-machine",
+ "category": "copal",
+ "series_title": "Renaming a Copal Machine over SSH",
+ "one_line": "How a Copal machine is renamed over SSH without a screen, the three files a hostname lives in, and why one long pasted command reached only two of them.",
+ "prereqs": [
+  "copal-legacy-bios"
+ ],
+ "keywords": [
+  "hostname",
+  "setup-hostname",
+  "/etc/network/interfaces",
+  "udhcpc and DHCP",
+  "doas",
+  "SSH",
+  "Terminal line wrap",
+  "copal rename"
+ ],
+ "tldr": "A new Copal machine came up named saskatchewan, like the census machine, because its card was written before the hostname fix; one doas command over SSH renamed it columbia, but the Terminal wrapped the long line, so only two of the three files that hold a hostname changed.",
+ "question": "How is a Copal machine renamed over SSH, without a screen, and what does a rename have to change?",
+ "summary": "A new Copal machine, a MINIX NEO Z300-0dB with an Intel Core i3-N300 (8 cores), 32 GB and a 467 GB NVMe, came onto the LAN at 192.168.8.224 named saskatchewan, the name of the census machine at 192.168.8.235: its card was written before the hostname fix of 27 October, when answers.txt pinned every install to the first river drawn. On Copal a hostname lives in three files: /etc/hostname, read at boot; /etc/hosts, for the machine's own lookups; and /etc/network/interfaces, whose hostname line udhcpc sends to the router with each lease. One doas command over SSH from the Mac was to rename it columbia in all three and in the running system. The Terminal wrapped the line before /etc/network/interfaces, and the shell took the wrapped path as a command of its own: Permission denied. The running name, /etc/hostname and /etc/hosts read columbia; the third file still read saskatchewan, and a command too short to wrap is given for it, still an open item. Nothing was damaged. The rename survives a reboot, since /etc is on the ext4 root, and touches neither the SSH host key, nor the Mac's known_hosts entry, keyed by the address, nor the login key. The report proposes a command of Copal's own, copal rename NAME (backlog B-11).",
+ "passes": [
+  {
+   "text": "Two computers in one house had the same name, saskatchewan, like two children both called Sam: call \"Sam!\" and you cannot tell which one will come. The new one needed a name of its own, columbia. A computer keeps its name in three places: on its name tag, in its own address book, and on a note it hands to the router, the box that gives every computer its house number. One long instruction was sent from the Mac to change all three. But the window it was typed in folded the long line in two, and the computer read the second half as a new instruction that made no sense. So the name tag and the address book said columbia, and the note to the router still said saskatchewan. A short instruction, too short to fold, is for the last one.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two machines, one name, one long line",
+     "caption": "The big picture: two machines with one name, one long instruction to rename one, a line that folds in two, and two of three places renamed.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Two machines, one name"
+      },
+      {
+       "icon": "terminal",
+       "label": "One long instruction"
+      },
+      {
+       "icon": "cross",
+       "label": "The line folds in two"
+      },
+      {
+       "icon": "document",
+       "label": "Two of three renamed"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Where a computer keeps its name",
+     "caption": "The big picture from another side: a computer keeps its name in three places, and a rename has to reach all three.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Its name tag"
+      },
+      {
+       "icon": "book",
+       "label": "Its own address book"
+      },
+      {
+       "icon": "network",
+       "label": "Its note to the router"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Four parties take part: the person at the Mac, a new Copal machine, the census machine whose name it took, and the router, which hands out addresses and keeps a table of names. The new machine was installed from a card written before the hostname fix of 27 October, so it came up named saskatchewan, like the census machine. With no screen on it, one command over SSH from the Mac's Terminal, run as root through doas, was to rename it columbia in the running system and in all three files that hold a hostname. The Terminal wrapped the long line, and the shell read the wrapped part as a second command, which failed: \"Permission denied\". The running name and two of the files changed; the third, the one that tells the router, did not. Nothing was damaged, and the rename survives a reboot.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who goes by the machine's name",
+     "caption": "UML use cases, the outside: Paul renames the machine over SSH and reads it back; the router and mDNS each go by its name.",
+     "system": "The new machine",
+     "actors": [
+      {
+       "id": "paul",
+       "label": "Paul, at the Mac",
+       "side": "left"
+      },
+      {
+       "id": "router",
+       "label": "The router",
+       "side": "right"
+      },
+      {
+       "id": "mdns",
+       "label": "mDNS",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Rename it over SSH"
+      },
+      {
+       "id": "c2",
+       "label": "Read the files back"
+      },
+      {
+       "id": "c3",
+       "label": "Learn its name per lease"
+      },
+      {
+       "id": "c4",
+       "label": "Find it by name"
+      }
+     ],
+     "links": [
+      [
+       "paul",
+       "c1"
+      ],
+      [
+       "paul",
+       "c2"
+      ],
+      [
+       "paul",
+       "c4"
+      ],
+      [
+       "router",
+       "c3"
+      ],
+      [
+       "router",
+       "c4"
+      ],
+      [
+       "mdns",
+       "c4"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "What the long line did",
+     "caption": "UML activity, one level in: the pasted line wraps, three commands run, the wrapped path fails, and the read-back leaves the last file to a short command.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Paste one line",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "Terminal wraps it",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Three commands run",
+       "kind": "action",
+       "sub": "up to /etc/hosts"
+      },
+      {
+       "id": "x",
+       "label": "Path run as a command",
+       "kind": "action",
+       "sub": "Permission denied"
+      },
+      {
+       "id": "b",
+       "label": "Read back over SSH",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "All three new?",
+       "kind": "decision"
+      },
+      {
+       "id": "f",
+       "label": "Short command",
+       "kind": "action",
+       "sub": "the last file"
+      },
+      {
+       "id": "ok",
+       "label": "Nothing left",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Named columbia",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "x"
+      },
+      {
+       "from": "x",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Three files hold a Copal hostname: H, /etc/hostname, read by the hostname service at boot; S, /etc/hosts, whose 127.0.0.1 line serves the machine's own lookups; and I, /etc/network/interfaces, whose hostname line udhcpc sends to the router with each lease. A rename is whole when C = R, where R is the set of the three files, H, S and I, and C the set the rename changed. The command handed one string to sh -c under doas: setup-hostname columbia, then hostname columbia, then sed -i on S and I. The paste put a newline before I's path, and sh ends a command at a newline, so the chain ran with its sed on S alone, and then I's path ran as a command: a file that is not executable, so Permission denied. Hence C holds H and S: two of three. The host key, the known_hosts entry, keyed by the address, and the login key do not depend on it.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The rename's parts, and what each hands on",
+     "caption": "UML components, two levels in: the Mac's Terminal hands one string to a root shell, which writes the hostname files, and one file tells the router.",
+     "system": "The new machine, 192.168.8.224",
+     "parts": [
+      {
+       "id": "term",
+       "label": "Mac Terminal",
+       "sub": "ssh -t"
+      },
+      {
+       "id": "sh",
+       "label": "sh -c under doas",
+       "sub": "root"
+      },
+      {
+       "id": "h",
+       "label": "/etc/hostname",
+       "sub": "H: at boot"
+      },
+      {
+       "id": "s",
+       "label": "/etc/hosts",
+       "sub": "S: own lookups"
+      },
+      {
+       "id": "i",
+       "label": "interfaces",
+       "sub": "I: udhcpc"
+      },
+      {
+       "id": "router",
+       "label": "The router",
+       "sub": "each lease"
+      }
+     ],
+     "links": [
+      {
+       "from": "term",
+       "to": "sh",
+       "label": "one string"
+      },
+      {
+       "from": "sh",
+       "to": "h",
+       "label": "setup-hostname"
+      },
+      {
+       "from": "sh",
+       "to": "s",
+       "label": "sed -i"
+      },
+      {
+       "from": "sh",
+       "to": "i",
+       "label": "not reached"
+      },
+      {
+       "from": "i",
+       "to": "router",
+       "label": "hostname line"
+      }
+     ],
+     "formulas": [
+      [
+       "R = {H, S, I}",
+       "the three files that hold the hostname"
+      ],
+      [
+       "whole when C = R",
+       "C: the files the rename changed"
+      ],
+      [
+       "C = {H, S}: two of three",
+       "what the wrapped line reached"
+      ]
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The name, file by file",
+     "caption": "UML states, the innermost level: from the old name in all three files, through the half rename the wrapped line left, to the router learning the new name.",
+     "states": [
+      {
+       "id": "old",
+       "label": "Old name, all three",
+       "initial": true
+      },
+      {
+       "id": "half",
+       "label": "Two of three"
+      },
+      {
+       "id": "all",
+       "label": "All three new"
+      },
+      {
+       "id": "known",
+       "label": "Router knows",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "old",
+       "to": "half",
+       "label": "wrapped"
+      },
+      {
+       "from": "half",
+       "to": "all",
+       "label": "sed"
+      },
+      {
+       "from": "all",
+       "to": "known",
+       "label": "lease"
+      }
+     ],
+     "formulas": [
+      [
+       "newline ends a command in sh",
+       "so the wrapped path ran alone"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was read over SSH from the Mac, as user, with Paul's key: the three files that hold the name before the change (Section III), and after it the running name, the same three files, the doas prompt and the login banner (Section IV). One machine, one rename, one read-back; nothing was timed. Section V does not measure: it says, from where each thing is kept, whether a reboot, the machine's SSH host key, the Mac's known_hosts entry and the login key are changed by the rename.",
+  "table": {
+   "head": [
+    "Where the name is",
+    "Before",
+    "After the long line"
+   ],
+   "rows": [
+    [
+     "running name",
+     "saskatchewan",
+     "columbia"
+    ],
+    [
+     "/etc/hostname",
+     "saskatchewan",
+     "columbia"
+    ],
+    [
+     "/etc/hosts",
+     "127.0.0.1 saskatchewan.lan saskatchewan localhost.localdomain localhost",
+     "127.0.0.1 columbia.lan columbia localhost.localdomain localhost"
+    ],
+    [
+     "/etc/network/interfaces",
+     "hostname saskatchewan",
+     "hostname saskatchewan: not reached"
+    ],
+    [
+     "SSH host key, known_hosts entry, login key",
+     "not keyed by the name",
+     "unchanged (Section V)"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Files holding the new name, of three",
+    "caption": "Test data: none of the three files held the new name before the rename, and two did after the long line, against the three a rename must change.",
+    "unit": "files",
+    "bars": [
+     {
+      "label": "Before",
+      "value": 0
+     },
+     {
+      "label": "After the long line",
+      "value": 2
+     }
+    ],
+    "ref": {
+     "value": 3,
+     "label": "all three"
+    }
+   }
+  ],
+  "simulation": "Fig. T1 is not a simulation: it is a replay of the read-back in the table above, the files holding the new name before the rename (none) and after the long line (two), against the three a rename has to change. The report computes nothing and simulates nothing; its one prediction, that the router learns the new name at the next lease or reboot, was not measured."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four aims in one sentence",
+     "caption": "The big picture: a name of its own, kept across a reboot, set without a screen, and a record of what a rename has to change.",
+     "panels": [
+      {
+       "icon": "pin",
+       "label": "A name of its own"
+      },
+      {
+       "icon": "power",
+       "label": "Kept across a reboot"
+      },
+      {
+       "icon": "terminal",
+       "label": "No screen: over SSH"
+      },
+      {
+       "icon": "list",
+       "label": "What a rename changes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The machine, and how it was reached",
+     "caption": "UML components: the iMac reaches the new machine over SSH with Paul's key, and the census machine already bears the same name.",
+     "system": "The LAN",
+     "parts": [
+      {
+       "id": "mac",
+       "label": "The iMac",
+       "sub": "Paul's key"
+      },
+      {
+       "id": "new",
+       "label": "The new machine",
+       "sub": "192.168.8.224, DHCP"
+      },
+      {
+       "id": "census",
+       "label": "The other saskatchewan",
+       "sub": "192.168.8.235"
+      }
+     ],
+     "links": [
+      {
+       "from": "mac",
+       "to": "new",
+       "label": "ssh user@"
+      },
+      {
+       "from": "new",
+       "to": "census",
+       "label": "same name"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The new machine, inside",
+     "caption": "The big picture of the new machine: a MINIX NEO with eight cores, 32 gigabytes, a 467 gigabyte NVMe disk, and Copal on Alpine.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Core i3-N300\n8 cores"
+      },
+      {
+       "icon": "ram",
+       "label": "32 GB"
+      },
+      {
+       "icon": "disk",
+       "label": "467 GB NVMe\next4 root"
+      },
+      {
+       "icon": "terminal",
+       "label": "Copal\nAlpine 3.24.3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Where the name lives",
+   "after": "| File | Line | What reads it |",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Three files, and what reads each",
+     "caption": "UML components: the card's answers become three files through the setup script, each read by its own program, and one of them reaches the router.",
+     "parts": [
+      {
+       "id": "ans",
+       "label": "answers.txt",
+       "sub": "on the card"
+      },
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "via setup-alpine"
+      },
+      {
+       "id": "h",
+       "label": "/etc/hostname",
+       "sub": "hostname service"
+      },
+      {
+       "id": "s",
+       "label": "/etc/hosts",
+       "sub": "own lookups"
+      },
+      {
+       "id": "i",
+       "label": "interfaces",
+       "sub": "udhcpc"
+      },
+      {
+       "id": "r",
+       "label": "The router",
+       "sub": "with each lease"
+      }
+     ],
+     "links": [
+      {
+       "from": "ans",
+       "to": "prep",
+       "label": "read"
+      },
+      {
+       "from": "prep",
+       "to": "h",
+       "label": "writes"
+      },
+      {
+       "from": "prep",
+       "to": "s",
+       "label": "writes"
+      },
+      {
+       "from": "prep",
+       "to": "i",
+       "label": "writes"
+      },
+      {
+       "from": "i",
+       "to": "r",
+       "label": "hostname"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Where the name lives",
+   "after": "`copal-prep.sh` writes all three",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Change only the first, and the old name stays",
+     "caption": "The big picture of a half rename: the boot name changes, but the machine's own lookups and the router keep the old name.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Boot name: new"
+      },
+      {
+       "icon": "eye",
+       "label": "Own lookups: old name"
+      },
+      {
+       "icon": "network",
+       "label": "Router: old name"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Method and what happened",
+   "after": "`setup-hostname` is Alpine's own",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The command given, part by part",
+     "caption": "UML components: one quoted line from the Terminal opens a root shell, which runs setup-hostname, hostname and sed in turn.",
+     "parts": [
+      {
+       "id": "t",
+       "label": "The Mac's Terminal",
+       "sub": "ssh -t"
+      },
+      {
+       "id": "d",
+       "label": "doas sh -c",
+       "sub": "root"
+      },
+      {
+       "id": "a",
+       "label": "setup-hostname",
+       "sub": "/etc/hostname"
+      },
+      {
+       "id": "b",
+       "label": "hostname",
+       "sub": "the running name"
+      },
+      {
+       "id": "c",
+       "label": "sed -i",
+       "sub": "two files"
+      }
+     ],
+     "links": [
+      {
+       "from": "t",
+       "to": "d",
+       "label": "quoted line"
+      },
+      {
+       "from": "d",
+       "to": "a",
+       "label": "first"
+      },
+      {
+       "from": "d",
+       "to": "b",
+       "label": "then"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "last"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Method and what happened",
+   "after": "**What ran.**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "What ran, in order",
+     "caption": "UML sequence: the shell ran the first three commands, took the wrapped path as a command of its own and was refused, and a second run of two was harmless.",
+     "lifelines": [
+      {
+       "id": "t",
+       "label": "Terminal"
+      },
+      {
+       "id": "sh",
+       "label": "sh under doas"
+      },
+      {
+       "id": "f",
+       "label": "The files"
+      }
+     ],
+     "messages": [
+      {
+       "from": "t",
+       "to": "sh",
+       "label": "the line, wrapped"
+      },
+      {
+       "from": "sh",
+       "to": "f",
+       "label": "setup-hostname columbia"
+      },
+      {
+       "from": "sh",
+       "to": "f",
+       "label": "hostname columbia"
+      },
+      {
+       "from": "sh",
+       "to": "f",
+       "label": "sed -i on /etc/hosts"
+      },
+      {
+       "from": "sh",
+       "to": "f",
+       "label": "run the interfaces path"
+      },
+      {
+       "from": "f",
+       "to": "sh",
+       "label": "Permission denied",
+       "reply": true
+      },
+      {
+       "from": "t",
+       "to": "sh",
+       "label": "first two again"
+      },
+      {
+       "from": "sh",
+       "to": "t",
+       "label": "user@columbia",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. What survives what",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the rename leaves alone",
+     "caption": "The big picture: the new name survives a reboot, and the host key, the Mac's entry for the machine and the login key are untouched.",
+     "panels": [
+      {
+       "icon": "power",
+       "label": "A reboot: name kept"
+      },
+      {
+       "icon": "key",
+       "label": "Host key: not by name"
+      },
+      {
+       "icon": "lock",
+       "label": "known_hosts: by address"
+      },
+      {
+       "icon": "person",
+       "label": "Login key: unchanged"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Does the name survive a reboot?",
+     "caption": "UML activity, one level in: on the ext4 root the files are already kept; a diskless Copal would also need an lbu commit.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "The rename",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Root on disk?",
+       "kind": "decision"
+      },
+      {
+       "id": "x",
+       "label": "ext4 root: kept",
+       "kind": "action"
+      },
+      {
+       "id": "l",
+       "label": "lbu commit",
+       "kind": "action",
+       "sub": "diskless Copal"
+      },
+      {
+       "id": "e",
+       "label": "Name kept at boot",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "x",
+       "label": "ext4"
+      },
+      {
+       "from": "d",
+       "to": "l",
+       "label": "diskless"
+      },
+      {
+       "from": "x",
+       "to": "e"
+      },
+      {
+       "from": "l",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The cause was upstream",
+     "caption": "The big picture of the cause: an old card named every install alike; cards since draw a river, and machines from old cards should be checked.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "Old card: one name"
+      },
+      {
+       "icon": "wrench",
+       "label": "The fix of\n27 October"
+      },
+      {
+       "icon": "dice",
+       "label": "Each machine draws a river"
+      },
+      {
+       "icon": "search",
+       "label": "Check the old ones"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "after": "**A command for a person to paste",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "copal rename NAME, as proposed",
+     "caption": "UML activity, one level in: the proposed command checks the name, changes all three files, sets the running name, commits on a diskless root, and prints the lines back.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal rename NAME",
+       "kind": "start"
+      },
+      {
+       "id": "v",
+       "label": "Letters, digits, dashes?",
+       "kind": "decision"
+      },
+      {
+       "id": "f",
+       "label": "Change all three files",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "Set the running name",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Diskless root?",
+       "kind": "decision"
+      },
+      {
+       "id": "c",
+       "label": "lbu commit",
+       "kind": "action"
+      },
+      {
+       "id": "o",
+       "label": "On disk: kept",
+       "kind": "action"
+      },
+      {
+       "id": "p",
+       "label": "Print the three lines",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "f",
+       "label": "yes"
+      },
+      {
+       "from": "v",
+       "to": "e",
+       "label": "no: refuse"
+      },
+      {
+       "from": "f",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "c",
+       "label": "yes"
+      },
+      {
+       "from": "k",
+       "to": "o",
+       "label": "no"
+      },
+      {
+       "from": "c",
+       "to": "p"
+      },
+      {
+       "from": "o",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Open items",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three things still open",
+     "caption": "The big picture of what is open: the last file on columbia, a rename command of Copal's own, and the machines installed from old cards.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "columbia's interfaces line"
+      },
+      {
+       "icon": "terminal",
+       "label": "copal rename NAME"
+      },
+      {
+       "icon": "search",
+       "label": "Machines from old cards"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "A machine from an old card",
+     "caption": "UML activity, one level in: a machine installed from a card written before the fix has its name read, and a duplicate is renamed the same way.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Card before 27 October",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Read its name",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "A duplicate?",
+       "kind": "decision"
+      },
+      {
+       "id": "n",
+       "label": "Rename the same way",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Keep its name",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "A name of its own",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "k",
+       "label": "no"
+      },
+      {
+       "from": "n",
+       "to": "e"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [],
+ "bridges": [
+  {
+   "after": "`setup-hostname` is Alpine's own",
+   "done": "the command, and what each part does",
+   "next": "what the Terminal did to it",
+   "icon": "terminal"
+  },
+  {
+   "after": "| running name | `columbia` |",
+   "done": "two files renamed, the third not reached",
+   "next": "a short command for the last file",
+   "icon": "document"
+  },
+  {
+   "after": "**The cause was upstream.**",
+   "done": "an old card named every machine alike",
+   "next": "a command that survives a paste",
+   "icon": "code"
+  }
+ ],
+ "update": "Later work carried the renamed machine on. The next day, 28 October, *Lab report: from spare cores to the official net* (treadcore) lists columbia at 192.168.8.224, recording on 8 threads, as the machine the census of a candidate is read on; on 29 October, *Two Copal Machines Join the Fleet* names it with saskatchewan and nasser among the fleet's Copal machines. Its DHCP address did not stay: on 7 November, *The Share and the Wire* maps columbia at 192.168.8.223, so the known_hosts entry of Section V, keyed by 192.168.8.224, names an address columbia no longer holds. No later report says that the /etc/network/interfaces line (open item 1) was changed, and B-11, `copal rename NAME`, is still in Copal's backlog, not built."
+}

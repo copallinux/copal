@@ -1,27 +1,57 @@
 # Typing That Runs Backwards on a Server's Console: Finding, From a Terminal, Why Hyprland Shows Old Frames on a Matrox G200eW, and Fixing It
 
-*Lab Report — IEEE Format*
+*Paul Richeson · Lab Report — IEEE Format · 5 December 2026*
 
 <!-- SPDX-License-Identifier: MIT -->
-Copyright (c) 2026 Paul Richeson. MIT licensed — see `LICENSE`. Copal Linux is
-an aggregation of Alpine Linux, not a derivative work of it; Alpine and its
-packages remain under their own licences.
+Paul Richeson, copallinux.org: producer, animator, writer, coder, implementer,
+developer, founder; Claude Code as the team pair (form and corrections of
+8 December 2026 by Claude Opus 5.5). Copyright (c) 2026 Paul Richeson. MIT
+licensed, as Copal: see `LICENSE`. Copal Linux is an aggregation of Alpine
+Linux, not a derivative work of it; Alpine and its packages remain under
+their own licenses.
 
 *Copal Linux on bosporus, a Super Micro X8DT3 dual-Xeon server whose only
-display is the baseboard management controller's Matrox G200eW. 5 December
-2026. An exploratory session: the author at the server's VGA monitor and at
-an ssh terminal on the iMac, an AI coding assistant (Claude) in a second ssh
-terminal on the same machine. Follows `docs/display-refresh-lab-report.md`,
+display is the baseboard management controller's Matrox G200eW.
+5 December 2026. An exploratory session: the author at the server's VGA
+monitor and at an ssh terminal on the iMac, an AI coding assistant (Claude)
+in a second ssh terminal on the same machine. Follows
+`docs/display-refresh-lab-report.md`,
 which first recorded the "ping-pong" on the UTM bench, and
 `docs/virgl-hyprland-lab-report.md`, which cured it there by moving off
 llvmpipe; neither cure is open to a card with no 3D engine.*
 
+<!-- form:g1 -->
+
+!html(copal-bosporus-display/form/g1.html)
+
+<!-- /form:g1 -->
+
 ---
 
-## Abstract
+## Abstract: TL;DR, Question, Summary
 
-On bosporus the Copal desktop was, in the author's words, "horrendous bad ping
-pong to unsable visual state": typed text ran backwards and forwards, and
+<!-- form:front -->
+
+!html(copal-bosporus-display/form/seal.html)
+
+**TL;DR.** Hyprland 0.54.3 decides whether it draws in software by the kernel driver's name, which on bosporus is mgag200, so it calls glFlush where it means glFinish and hands the card a buffer llvmpipe is still drawing. A 30-line preloaded library that finishes each frame first restored the order at the same 34 to 35 FPS; read from the card's memory, the glass showed 44 backward steps stock and 0 with the fix.
+
+**Question.** Why does Hyprland show old frames on bosporus's Matrox G200eW, a card with no 3D engine, and how can that be found and fixed from a terminal?
+
+**Summary.** On bosporus, a Super Micro X8DT3 whose only display is the BMC's Matrox G200eW, typed text ran backwards and forwards and patches of the screen stayed stale. The card has no 3D engine and no render node, so Mesa's llvmpipe draws every frame on the CPU, with 24 rasterizer threads inside Hyprland 0.54.3. Read-only discovery from a terminal (a compositor log of 176,524 lines, /proc, nm, and the sources of Hyprland 0.54.3 and aquamarine 0.12.0) found the cause in Hyprland itself: it calls glFinish() before a commit on a software renderer, but it decides "software" from the kernel DRM driver's name, here mgag200, so it calls glFlush(), which returns while llvmpipe is still drawing. mgag200 then copies the damaged rectangles of a buffer that still holds the frame drawn into it two or three frames earlier. Upstream fixed the test on 27 September 2026, first in Hyprland 0.57.0; Alpine 3.24 ships 0.54.3. A 30-line preloaded library whose glFlush() calls glFinish() restored the order: under the fleet's load it ran at 34 and 35 FPS and 28.92 and 28.54 ms a frame, against stock's 35 FPS and 28.30 ms. It is now in the installer as copal glfinish. A recording read from the card's VRAM on a diagnostic boot with iomem=relaxed counted 44 backward steps in 379 frames stock, 38 of exactly two characters, and 0 in 361 frames with the fix. The session also found aquamarine retrying a GPU renderer on every frame, five error lines a frame, and that twelveQuad is not ZFS but btrfs, built from twelve 8 TB drives, nine of them in bosporus and a tenth, on PHY 6, dropped by the SAS controller.
+
+!html(copal-bosporus-display/form/films.html)
+
+<!-- /form:front -->
+
+<!-- form:update -->
+
+**Update, 8 December 2026.** Later work of the same day carried this report forward. *The Ping-Pong*, the post-mortem written that evening, gathers this report with *The Display That Does Not Finish Drawing* and *Giving Hyprland the Host's GPU*. It counts Section VII's recording over the frames in which the cursor was found, 0 backward steps in 354 with the fix and 44 in 375 stock, adds a first recording with the fix at 15:19, 0 backward steps in 143 frames, and finds bosporus's step back to be the bench's to the character: 38 of 44 here and 61 of 71 there are two characters long. Its action items leave open what Section X prescribes and what Section VIII found: moving bosporus from the lab's preload to the installer's copal glfinish, removing the iomem=relaxed entry, confirming the bench without virgl, a renderer test for Copal's color-management switch, a report of aquamarine's retry upstream, and deleting the library once Alpine ships Hyprland 0.57. *Screen Capture on a Server Console* (docs/screen-capture-tools.md), of the same evening, replaced glass.py's Python reader, 4.4 MB/s, with vramcap, a threaded C reader of the Matrox's memory, at up to 9.5 MB/s, about 3 full frames a second. No later report records 07-btrfs.sh's verdict on twelveQuad.
+
+<!-- /form:update -->
+
+**Abstract.** On bosporus the Copal desktop was, in the author's words, "horrendously bad
+ping-pong to an unusable visual state": typed text ran backwards and forwards, and
 parts of the screen stayed stale. The server's display is the BMC's Matrox
 G200eW (`mgag200`), which has no 3D engine and no render node, so Mesa draws
 every frame on the CPU with llvmpipe. Read-only discovery from a terminal
@@ -41,10 +71,40 @@ unchanged, at 34–35 FPS and 28–29 ms a frame. The library is now part of the
 installer: `copal glfinish`, loaded by `copal-session` into Hyprland alone, and
 built by stage 17 where no 3D GPU exists. A screen recording taken from the
 card's own memory was blocked by the kernel's `IO_STRICT_DEVMEM`, and a
-diagnostic boot entry with `iomem=relaxed` was prepared for it (§VII). This
+diagnostic boot entry with `iomem=relaxed` was prepared for it (§VII). *[Correction, 8 December 2026: Section VII records that the recording was then made, at 15:45 on that diagnostic boot: with the fix, 0 backward steps in 361 frames; stock, 44 in 379, 38 of them exactly two characters.]* This
 report also records how each command was chosen and how its output was read.
 
+<!-- form:g2 -->
+
+!html(copal-bosporus-display/form/g2.html)
+
+<!-- /form:g2 -->
+
+<!-- form:passes -->
+
+## Three Passes: for a Five-Year-Old, for Everyone, for the Engineer
+
+**Like you are five.** A screen is like a flip book: the computer draws a new page many times a second. This big computer, bosporus, has no drawing helper, so its main chip draws every page, with many little workers painting at once. The program that runs the desktop is meant to wait until the workers finish a page before it hands that page to the screen. But to decide whether to wait, it reads the name of the screen's plug, not the name of the painter, so it never waits. The screen gets a page that is part new and part old, and the letters you type seem to jump back and forth. A tiny helper that says "wait until the page is done" fixed it, and the desktop is just as fast as before. (Figs. P1 and P2.)
+
+!html(copal-bosporus-display/form/pass1.html)
+
+**For everyone.** bosporus is a Super Micro server in orrery's fleet. Its only display is a Matrox G200eW on the board's management controller, a card that can show a picture but cannot draw one, so Mesa's llvmpipe draws every frame on the CPU, beside 17 to 20 of the fleet's census jobs. The author sat at the monitor and ran scripts that keep their own logs; the AI assistant read those logs, the compositor's log and /proc over ssh, and the sources from GitHub. The trail led to one test in Hyprland, the compositor: it waits for a software renderer to finish a frame only if the kernel driver's name says llvmpipe, and here the name is mgag200. A preloaded library that waits fixed it at the same frame rate, and it is now in Copal's installer as copal glfinish. A recording read from the card's own memory confirmed it. (Figs. P3 and P4.)
+
+!html(copal-bosporus-display/form/pass2.html)
+
+**For the engineer.** Hyprland 0.54.3's endRender() takes its implicit-sync branch, with no EGL_ANDROID_native_fence_sync; on a card that is not NVIDIA it calls glFinish() only if S is true, where S, its m_software flag, is set when the DRM driver's name, from drmGetVersion(), has llvmpipe, softpipe or Software Rasterizer. Here it is mgag200, so S is false, and glFlush() returns while llvmpipe's 24 threads still write. aquamarine commits buffer B with its FB_DAMAGE_CLIPS, and mgag200 copies those rectangles to VRAM at once. With N = 3 buffers, B last held frame n − N, n being the frame drawn, so the glass mixes frames n and n − 3. On the bench, a step back of s = 2 characters at w = 20 a second lasts s ÷ w = 100 ms, about 3 frames at 31 FPS. The preloaded glFlush() calls glFinish(); frame time stays near 1000 ÷ F milliseconds, F being frames a second: 28.54 ms at F = 35. (Figs. P5 and P6.)
+
+!html(copal-bosporus-display/form/pass3.html)
+
+<!-- /form:passes -->
+
 ## I. Objective
+
+<!-- form:map1 -->
+
+!html(copal-bosporus-display/form/map1.html)
+
+<!-- /form:map1 -->
 
 1. Find why the bosporus desktop shows old frames, from a terminal, without a
    camera, on bare metal where the bench's virgl cure does not apply.
@@ -55,7 +115,19 @@ report also records how each command was chosen and how its output was read.
 4. Write down each discovery command, what it was looking for, and how its
    text was parsed.
 
+<!-- form:s1 -->
+
+!html(copal-bosporus-display/form/s1.html)
+
+<!-- /form:s1 -->
+
 ## II. Materials
+
+<!-- form:map2 -->
+
+!html(copal-bosporus-display/form/map2.html)
+
+<!-- /form:map2 -->
 
 | Item | Detail |
 |---|---|
@@ -70,7 +142,25 @@ report also records how each command was chosen and how its output was read.
 | Lab kit | `~/copal-lab` on bosporus, from `tools/lab/bosporus/` (§III.A) |
 | Sources read | Hyprland v0.54.3 `src/render/Renderer.cpp`, `OpenGL.cpp`, `ConfigManager.cpp`; Hyprland main `src/render/GLRenderer.cpp`; aquamarine v0.12.0 `src/backend/drm/DRM.cpp`, `impl/Atomic.cpp` |
 
+<!-- form:s2 -->
+
+!html(copal-bosporus-display/form/s2.html)
+
+<!-- /form:s2 -->
+
 ## III. Method
+
+<!-- form:map3 -->
+
+!html(copal-bosporus-display/form/map3.html)
+
+<!-- /form:map3 -->
+
+<!-- form:s3 -->
+
+!html(copal-bosporus-display/form/s3.html)
+
+<!-- /form:s3 -->
 
 ### A. The working arrangement: scripts that keep their own logs
 
@@ -91,11 +181,23 @@ lab_tee() {
 }
 ```
 
+<!-- form:s4 -->
+
+!html(copal-bosporus-display/form/s4.html)
+
+<!-- /form:s4 -->
+
 Three helpers make a log read like a notebook: `step` names the question,
 `why` says what the command is looking for, and `run` prints the command
 before its indented output. A script that needs root asks `doas` once and
 re-executes itself under it inside the user's tee, so the log stays the
 user's file.
+
+<!-- form:g3 -->
+
+!html(copal-bosporus-display/form/g3.html)
+
+<!-- /form:g3 -->
 
 | Script | What it does | Root |
 |---|---|---|
@@ -106,6 +208,12 @@ user's file.
 | `05-glass.sh` | records the card's VRAM while a window types; `ab` records with and without the fix | doas |
 | `06-diag-boot.sh` | the `iomem=relaxed` boot entry: `add`, `once`, `remove` | doas |
 
+<!-- form:b1 -->
+
+!html(copal-bosporus-display/form/b1.html)
+
+<!-- /form:b1 -->
+
 *A lesson of the session.* The author pasted several commands at once into the
 ssh terminal. A rating prompt read the next pasted line as its answer, so
 `03-fix.sh apply` became a rating and was never run, and `doas`'s password
@@ -113,14 +221,26 @@ prompt discarded the rest. Since then, prompts drop pasted-ahead input and say
 so (`ask_tty` in `lab.sh`), accept only valid answers, and instructions are
 given one command at a time.
 
+<!-- form:g4 -->
+
+!html(copal-bosporus-display/form/g4.html)
+
+<!-- /form:g4 -->
+
 ### B. Reading Hyprland's overlay from a picture
 
 `debug:overlay` draws FPS, frame time and render time in white over whatever
 is behind it, here the light terminal theme. `grim` keeps the corner; the text
 is recovered by keeping only near-white pixels and enlarging (Python, PIL):
-`g.point(lambda v: 0 if v > 235 else 255)`. The FPS figure is coloured and is
+`g.point(lambda v: 0 if v > 235 else 255)`. The FPS figure is colored and is
 read from a crop of the original. One anim-tick figure was read as the
 reciprocal of its TPS where a digit was unclear.
+
+<!-- form:s5 -->
+
+!html(copal-bosporus-display/form/s5.html)
+
+<!-- /form:s5 -->
 
 ### C. The eyes
 
@@ -129,10 +249,28 @@ compositor, which always has the right picture. So the judge is the author at
 the monitor, during a fixed load: the same 20 characters a second as the
 bench, so a backward step is the fault and not the typist.
 
+<!-- form:s6 -->
+
+!html(copal-bosporus-display/form/s6.html)
+
+<!-- /form:s6 -->
+
 ## IV. Discovery: Commands, Intentions, Parsing
+
+<!-- form:map4 -->
+
+!html(copal-bosporus-display/form/map4.html)
+
+<!-- /form:map4 -->
 
 Each entry gives the command, what it was looking for, and how the answer was
 read.
+
+<!-- form:s7 -->
+
+!html(copal-bosporus-display/form/s7.html)
+
+<!-- /form:s7 -->
 
 ### A. What draws the screen
 
@@ -148,6 +286,12 @@ registers a render node; this one is scan-out only. The earlier report's
 advice for a server (an ASPEED, `ast`) applies to this Matrox unchanged: Mesa
 draws on the CPU.
 
+<!-- form:s8 -->
+
+!html(copal-bosporus-display/form/s8.html)
+
+<!-- /form:s8 -->
+
 ### B. Finding the session from outside it
 
 ```sh
@@ -159,6 +303,12 @@ did not exist. *Read:* `XDG_RUNTIME_DIR=/tmp/xdg-runtime-1000`, Copal's own
 choice without elogind (`copal-session`). That gives `hyprctl` its instance
 (`HYPRLAND_INSTANCE_SIGNATURE=$(ls /tmp/xdg-runtime-1000/hypr/)`) and the log.
 No `LD_*`, `LIBGL_*` or `AQ_*` variable was set.
+
+<!-- form:s9 -->
+
+!html(copal-bosporus-display/form/s9.html)
+
+<!-- /form:s9 -->
 
 ### C. Counting what the log says
 
@@ -183,12 +333,24 @@ one counted row. *Read:*
     1 ERR from aquamarine ]: drm: Cannot commit when a page-flip is awaiting
 ```
 
+<!-- form:s10 -->
+
+!html(copal-bosporus-display/form/s10.html)
+
+<!-- /form:s10 -->
+
 Hyprland's own lines stop at start-up (`debug:disable_logs = 1`), but
 aquamarine's are written regardless, which is why the log grows. The
 `applyCommit` line comes once per committed frame (§IV.E), so its count is a
 frame counter: `02-typing.sh` uses it to count commits. The refused commits
 (19 `Resource busy`, 1 page-flip) are too rare to explain a fault seen on
 every line of typing. Also absent: a `Renderer:` line.
+
+<!-- form:g5 -->
+
+!html(copal-bosporus-display/form/g5.html)
+
+<!-- /form:g5 -->
 
 ### D. The renderer, without a log line
 
@@ -204,6 +366,12 @@ and a test program on the same card printed Mesa's loader finding no driver
 for the Matrox (`pci id for fd 3: 102b:0532, driver (null)`) and then
 `llvmpipe (LLVM 22.1.3, 128 bits)`.
 
+<!-- form:s11 -->
+
+!html(copal-bosporus-display/form/s11.html)
+
+<!-- /form:s11 -->
+
 ### E. What aquamarine sends the card
 
 From the aquamarine 0.12.0 source, fetched with
@@ -218,6 +386,12 @@ From the aquamarine 0.12.0 source, fetched with
   which opens the DRM node again, makes a GBM device and tries EGL device
   enumeration, all of which fails on a display-only card. Five log lines a
   frame, on the main thread, then the frame proceeds. Wasteful, not the fault.
+
+<!-- form:s12 -->
+
+!html(copal-bosporus-display/form/s12.html)
+
+<!-- /form:s12 -->
 
 ### F. What Hyprland does before it commits
 
@@ -254,9 +428,27 @@ nm -D /usr/bin/Hyprland | grep -E ' gl(Flush|Finish)$'     # U glFinish, U glFlu
 ./e    # EGL on GBM card0: native_fence_sync=no  KHR_fence_sync=yes
 ```
 
+<!-- form:s13 -->
+
+!html(copal-bosporus-display/form/s13.html)
+
+<!-- /form:s13 -->
+
 There is no `EGL_ANDROID_native_fence_sync`, so `explicitSyncSupported()` is
 false, the implicit branch runs, and it calls `glFlush()`. Both symbols are
 imported through the PLT, so a preloaded `glFlush` replaces Hyprland's.
+
+<!-- form:g6 -->
+
+!html(copal-bosporus-display/form/g6.html)
+
+<!-- /form:g6 -->
+
+<!-- form:b2 -->
+
+!html(copal-bosporus-display/form/b2.html)
+
+<!-- /form:b2 -->
 
 Upstream: Hyprland main's `GLRenderer.cpp` now reads, "KMS can be
 display-only; classify the active GL renderer instead of the DRM driver", and
@@ -265,6 +457,12 @@ Its author found it on Apple M3 machines running `simpledrm`, with "screen
 tearing and incomplete renderings". `gh api …/compare/v0.57.0...4bb6844b0`
 says `behind`, so the fix is in 0.57.0; against v0.56.0 it is `ahead`, so it
 is not there.
+
+<!-- form:g7 -->
+
+!html(copal-bosporus-display/form/g7.html)
+
+<!-- /form:g7 -->
 
 ### G. The mechanism
 
@@ -282,6 +480,18 @@ is not there.
    stale until something damages it again: the software cursor passing over
    it, which is why the mouse "repaired" the screen.
 
+<!-- form:s14 -->
+
+!html(copal-bosporus-display/form/s14.html)
+
+<!-- /form:s14 -->
+
+<!-- form:b3 -->
+
+!html(copal-bosporus-display/form/b3.html)
+
+<!-- /form:b3 -->
+
 The bench's recording fits the same mechanism. Its ping-pong alternated
 between two pictures about two characters apart, roughly 100 ms at 20
 characters a second, three frames at 31 FPS. virgl cured it because it removed
@@ -289,11 +499,35 @@ llvmpipe, not because of a difference in buffers. The earlier reports' open
 question (`virgl-hyprland-lab-report.md` §IV.C: "the mechanism was not
 isolated") is answered here.
 
+<!-- form:g8 -->
+
+!html(copal-bosporus-display/form/g8.html)
+
+<!-- /form:g8 -->
+
 `grim` showed nothing wrong at any point (bar, wallpaper and clock all
 whole): it renders a fresh frame for the screenshot and reads its pixels back,
 which waits for the drawing to finish.
 
+<!-- form:g9 -->
+
+!html(copal-bosporus-display/form/g9.html)
+
+<!-- /form:g9 -->
+
 ## V. The Fix
+
+<!-- form:map5 -->
+
+!html(copal-bosporus-display/form/map5.html)
+
+<!-- /form:map5 -->
+
+<!-- form:s15 -->
+
+!html(copal-bosporus-display/form/s15.html)
+
+<!-- /form:s15 -->
 
 ### A. On bosporus, by hand: `03-fix.sh apply`
 
@@ -309,6 +543,12 @@ void glFlush(void)
 }
 ```
 
+<!-- form:g10 -->
+
+!html(copal-bosporus-display/form/g10.html)
+
+<!-- /form:g10 -->
+
 It is preloaded through a marked block in `~/.profile.local`, which Copal's
 `~/.profile` reads before it starts the desktop on tty1 (ssh logins are left
 alone). A marked block in `~/.config/hypr/local.conf` holds `env =
@@ -322,6 +562,18 @@ tty1's autologin brought it back in 7 s:
 -> 24 llvmpipe threads in Hyprland
 21590 swaybg LD_PRELOAD=[]   21591 mako LD_PRELOAD=[]   21634 Xwayland LD_PRELOAD=[]
 ```
+
+<!-- form:s16 -->
+
+!html(copal-bosporus-display/form/s16.html)
+
+<!-- /form:s16 -->
+
+<!-- form:g11 -->
+
+!html(copal-bosporus-display/form/g11.html)
+
+<!-- /form:g11 -->
 
 ### B. In the installer: `copal glfinish`
 
@@ -350,6 +602,24 @@ upstream's test itself:
 - `make sync-glfinish` copies the tool into `copal-prep.sh`, and `make lint`
   fails if they differ.
 
+<!-- form:s17 -->
+
+!html(copal-bosporus-display/form/s17.html)
+
+<!-- /form:s17 -->
+
+<!-- form:g12 -->
+
+!html(copal-bosporus-display/form/g12.html)
+
+<!-- /form:g12 -->
+
+<!-- form:b4 -->
+
+!html(copal-bosporus-display/form/b4.html)
+
+<!-- /form:b4 -->
+
 Tested on bosporus with a second preloaded "spy" library that reports which of
 `glFlush`/`glFinish` reached Mesa:
 
@@ -367,19 +637,49 @@ spy: glFlush
 ./start-hyprland: LD_PRELOAD=[/tmp/gft/g.so]      (a launcher keeps it)
 ```
 
+<!-- form:g13 -->
+
+!html(copal-bosporus-display/form/g13.html)
+
+<!-- /form:g13 -->
+
 ## VI. Results
+
+<!-- form:map6 -->
+
+!html(copal-bosporus-display/form/map6.html)
+
+<!-- /form:map6 -->
+
+<!-- form:s18 -->
+
+!html(copal-bosporus-display/form/s18.html)
+
+<!-- /form:s18 -->
 
 ### A. What the author saw
 
-Stock is the state the session began from, "horrendous bad ping pong to
-unsable visual state". The stock run of `02-typing.sh` recorded no rating
+Stock is the state the session began from, "horrendously bad ping-pong to
+an unusable visual state". The stock run of `02-typing.sh` recorded no rating
 because of the paste (§III.A). With the fix:
 
-- After the 14:24 run: "actually. the last test made it look fixed."
+- After the 14:24 run: "Actually, the last test made it look fixed."
 - The 14:26 run's note: "it might be perfect." Its rating field reads 3
   ("unusable") on the 0-is-clean scale. The note and the message say the
   opposite, so the 3 is taken as the scale misread. The prompt now spells the
   scale out and refuses anything but 0–3.
+
+<!-- form:s19 -->
+
+!html(copal-bosporus-display/form/s19.html)
+
+<!-- /form:s19 -->
+
+<!-- form:g14 -->
+
+!html(copal-bosporus-display/form/g14.html)
+
+<!-- /form:g14 -->
 
 ### B. What Hyprland measured
 
@@ -395,6 +695,12 @@ per-commit line over the run.
 | 14:35 | glfinish | 17, 12.9→16.4 | 34 | 28.92 ms (12.14) | 25.94 ms (10.06) | 241 % | 18.3 |
 | 14:36 | glfinish | 17, 18.4→19.7 | 35 | 28.54 ms (13.17) | 25.57 ms (11.14) | 244 % | 18.4 |
 
+<!-- form:s20 -->
+
+!html(copal-bosporus-display/form/s20.html)
+
+<!-- /form:s20 -->
+
 *Reading:* under the fleet's load (14:35, 14:36), the fix runs at the stock
 run's 35 FPS and 28 ms. The fix corrects the order; it neither costs nor buys
 speed. The 74 FPS run at 14:02 was an outlier at an unrecorded load, most
@@ -405,7 +711,19 @@ commit rate tracks the typing (18–19 frames a second for 20 characters) in
 every configuration: the compositor keeps up. `02-typing.sh` now records the
 load and the job count with every run.
 
+<!-- form:g15 -->
+
+!html(copal-bosporus-display/form/g15.html)
+
+<!-- /form:g15 -->
+
 ## VII. A Recording From Inside the Machine
+
+<!-- form:map7 -->
+
+!html(copal-bosporus-display/form/map7.html)
+
+<!-- /form:map7 -->
 
 The G200's VRAM is PCI BAR0, `/sys/bus/pci/devices/0000:01:03.0/resource0`
 (16 MiB), and the monitor is scanned out of it. Reading it as root would give
@@ -418,6 +736,12 @@ counts forward, held and backward steps, as the bench's scoring did.
 Calibrated on a `grim` capture, the cursor was found at (32, 75): line 1,
 after "wn fox ".
 
+<!-- form:s21 -->
+
+!html(copal-bosporus-display/form/s21.html)
+
+<!-- /form:s21 -->
+
 The first attempt failed: `mmap: [Errno 22] Invalid argument`. The kernel
 config explains it:
 
@@ -425,6 +749,12 @@ config explains it:
 grep -E 'STRICT_DEVMEM' /boot/config-6.18.66-0-lts   # CONFIG_STRICT_DEVMEM=y, CONFIG_IO_STRICT_DEVMEM=y
 grep -i mga /proc/iomem                              # mgadrmfb_vram, mgadrmfb_mmio
 ```
+
+<!-- form:g16 -->
+
+!html(copal-bosporus-display/form/g16.html)
+
+<!-- /form:g16 -->
 
 With `IO_STRICT_DEVMEM`, `pci_mmap_resource()` refuses a BAR that a driver
 holds busy, and `mgag200` holds the VRAM. The kernel parameter
@@ -442,6 +772,24 @@ separate boot entry, not a change to the normal one:
 - `06-diag-boot.sh remove` restores `grub.cfg` byte for byte. This was tested
   on a copy of bosporus's file.
 
+<!-- form:g17 -->
+
+!html(copal-bosporus-display/form/g17.html)
+
+<!-- /form:g17 -->
+
+<!-- form:g18 -->
+
+!html(copal-bosporus-display/form/g18.html)
+
+<!-- /form:g18 -->
+
+<!-- form:b5 -->
+
+!html(copal-bosporus-display/form/b5.html)
+
+<!-- /form:b5 -->
+
 `05-glass.sh ab` then records with the fix, takes it out, restarts the
 desktop, records stock, puts it back and restarts again. It ran at 15:45 on
 the diagnostic boot. The first full snapshot matched `grim` with a mean
@@ -453,18 +801,36 @@ difference of 0.00, so the method holds. Reading every third row gave about
 | fix | 361 | **0** | 0 |
 | stock | 379 | **44** (38 of exactly two characters) | 110, one ghost staying 3.25 s |
 
-The author, watching the stock half: "it jumps around about 1 word length
-constantly". The figures, the frames and the analysis are in
+<!-- form:g19 -->
+
+!html(copal-bosporus-display/form/g19.html)
+
+<!-- /form:g19 -->
+
+The author, watching the stock half: "It jumps around about 1 word length,
+constantly." The figures, the frames and the analysis are in
 `docs/ping-pong-postmortem-lab-report.md` §II.C.
 
+<!-- form:g20 -->
+
+!html(copal-bosporus-display/form/g20.html)
+
+<!-- /form:g20 -->
+
 ## VIII. Other Findings
+
+<!-- form:map8 -->
+
+!html(copal-bosporus-display/form/map8.html)
+
+<!-- /form:map8 -->
 
 1. **aquamarine retries a GPU renderer on every frame** on a display-only card
    (§IV.E). That is five error lines a frame, 28 MB of log in 17.5 hours,
    held in `/tmp`, which is RAM. While typing, about 90 lines a second.
    aquamarine's history to 0.16.0 shows no change to this path. To report
    upstream.
-2. **Copal's colour-management switch does not fire on bare metal.**
+2. **Copal's color-management switch does not fire on bare metal.**
    `hyprland.conf` turns `render:cm_enabled` off when the log's `Renderer:`
    line names llvmpipe. On bosporus there is no such line, because
    aquamarine never creates its renderer, so it stays on. No black surfaces
@@ -475,10 +841,28 @@ constantly". The figures, the frames and the analysis are in
    nice 10, Hyprland used 210–254 % of a core and drew 28 ms frames. Any
    speed comparison on this machine must record the load (§VI.B).
 
+<!-- form:s22 -->
+
+!html(copal-bosporus-display/form/s22.html)
+
+<!-- /form:s22 -->
+
 ## IX. The Disks (in progress)
+
+<!-- form:map9 -->
+
+!html(copal-bosporus-display/form/map9.html)
+
+<!-- /form:map9 -->
 
 The author asked whether "twelveQuad" is a working ZFS pool and whether it can
 be mounted at boot. It is not ZFS: it is **btrfs**, made of twelve 8 TB drives.
+
+<!-- form:s23 -->
+
+!html(copal-bosporus-display/form/s23.html)
+
+<!-- /form:s23 -->
 
 ### A. What was read, and how
 
@@ -493,6 +877,12 @@ dd if=/dev/sdX bs=1024 skip=16 count=112 | strings -n 3   # a ZFS label is an nv
 smartctl -H -i -A /dev/sdX
 ```
 
+<!-- form:s24 -->
+
+!html(copal-bosporus-display/form/s24.html)
+
+<!-- /form:s24 -->
+
 *Read:* every one of the nine says `TYPE=btrfs LABEL=twelveQuad` with the
 same `UUID` (`e6b78392-…`) and its own `UUID_SUB`. That is one filesystem, and
 each drive is one of its devices. `wipefs` finds the btrfs magic at `0x10040`:
@@ -501,6 +891,12 @@ drive with no partition. No drive has a ZFS label. `FSSIZE` is
 96,018,758,664,192 bytes. Divided by one drive's 8,001,563,222,016 bytes,
 that is exactly **12**: btrfs records the sum of its devices' sizes, so the
 filesystem was built from twelve drives, and nine are in this machine.
+
+<!-- form:g21 -->
+
+!html(copal-bosporus-display/form/g21.html)
+
+<!-- /form:g21 -->
 
 | Where | Drives | Hours | CRC errors |
 |---|---|---|---|
@@ -514,6 +910,12 @@ sectors. The UDMA CRC count increments when a transfer arrives corrupted on
 the wire, so the two drives with counts point at a cable or backplane
 connector, not at their platters. Serial numbers are in the log and not here.
 
+<!-- form:g22 -->
+
+!html(copal-bosporus-display/form/g22.html)
+
+<!-- /form:g22 -->
+
 ### B. The tenth drive
 
 The SAS2008's eight PHYs all report a negotiated link, but only seven SCSI
@@ -523,6 +925,12 @@ ports exist. The kernel log says what happened to the eighth:
 dmesg | grep -iE 'mpt[23]sas|sd [0-9]|ata[0-9]+' | grep -iE 'error|fail|reset|timeout|offline|removed'
 ```
 
+<!-- form:s25 -->
+
+!html(copal-bosporus-display/form/s25.html)
+
+<!-- /form:s25 -->
+
 *Read:* from 7,464 s after boot, target `2:0:5` stopped finishing commands.
 The driver aborted each one after 30–63 s, and the drive reset
 ("Power-on or device reset occurred") over and over. At 7,854 s the driver
@@ -530,6 +938,18 @@ removed the port (`mpt3sas_transport_port_remove`). That is roughly two hours
 after the boot of 4 December, at about 22:20. This is the drive orrery's
 inventory listed and lost. With it, ten of the twelve devices are accounted
 for. Where the last two are is a question for the author.
+
+<!-- form:g23 -->
+
+!html(copal-bosporus-display/form/g23.html)
+
+<!-- /form:g23 -->
+
+<!-- form:b6 -->
+
+!html(copal-bosporus-display/form/b6.html)
+
+<!-- /form:b6 -->
 
 A port number is only the order in which the driver found the drives; the PHY
 is the connector. After the reboot into the diagnostic entry (15:16), each
@@ -542,14 +962,26 @@ done
 cat /sys/class/sas_phy/phy-2:6/negotiated_linkrate     # 3.0 Gbit; every other PHY 6.0
 ```
 
+<!-- form:g24 -->
+
+!html(copal-bosporus-display/form/g24.html)
+
+<!-- /form:g24 -->
+
 *Read:* all eight ports exist again, but port 2:5, on **PHY 6**, has an end
 device and no disk under it. Its SAS address is `0x4433221106000000`, the
-address the driver removed the boot before. The SAS2008 synthesises one
+address the driver removed the boot before. The SAS2008 synthesizes one
 address per PHY for a SATA drive, and the `06` is the PHY. So the drive on
 PHY 6 is linked, but only at 3.0 Gbit where the others reach 6.0, and it never
 gets as far as a disk. The 3.0 Gbit link in `04-disks.sh`'s list was this
 drive's, not the Seagate's. Moving it to another PHY, cable or bay would tell
 apart a bad connector from a bad drive.
+
+<!-- form:g25 -->
+
+!html(copal-bosporus-display/form/g25.html)
+
+<!-- /form:g25 -->
 
 ### C. Can it mount? (`07-btrfs.sh`)
 
@@ -561,8 +993,26 @@ Whether btrfs can open with drives absent depends on how each block group
 - **RAID10:** lost if both halves of a mirrored pair are absent;
 - **RAID5 and RAID6:** survive one and two absent drives.
 
+<!-- form:s26 -->
+
+!html(copal-bosporus-display/form/s26.html)
+
+<!-- /form:s26 -->
+
 If any metadata chunk is lost, the filesystem does not mount at all, not even
 with `-o degraded`.
+
+<!-- form:g26 -->
+
+!html(copal-bosporus-display/form/g26.html)
+
+<!-- /form:g26 -->
+
+<!-- form:b7 -->
+
+!html(copal-bosporus-display/form/b7.html)
+
+<!-- /form:b7 -->
 
 `07-btrfs.sh` reads the answer without mounting anything:
 
@@ -573,11 +1023,29 @@ with `-o degraded`.
    lists every device the filesystem has and which are absent, and counts
    each chunk as whole, degraded or lost.
 
+<!-- form:g27 -->
+
+!html(copal-bosporus-display/form/g27.html)
+
+<!-- /form:g27 -->
+
 The verdict, and how to mount at boot (read only first, then an `fstab` entry
 with `nofail` so a missing drive cannot stop the machine booting), follow from
 that log.
 
+<!-- form:g28 -->
+
+!html(copal-bosporus-display/form/g28.html)
+
+<!-- /form:g28 -->
+
 ## X. Procedures
+
+<!-- form:map10 -->
+
+!html(copal-bosporus-display/form/map10.html)
+
+<!-- /form:map10 -->
 
 On bosporus, one command at a time:
 
@@ -587,6 +1055,18 @@ On bosporus, one command at a time:
 doas reboot                              # the fleet's jobs stop with it
 ~/copal-lab/05-glass.sh ab               # after the desktop is back; windows closed (doas)
 ```
+
+<!-- form:s27 -->
+
+!html(copal-bosporus-display/form/s27.html)
+
+<!-- /form:s27 -->
+
+<!-- form:b8 -->
+
+!html(copal-bosporus-display/form/b8.html)
+
+<!-- /form:b8 -->
 
 To move bosporus from the by-hand fix to the installer's:
 
@@ -599,9 +1079,50 @@ doas copal --stage 17                    # copal-session and the library
 Then, after the desktop restarts, `copal glfinish` should say `Hyprland …
 has it loaded`.
 
+<!-- form:g29 -->
+
+!html(copal-bosporus-display/form/g29.html)
+
+<!-- /form:g29 -->
+
 On any other Copal machine: `copal glfinish` says whether it applies.
 
+<!-- form:g30 -->
+
+!html(copal-bosporus-display/form/g30.html)
+
+<!-- /form:g30 -->
+
+<!-- form:data -->
+
+## Test Data and Simulations
+
+Every number was measured on bosporus on 5 December 2026. Under one fixed load, 02-typing.sh's window typing 20 characters a second for 30 s, Hyprland's debug overlay gave frames a second, frame time and render time, read from 8 s of the overlay saved by grim; the script also counted Hyprland's CPU and, from aquamarine's per-commit log line, the frames committed. The fleet's census jobs and load average were recorded for the later runs. The glass itself was read from the Matrox's VRAM by glass.py on a diagnostic boot with iomem=relaxed, every third row, about 18 frames a second: the cursor was found in each frame and its steps counted as forward, held or backward. The first full snapshot matched grim with a mean difference of 0.00.
+
+| Measured on bosporus, 5 December | Value |
+|---|---|
+| Stock, 13:58, about 20 census jobs | 35 FPS, 28.30 ms a frame, 230 % CPU |
+| Fix, 14:02, load not recorded | 74 FPS, 13.35 ms (an outlier) |
+| Fix, 14:26, load not recorded | 20 FPS, 48.70 ms (one long stall) |
+| Fix, 14:35, 17 census jobs | 34 FPS, 28.92 ms, 241 % CPU |
+| Fix, 14:36, 17 census jobs | 35 FPS, 28.54 ms, 244 % CPU |
+| Frames committed a second, all six runs | 18.3 to 19.6, for 20 characters a second |
+| Read from VRAM, fix (15:45) | 0 backward steps in 361 frames; 0 frames with a ghost cursor |
+| Read from VRAM, stock | 44 backward steps in 379 frames (38 of exactly two characters); 110 frames with a ghost cursor |
+
+!html(copal-bosporus-display/form/data.html)
+
+Neither chart is a simulation: the report runs no model forward. Fig. T1 is a replay of the measured frame rates in Section VI.B's table, and Fig. T2 a replay of the counts read from the card's VRAM in Section VII's table.
+
+<!-- /form:data -->
+
 ## XI. References
+
+<!-- form:map11 -->
+
+!html(copal-bosporus-display/form/map11.html)
+
+<!-- /form:map11 -->
 
 1. hyprwm/Hyprland PR #16343, "render: detect software rendering from the GL renderer", merged 27 Sep 2026, first released in v0.57.0. <https://github.com/hyprwm/Hyprland/pull/16343>
 2. Hyprland v0.54.3, `src/render/Renderer.cpp`: `CHyprRenderer::CHyprRenderer()` (driver-name test) and `endRender()` (`glFinish` / `glFlush`). <https://github.com/hyprwm/Hyprland/blob/v0.54.3/src/render/Renderer.cpp>

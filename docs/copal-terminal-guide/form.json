@@ -1,0 +1,1596 @@
+{
+ "name": "copal-terminal-guide",
+ "category": "copal",
+ "series_title": "The Terminal Guide, Written Against the Machine",
+ "one_line": "How 179 entries of Copal's Terminal Guide were written in reviewed batches, every option checked against the installed program, and why writing them that way found eleven installer defects.",
+ "prereqs": [
+  "copal-integration",
+  "copal-menu"
+ ],
+ "keywords": [
+  "Terminal Guide",
+  "command reference",
+  "documentation checker",
+  "man pages",
+  "screen automation",
+  "Hyprland",
+  "installer defects",
+  "reviewed batches"
+ ],
+ "tldr": "179 entries of Copal's Terminal Guide were written in two days, every option checked against the installed program's own man page or help; writing against the machine found and fixed eleven defects in the installer and caught about thirty statements in the drafts that were wrong for this machine.",
+ "question": "How can a reference to every terminal command a Copal machine installs be written so that each statement is true of the installed program, not of the program somewhere else?",
+ "summary": "The Terminal Guide is one hyperlinked page describing every terminal command a Copal machine installs, 290 in its inventory, in a fixed template: purpose, why Copal carries it, use, examples, options and notes. On the bench, a Copal guest with the Hyprland 0.54 desktop on Alpine 3.24 aarch64 under UTM, 179 entries were written in two days, in 10 batches of about twenty, each committed after the author's review; Security's 11 were left as facts, by choice. The facts (package, version, dependencies, installing stage, man page) are generated from the machine; the written notes sit beside them, one file per command, and a checker refuses any option the installed man page or help does not document. The site carries 192 man pages, 8 of them made from project READMEs. Pictures were taken by window geometry on a workspace of their own, and logs, screenshots and the author's review closed the loop. Writing against the machine found eleven defects in the installer, from Tesseract with no language data to a corrupted man-page index, all fixed, and five in the tools; about thirty statements in the drafts, about one in six, were true elsewhere and false here. A table of optionals, 57 rows, now brings each program's plugins, codecs and data: 143 packages, 0.7 GiB on the bench.",
+ "passes": [
+  {
+   "text": "Copal is a kind of computer system, and its Terminal Guide is a big book that says what each of its typed commands does. You could write a book like that from memory, but memory is often wrong: a command can work one way on another computer and a different way here. So every page was written on a real Copal computer, and a helper program read each command's own instructions and said no to anything the command did not say about itself. When a program turned out to be broken, it was fixed first, and then written about. Pictures were taken in a quiet corner of the screen, away from the person working. After each small pile of pages, the person read them and said yes. Writing this way found eleven broken things, and every one was fixed. (Figs. P1 and P2.)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A guide written on the machine itself",
+     "caption": "The big picture: a guide to every command, written on a real Copal machine, each claim tried, and broken programs fixed first.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "A guide to commands"
+      },
+      {
+       "icon": "computer",
+       "label": "A real Copal machine"
+      },
+      {
+       "icon": "check",
+       "label": "Every claim tried"
+      },
+      {
+       "icon": "wrench",
+       "label": "Broken things fixed"
+      },
+      {
+       "icon": "person",
+       "label": "Read, then kept"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "From memory, or from the machine",
+     "caption": "A second picture: an entry written from memory is often wrong here; asking the installed program makes it true for Copal.",
+     "panels": [
+      {
+       "icon": "brain",
+       "label": "Written from memory"
+      },
+      {
+       "icon": "cross",
+       "label": "Wrong for this version"
+      },
+      {
+       "icon": "terminal",
+       "label": "Ask the program"
+      },
+      {
+       "icon": "check",
+       "label": "True here"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The Terminal Guide is one web page with an entry for every terminal command a Copal machine installs, 290 of them, each in the same template: its purpose, why Copal carries it, its use, examples, options and notes. It has two layers. The facts, from package and version to man page, are read from the machine by a generator. The words are written in batches of about twenty by the author's AI assistant, on a Copal machine called the bench: survey each program, probe what is special about Copal, write, check, run the safe examples, record the batch, and stop for the author's review before committing. The checker refuses any option the installed program does not document. Pictures come from windows opened on a workspace of their own. In two days, 179 entries were written, eleven installer defects were found and fixed, and about thirty wrong statements were caught in the drafts. (Figs. P3 and P4.)",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who takes part, and for what",
+     "caption": "UML use cases, the outside: the author, the assistant, the checker and a reader, and what each uses the guide's process for.",
+     "system": "The Terminal Guide",
+     "actors": [
+      {
+       "id": "asst",
+       "label": "the assistant",
+       "side": "left"
+      },
+      {
+       "id": "check",
+       "label": "the checker",
+       "side": "right"
+      },
+      {
+       "id": "author",
+       "label": "the author",
+       "side": "right"
+      },
+      {
+       "id": "reader",
+       "label": "a reader",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "write",
+       "label": "Write a batch"
+      },
+      {
+       "id": "probe",
+       "label": "Probe the bench"
+      },
+      {
+       "id": "fix",
+       "label": "Fix the installer"
+      },
+      {
+       "id": "refuse",
+       "label": "Refuse unknown options"
+      },
+      {
+       "id": "review",
+       "label": "Review and commit"
+      },
+      {
+       "id": "look",
+       "label": "Look up a command"
+      }
+     ],
+     "links": [
+      [
+       "asst",
+       "write"
+      ],
+      [
+       "asst",
+       "probe"
+      ],
+      [
+       "asst",
+       "fix"
+      ],
+      [
+       "author",
+       "review"
+      ],
+      [
+       "check",
+       "refuse"
+      ],
+      [
+       "reader",
+       "look"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "One batch, from survey to review",
+     "caption": "UML activity, one level in: one batch of about twenty, from survey to the author's review, with the checker able to send an entry back.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a batch of about 20",
+       "kind": "start"
+      },
+      {
+       "id": "survey",
+       "label": "Survey",
+       "kind": "action",
+       "sub": "help, man"
+      },
+      {
+       "id": "probe",
+       "label": "Probe the specifics",
+       "kind": "action",
+       "sub": "small experiments"
+      },
+      {
+       "id": "write",
+       "label": "Write the entries",
+       "kind": "action",
+       "sub": "one file each"
+      },
+      {
+       "id": "d",
+       "label": "check passes?",
+       "kind": "decision"
+      },
+      {
+       "id": "run",
+       "label": "Run safe examples",
+       "kind": "action",
+       "sub": "a scratch folder"
+      },
+      {
+       "id": "record",
+       "label": "Record the batch",
+       "kind": "action",
+       "sub": "the plan"
+      },
+      {
+       "id": "e",
+       "label": "Review and commit",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "survey"
+      },
+      {
+       "from": "survey",
+       "to": "probe"
+      },
+      {
+       "from": "probe",
+       "to": "write"
+      },
+      {
+       "from": "write",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "run",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "write",
+       "label": "refused"
+      },
+      {
+       "from": "run",
+       "to": "record"
+      },
+      {
+       "from": "record",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "tools/copal-command-ref.py has five verbs: inventory, collect (apk and mandoc into docs/commands/facts.json), man-html, render (docs/commands.html) and check. For an entry e of a command c, let n be the number of options in e's Options section that c's own documentation does not list: its man page, its subcommand pages (apk-add(8) for apk add) and its help, read from stdout and stderr, followed to --help-extra or --fullhelp where --help points there, with color codes and OSC 8 links stripped and the documented shorthand forms accepted. check passes e only if n = 0. Coverage is k = 179 ÷ 290 ≈ 0.62, where k is the share of the inventory's commands with written entries. The drafts' error rate is r ≈ 30 ÷ 179 ≈ 0.17, where r is the number of wrong statements per entry written. A picture is grim -g of the window's own rectangle, X, Y, W and H, read from hyprctl clients -j. (Figs. P5 and P6.)",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The generator's parts, and what each hands on",
+     "caption": "UML components, two levels in: the bench, the inventory, the collector, the facts and the notes, the checker, and the page they make.",
+     "system": "copal-command-ref.py",
+     "parts": [
+      {
+       "id": "bench",
+       "label": "the bench",
+       "sub": "the machine"
+      },
+      {
+       "id": "inv",
+       "label": "inventory",
+       "sub": "290 commands"
+      },
+      {
+       "id": "collect",
+       "label": "collect",
+       "sub": "batched"
+      },
+      {
+       "id": "facts",
+       "label": "facts.json",
+       "sub": "committed"
+      },
+      {
+       "id": "notes",
+       "label": "the notes",
+       "sub": "179 .md files"
+      },
+      {
+       "id": "check",
+       "label": "check",
+       "sub": "n = 0"
+      },
+      {
+       "id": "render",
+       "label": "render",
+       "sub": "commands.html"
+      }
+     ],
+     "links": [
+      {
+       "from": "inv",
+       "to": "collect",
+       "label": "commands"
+      },
+      {
+       "from": "bench",
+       "to": "collect",
+       "label": "facts"
+      },
+      {
+       "from": "collect",
+       "to": "facts",
+       "label": "writes"
+      },
+      {
+       "from": "notes",
+       "to": "check"
+      },
+      {
+       "from": "bench",
+       "to": "check",
+       "label": "man, help"
+      },
+      {
+       "from": "facts",
+       "to": "render"
+      },
+      {
+       "from": "notes",
+       "to": "render"
+      }
+     ],
+     "formulas": [
+      [
+       "n = 0",
+       "check passes entry e: no undocumented option"
+      ],
+      [
+       "k = 179 ÷ 290 ≈ 0.62",
+       "share of the inventory with written entries"
+      ],
+      [
+       "r ≈ 30 ÷ 179 ≈ 0.17",
+       "wrong draft statements per entry: one in six"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One sample picture, from open to close",
+     "caption": "UML sequence, the innermost level: a sample window opened on its own workspace, its rectangle read, captured, and closed.",
+     "lifelines": [
+      {
+       "id": "asst",
+       "label": "the assistant"
+      },
+      {
+       "id": "hypr",
+       "label": "hyprctl"
+      },
+      {
+       "id": "foot",
+       "label": "a foot window"
+      },
+      {
+       "id": "grim",
+       "label": "grim"
+      }
+     ],
+     "messages": [
+      {
+       "from": "asst",
+       "to": "hypr",
+       "label": "exec on workspace 3, silent"
+      },
+      {
+       "from": "hypr",
+       "to": "foot",
+       "label": "open, own app-id"
+      },
+      {
+       "from": "asst",
+       "to": "hypr",
+       "label": "clients -j"
+      },
+      {
+       "from": "hypr",
+       "to": "asst",
+       "label": "X,Y WxH",
+       "reply": true
+      },
+      {
+       "from": "asst",
+       "to": "hypr",
+       "label": "activeworkspace"
+      },
+      {
+       "from": "hypr",
+       "to": "asst",
+       "label": "3 is showing",
+       "reply": true
+      },
+      {
+       "from": "asst",
+       "to": "grim",
+       "label": "-g that rectangle"
+      },
+      {
+       "from": "grim",
+       "to": "asst",
+       "label": "the picture",
+       "reply": true
+      },
+      {
+       "from": "asst",
+       "to": "foot",
+       "label": "close by class or PID"
+      }
+     ],
+     "formulas": [
+      [
+       "picture = window rectangle only",
+       "never the whole screen"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "The report counts what the two days produced, from the repository and the bench: the commands in the inventory, the entries written and passing check, the man pages on the site, and the review batches. It lists every installer defect found while writing, eleven, each with its fix; the five tool defects fixed on the way; and the statements in the drafts that were wrong for this machine, about thirty, in four kinds, each with what caught it. The optionals were measured on the bench as packages added and disk used, and the program pictures as those captured of those planned.",
+  "table": {
+   "head": [
+    "Measure",
+    "Value"
+   ],
+   "rows": [
+    [
+     "Commands in the inventory",
+     "290"
+    ],
+    [
+     "Entries written and checked",
+     "179 (Security's 11 left as facts, by choice)"
+    ],
+    [
+     "Man pages on the site",
+     "192, of which 8 made from project READMEs"
+    ],
+    [
+     "Review batches, each committed after review",
+     "10"
+    ],
+    [
+     "Defects found by writing: installer, tools",
+     "11, 5"
+    ],
+    [
+     "Statements in the drafts wrong for this machine",
+     "about 30, in four kinds"
+    ],
+    [
+     "Optionals table",
+     "57 rows; 143 packages, 0.7 GiB on the bench"
+    ],
+    [
+     "Program pictures for terminal commands",
+     "31 of 126 captured"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "What writing against the machine found",
+    "caption": "Test data: eleven installer defects and five tool defects, all fixed, and about thirty statements in the drafts that were wrong here.",
+    "unit": "found",
+    "bars": [
+     {
+      "label": "Installer defects",
+      "value": 11,
+      "note": "all fixed"
+     },
+     {
+      "label": "Tool defects",
+      "value": 5,
+      "note": "all fixed"
+     },
+     {
+      "label": "Wrong draft statements",
+      "value": 30,
+      "note": "about 30"
+     }
+    ]
+   }
+  ],
+  "simulation": "The chart is not a simulation. Fig. T1 is a replay of the counts in Sections IV.B and IV.C, the eleven rows of the defects table, the five tool defects and the about thirty wrong statements, drawn as 30. The report runs no model forward; its one ratio, about one in six, is about thirty wrong statements over 179 entries, 30 ÷ 179 ≈ 0.17."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five aims for the guide",
+     "caption": "The aims: a batch process, entries correct for Copal, fixes made in the installer, pictures by automation, and a record of the method.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "A batch process"
+      },
+      {
+       "icon": "check",
+       "label": "Correct for Copal"
+      },
+      {
+       "icon": "wrench",
+       "label": "Fixed in the installer"
+      },
+      {
+       "icon": "camera",
+       "label": "Pictures by automation"
+      },
+      {
+       "icon": "document",
+       "label": "This report"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Correct for Copal, not for elsewhere",
+     "caption": "The second aim: answers found online fit other systems; an entry must fit Copal's packages, BusyBox, musl, OpenRC and desktop.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "Answers found online"
+      },
+      {
+       "icon": "cross",
+       "label": "For other systems"
+      },
+      {
+       "icon": "box",
+       "label": "Alpine and BusyBox"
+      },
+      {
+       "icon": "gear",
+       "label": "musl and OpenRC"
+      },
+      {
+       "icon": "computer",
+       "label": "Copal's own desktop"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the work was done with",
+     "caption": "UML components: the bench, the repository, the generator, the template, the screen tools and the assistant, and what each does for the next.",
+     "parts": [
+      {
+       "id": "asst",
+       "label": "the assistant",
+       "sub": "one terminal"
+      },
+      {
+       "id": "bench",
+       "label": "the bench",
+       "sub": "2779 packages"
+      },
+      {
+       "id": "repo",
+       "label": "the repository",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "gen",
+       "label": "the generator",
+       "sub": "copal-command-ref.py"
+      },
+      {
+       "id": "tmpl",
+       "label": "the template",
+       "sub": "one .md per command"
+      },
+      {
+       "id": "screen",
+       "label": "screen tools",
+       "sub": "grim, hyprctl"
+      }
+     ],
+     "links": [
+      {
+       "from": "asst",
+       "to": "tmpl",
+       "label": "writes"
+      },
+      {
+       "from": "asst",
+       "to": "gen",
+       "label": "runs"
+      },
+      {
+       "from": "asst",
+       "to": "screen",
+       "label": "drives"
+      },
+      {
+       "from": "repo",
+       "to": "gen",
+       "label": "holds"
+      },
+      {
+       "from": "gen",
+       "to": "bench",
+       "label": "asks"
+      },
+      {
+       "from": "screen",
+       "to": "bench",
+       "label": "captures"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The bench",
+     "caption": "The bench: a Copal guest under UTM on a Mac, with 2779 packages and the Hyprland desktop, the author's terminal on workspace 2.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "A Mac"
+      },
+      {
+       "icon": "server",
+       "label": "UTM guest, aarch64"
+      },
+      {
+       "icon": "disk",
+       "label": "128 GiB, 2779 packages"
+      },
+      {
+       "icon": "computer",
+       "label": "Hyprland desktop"
+      },
+      {
+       "icon": "terminal",
+       "label": "Terminal on workspace 2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The method in five parts",
+     "caption": "The method in five parts: two layers, the batch loop, the checker, safe screen automation, and the feedback cycle.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Facts and notes"
+      },
+      {
+       "icon": "loop",
+       "label": "Batches of twenty"
+      },
+      {
+       "icon": "check",
+       "label": "A checker"
+      },
+      {
+       "icon": "camera",
+       "label": "Safe pictures"
+      },
+      {
+       "icon": "eye",
+       "label": "Logs, pictures, review"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "An entry, from facts to committed",
+     "caption": "UML states: an entry goes from facts only to drafted, checked, run, recorded and committed; the author's review can send it back.",
+     "states": [
+      {
+       "id": "facts",
+       "label": "facts only",
+       "initial": true
+      },
+      {
+       "id": "draft",
+       "label": "drafted"
+      },
+      {
+       "id": "checked",
+       "label": "checked"
+      },
+      {
+       "id": "run",
+       "label": "examples run"
+      },
+      {
+       "id": "rec",
+       "label": "recorded"
+      },
+      {
+       "id": "done",
+       "label": "committed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "facts",
+       "to": "draft"
+      },
+      {
+       "from": "draft",
+       "to": "checked"
+      },
+      {
+       "from": "checked",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "rec"
+      },
+      {
+       "from": "rec",
+       "to": "done"
+      },
+      {
+       "from": "rec",
+       "to": "draft",
+       "label": "corrected"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Two layers: generated facts and written notes",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Facts from the machine, notes beside them",
+     "caption": "UML components: the facts come from the machine, through the inventory, apk and mandoc; the notes are written beside them; both make the page.",
+     "parts": [
+      {
+       "id": "inv",
+       "label": "the inventory",
+       "sub": "four sources"
+      },
+      {
+       "id": "apk",
+       "label": "apk",
+       "sub": "batched queries"
+      },
+      {
+       "id": "man",
+       "label": "mandoc",
+       "sub": "NAME, SYNOPSIS"
+      },
+      {
+       "id": "make",
+       "label": "make commands-facts",
+       "sub": "on the bench"
+      },
+      {
+       "id": "facts",
+       "label": "facts.json",
+       "sub": "committed"
+      },
+      {
+       "id": "notes",
+       "label": "written notes",
+       "sub": "one .md per command"
+      },
+      {
+       "id": "page",
+       "label": "the page",
+       "sub": "rendered anywhere"
+      }
+     ],
+     "links": [
+      {
+       "from": "inv",
+       "to": "make",
+       "label": "commands"
+      },
+      {
+       "from": "apk",
+       "to": "make",
+       "label": "facts"
+      },
+      {
+       "from": "man",
+       "to": "make",
+       "label": "man page"
+      },
+      {
+       "from": "make",
+       "to": "facts",
+       "label": "writes"
+      },
+      {
+       "from": "facts",
+       "to": "page"
+      },
+      {
+       "from": "notes",
+       "to": "page"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The batch loop",
+   "after": "1. **Survey.**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "One review cycle",
+     "caption": "UML sequence: one cycle, from survey and probe on the bench, through the checker, to the author's word to commit.",
+     "lifelines": [
+      {
+       "id": "asst",
+       "label": "the assistant"
+      },
+      {
+       "id": "bench",
+       "label": "the bench"
+      },
+      {
+       "id": "check",
+       "label": "check"
+      },
+      {
+       "id": "author",
+       "label": "the author"
+      }
+     ],
+     "messages": [
+      {
+       "from": "asst",
+       "to": "bench",
+       "label": "--help, man, grep"
+      },
+      {
+       "from": "asst",
+       "to": "bench",
+       "label": "does logread work?"
+      },
+      {
+       "from": "bench",
+       "to": "asst",
+       "label": "no: syslogd writes a file",
+       "reply": true
+      },
+      {
+       "from": "asst",
+       "to": "check",
+       "label": "make commands"
+      },
+      {
+       "from": "check",
+       "to": "asst",
+       "label": "options found",
+       "reply": true
+      },
+      {
+       "from": "asst",
+       "to": "bench",
+       "label": "run safe examples"
+      },
+      {
+       "from": "asst",
+       "to": "author",
+       "label": "the batch, recorded"
+      },
+      {
+       "from": "author",
+       "to": "asst",
+       "label": "fine, commit and push",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The checker as a colleague",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What check compares",
+     "caption": "UML components: check compares the options an entry lists with the man page, its subcommand pages and the program's own help.",
+     "parts": [
+      {
+       "id": "entry",
+       "label": "an entry's Options",
+       "sub": "the written note"
+      },
+      {
+       "id": "man",
+       "label": "the man page",
+       "sub": "and subpages"
+      },
+      {
+       "id": "help",
+       "label": "the program's help",
+       "sub": "stdout and stderr"
+      },
+      {
+       "id": "check",
+       "label": "check",
+       "sub": "refuses unknown"
+      }
+     ],
+     "links": [
+      {
+       "from": "entry",
+       "to": "check",
+       "label": "each flag"
+      },
+      {
+       "from": "man",
+       "to": "check",
+       "label": "documented"
+      },
+      {
+       "from": "help",
+       "to": "check",
+       "label": "documented"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Screen automation, safely",
+   "after": "- **The site's own pages**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three ways to take a picture",
+     "caption": "Three ways to take a picture: the site's pages in a headless browser, program samples in their own windows, and the real menus, cropped.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "Site pages, headless"
+      },
+      {
+       "icon": "terminal",
+       "label": "Samples in foot"
+      },
+      {
+       "icon": "list",
+       "label": "Real menus, cropped"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. The feedback cycle: logs, pictures, review",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three signals close the loop",
+     "caption": "The feedback cycle: logs, pictures and the author's review, each feeding the next batch.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Logs"
+      },
+      {
+       "icon": "camera",
+       "label": "Pictures"
+      },
+      {
+       "icon": "person",
+       "label": "The author's review"
+      },
+      {
+       "icon": "loop",
+       "label": "The next batch"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the two days produced",
+     "caption": "The results: entries checked, defects in the installer and the tools fixed, wrong statements caught, and a table of optionals.",
+     "panels": [
+      {
+       "icon": "book",
+       "label": "179 entries checked"
+      },
+      {
+       "icon": "bug",
+       "label": "11 installer defects"
+      },
+      {
+       "icon": "wrench",
+       "label": "5 tool defects"
+      },
+      {
+       "icon": "cross",
+       "label": "About 30 wrong"
+      },
+      {
+       "icon": "box",
+       "label": "57 optional rows"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "The guide, counted",
+     "caption": "Test data: 290 commands in the inventory, 179 entries written and checked, and 192 man pages on the site.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "Commands in inventory",
+       "value": 290
+      },
+      {
+       "label": "Entries written",
+       "value": 179
+      },
+      {
+       "label": "Man pages on site",
+       "value": 192,
+       "note": "8 from READMEs"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The guide",
+   "after": "Every entry passes `check` on the bench",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What passing means",
+     "caption": "Every entry passes the checker: its options are in the program's own documentation, its safe examples were run, its claims traced or tried.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "Options in its docs"
+      },
+      {
+       "icon": "terminal",
+       "label": "Safe examples run"
+      },
+      {
+       "icon": "search",
+       "label": "Claims traced or tried"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Defects found by writing, fixed in the installer",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where the fixes went",
+     "caption": "UML components: where the fixes went, catalog rows, stages ten and twelve, Copal Apps, the menu's install and the source builds.",
+     "parts": [
+      {
+       "id": "w",
+       "label": "the writing",
+       "sub": "11 defects found"
+      },
+      {
+       "id": "cat",
+       "label": "catalog rows",
+       "sub": "tesseract, abcde"
+      },
+      {
+       "id": "s10",
+       "label": "stage 10",
+       "sub": "Bluetooth audio"
+      },
+      {
+       "id": "s12",
+       "label": "stage 12",
+       "sub": "accounts"
+      },
+      {
+       "id": "apps",
+       "label": "Copal Apps",
+       "sub": "lock, optionals"
+      },
+      {
+       "id": "inst",
+       "label": "copal-install",
+       "sub": "man, plugins"
+      },
+      {
+       "id": "build",
+       "label": "copal-build",
+       "sub": "man from README"
+      }
+     ],
+     "links": [
+      {
+       "from": "w",
+       "to": "cat"
+      },
+      {
+       "from": "w",
+       "to": "s10"
+      },
+      {
+       "from": "w",
+       "to": "s12"
+      },
+      {
+       "from": "w",
+       "to": "apps"
+      },
+      {
+       "from": "w",
+       "to": "inst"
+      },
+      {
+       "from": "w",
+       "to": "build"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What the drafts got wrong, and what caught it",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "What caught each kind of error",
+     "caption": "UML use cases: the checker, the program's own help, trying, and asking whether a command exists, each catching one kind of wrong statement.",
+     "system": "about thirty wrong statements",
+     "actors": [
+      {
+       "id": "check",
+       "label": "check",
+       "side": "left"
+      },
+      {
+       "id": "help",
+       "label": "own help",
+       "side": "left"
+      },
+      {
+       "id": "try",
+       "label": "trying",
+       "side": "right"
+      },
+      {
+       "id": "cv",
+       "label": "command -v",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "ver",
+       "label": "Another version's options"
+      },
+      {
+       "id": "mem",
+       "label": "Keys from memory"
+      },
+      {
+       "id": "abs",
+       "label": "Absences that were not"
+      },
+      {
+       "id": "none",
+       "label": "Not here at all"
+      }
+     ],
+     "links": [
+      [
+       "check",
+       "ver"
+      ],
+      [
+       "help",
+       "mem"
+      ],
+      [
+       "try",
+       "abs"
+      ],
+      [
+       "cv",
+       "none"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The optionals",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Alpine has no recommends",
+     "caption": "The optionals: Alpine has no recommends, so 57 rows bring plugins, codecs and data, 143 packages and 0.7 GiB on the bench.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "A program alone"
+      },
+      {
+       "icon": "list",
+       "label": "57 optional rows"
+      },
+      {
+       "icon": "net",
+       "label": "Keyed on libraries"
+      },
+      {
+       "icon": "disk",
+       "label": "143 packages, 0.7 GiB"
+      },
+      {
+       "icon": "document",
+       "label": "The build's with line"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Pictures",
+   "after": "*Fig. 2. The home page's simulations",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The menu, before and after",
+     "caption": "The menu's panel, before and after: lost against a light terminal on the window color, then clear on the theme's menu ground.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "GTK window color"
+      },
+      {
+       "icon": "eye",
+       "label": "Lost on a light terminal"
+      },
+      {
+       "icon": "check",
+       "label": "Theme's menu ground"
+      },
+      {
+       "icon": "globe",
+       "label": "Both menus on the site"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five lessons",
+     "caption": "Five lessons: the machine is the specification, documentation finds bugs, small batches are reviewed, a shared screen is respected, and one terminal is used.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Machine is the spec"
+      },
+      {
+       "icon": "bug",
+       "label": "Docs find bugs"
+      },
+      {
+       "icon": "queue",
+       "label": "Small, reviewed batches"
+      },
+      {
+       "icon": "eye",
+       "label": "A shared screen"
+      },
+      {
+       "icon": "terminal",
+       "label": "One terminal"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Not more care: a different source",
+     "caption": "About one draft in six held something true elsewhere and false here; the remedy was the installed help, a probe and a run.",
+     "panels": [
+      {
+       "icon": "brain",
+       "label": "General knowledge"
+      },
+      {
+       "icon": "cross",
+       "label": "One in six wrong"
+      },
+      {
+       "icon": "terminal",
+       "label": "The installed help"
+      },
+      {
+       "icon": "search",
+       "label": "A probe"
+      },
+      {
+       "icon": "check",
+       "label": "A run"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "1. `make commands-facts` on a Copal machine",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "To write a batch",
+     "caption": "To write a batch: gather the facts, read and try each program, write in the template, check, then stop for review.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "Gather the facts"
+      },
+      {
+       "icon": "search",
+       "label": "Read, grep, try"
+      },
+      {
+       "icon": "document",
+       "label": "Write the template"
+      },
+      {
+       "icon": "check",
+       "label": "Check and lint"
+      },
+      {
+       "icon": "person",
+       "label": "Stop for review"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Procedures",
+   "after": "1. Open the window on its own workspace (3):",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "To take a picture on the desktop",
+     "caption": "UML activity: open the window on workspace three, read its place, confirm it shows, capture only its rectangle, close it, and look.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "a picture to take",
+       "kind": "start"
+      },
+      {
+       "id": "open",
+       "label": "Open on workspace 3",
+       "kind": "action",
+       "sub": "exec, silent"
+      },
+      {
+       "id": "geo",
+       "label": "Read its geometry",
+       "kind": "action",
+       "sub": "clients -j"
+      },
+      {
+       "id": "sw",
+       "label": "Switch to it",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "showing?",
+       "kind": "decision"
+      },
+      {
+       "id": "cap",
+       "label": "Capture the rectangle",
+       "kind": "action",
+       "sub": "grim -g"
+      },
+      {
+       "id": "close",
+       "label": "Close the window",
+       "kind": "action",
+       "sub": "by class or PID"
+      },
+      {
+       "id": "look",
+       "label": "Look, crop the rest",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "keep it",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "open"
+      },
+      {
+       "from": "open",
+       "to": "geo"
+      },
+      {
+       "from": "geo",
+       "to": "sw"
+      },
+      {
+       "from": "sw",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "cap",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "sw",
+       "label": "no"
+      },
+      {
+       "from": "cap",
+       "to": "close"
+      },
+      {
+       "from": "close",
+       "to": "look"
+      },
+      {
+       "from": "look",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Files touched",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The files the work touched",
+     "caption": "UML components: the entries, the generator and what it writes, the man pages from READMEs, the store, the installer and the plan.",
+     "parts": [
+      {
+       "id": "entries",
+       "label": "the entries",
+       "sub": "179 notes"
+      },
+      {
+       "id": "gen",
+       "label": "copal-command-ref.py",
+       "sub": "collect, render, check"
+      },
+      {
+       "id": "out",
+       "label": "generated",
+       "sub": "facts, page, man"
+      },
+      {
+       "id": "rman",
+       "label": "copal-readme-man",
+       "sub": "man from READMEs"
+      },
+      {
+       "id": "store",
+       "label": "copal-store",
+       "sub": "optionals"
+      },
+      {
+       "id": "inst",
+       "label": "the installer",
+       "sub": "the stages"
+      },
+      {
+       "id": "plan",
+       "label": "the plan",
+       "sub": "batch records"
+      }
+     ],
+     "links": [
+      {
+       "from": "entries",
+       "to": "gen",
+       "label": "notes"
+      },
+      {
+       "from": "gen",
+       "to": "out",
+       "label": "writes"
+      },
+      {
+       "from": "rman",
+       "to": "out",
+       "label": "README pages"
+      },
+      {
+       "from": "store",
+       "to": "inst",
+       "label": "Copal Apps"
+      },
+      {
+       "from": "plan",
+       "to": "entries",
+       "label": "records"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "10, in 15 commits (`1d243a4` … `0628fdc`)",
+   "note": "The repository's history from batch 1's commit to batch 10's holds 14 commits, not 15: the ten batches, the home page's link to the guide, the Bluetooth stage, the menus and the optionals. With phase 3's commit, which wrote five of the 179 entries, there are 15."
+  },
+  {
+   "find": "roughly an hour, most of it probing",
+   "note": "The commit times give less: batch 1 was committed at 08:23 and batch 10 at 11:12 on 24 September, so batches 2 to 10 took 169 minutes, about 19 minutes each from commit to commit."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "- both output streams",
+   "done": "how check reads each program's help",
+   "next": "the one rule for widening it",
+   "icon": "check"
+  },
+  {
+   "after": "- **The site's own pages**",
+   "done": "three ways a picture was taken",
+   "next": "the first attempt, and the rules it taught",
+   "icon": "eye"
+  },
+  {
+   "after": "- **Options from another version**",
+   "done": "four kinds of wrong statement",
+   "next": "what could not be confirmed",
+   "icon": "search"
+  },
+  {
+   "after": "**Small, reviewed batches.**",
+   "done": "lessons on the source, bugs and batches",
+   "next": "a shared screen, one terminal, what remains",
+   "icon": "queue"
+  },
+  {
+   "after": "1. `make commands-facts` on a Copal machine",
+   "done": "the procedure for writing a batch",
+   "next": "the procedure for taking a picture",
+   "icon": "camera"
+  }
+ ],
+ "update": "Later the same day, 24 September, batches 11 to 15 wrote most of what Section V lists as remaining: Devtools; Terminals, Radio, Instruments, Learn and Control; the store's shelf; and Copal's own commands, the everyday ones and the plumbing. After batch 15, 274 of 288 commands had notes; Security's 11 stayed facts only, by choice, with lldb, pwndbg and cl65 left. On the way, stage 12 put the account in plugdev for radio dongles, the store gained an access command for the groups programs need, XMRig and OnionShare left Copal, and check stopped running Copal's own commands, reading their options from their source instead: see the plan, docs/terminal-guide-plan.md, Phase 4, batches 11 to 15. That afternoon, *The Desktop Is the Site* (24 September 2026) made each entry the card a program's window shows, through guide-cards.json, which the guide's generator now writes."
+}

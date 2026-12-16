@@ -1,0 +1,1882 @@
+{
+ "name": "copal-lab",
+ "category": "copal",
+ "series_title": "Alpine on the Raspberry Pi Zero",
+ "one_line": "How Alpine Linux was brought up on two Raspberry Pi Zeros: why the card must be copied, not imaged, why each board needs its own port, and why a desktop needs its root on the card.",
+ "prereqs": [],
+ "keywords": [
+  "Raspberry Pi Zero",
+  "Alpine Linux",
+  "armhf and aarch64",
+  "VideoCore firmware",
+  "diskless mode",
+  "tmpfs root",
+  "copal-prep.sh",
+  "framebuffer"
+ ],
+ "tldr": "Alpine boots on a Raspberry Pi Zero only when its files are copied onto a FAT partition, not written as a block image, and only with the port built for that board's processor: armhf for the Zero 1, aarch64 for the Zero 2 W. On the Zero 1, 391 MiB was free after boot, yet installing X11 failed, because the diskless root is a tmpfs of about 200 MiB of RAM; an ext4 root on the card resolved it.",
+ "question": "What does it take to bring up Alpine Linux on the Raspberry Pi Zero 1 and Zero 2 W with a text or graphical windowing environment, and what limits it?",
+ "summary": "Raspberry Pi Imager's card stopped at the VideoCore firmware's boot rainbow on a Zero 1. The same card and board booted to a console once Alpine's alpine-rpi-3.24.1 tarball was copied as files onto a FAT partition, which isolates the imaging method as the cause: the download's SHA256 matched, and the 75 MiB payload fits the old 135.3 MB partition. copal-prep.sh now prepares the card in one run, which succeeded the first time: a 2.0 GB FAT32 COPALBOOT, with 13 of 13 required files and directories present. The armhf image, inferred to serve both boards, gave no output at all on the Zero 2 W, because its ARMv6-only kernel finds no entry for the Cortex-A53 and spins before any console exists; the port is now chosen by board and read from the kernel's configuration. On the Zero 1, Linux sees 427 MiB of 512 MiB and 391 MiB is free after boot, so memory is not the limit; but installing X11 failed with no space left, because the diskless root is a tmpfs of about 200 MiB of RAM, while the card was 99 % empty. An ext4 root on the card resolves it, and X.Org with i3 runs on the framebuffer.",
+ "passes": [
+  {
+   "text": "A Raspberry Pi Zero is a tiny computer, smaller than a candy bar, and we wanted it to show windows on a screen. First, a helper program put the computer's files on its memory card in one big lump, and the Pi only showed a rainbow and stopped. When the files were copied onto the card one by one, it woke up. Then the same card went into its bigger brother, the Zero 2 W, and nothing happened at all: its chip needs files made for it. Last, we tried to give the little one a picture desktop. It had plenty of room to run one, but it keeps all its files in its short-term memory, and that filled up while the card stayed nearly empty. Keeping the files on the card fixed it.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A tiny computer, a card and a desktop",
+     "caption": "The big picture: a card written in one lump stops at a rainbow, copied files wake the Pi, its bigger brother needs its own files, and the desktop lives on the card.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Written in one lump"
+      },
+      {
+       "icon": "cross",
+       "label": "A rainbow, then stop"
+      },
+      {
+       "icon": "check",
+       "label": "Files copied: it wakes"
+      },
+      {
+       "icon": "cpu",
+       "label": "Big brother stays dark"
+      },
+      {
+       "icon": "disk",
+       "label": "Files kept on the card"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Room to run, no room to keep",
+     "caption": "A second picture: the little Pi had room to run a desktop, but its short-term memory filled while the card sat nearly empty.",
+     "panels": [
+      {
+       "icon": "ram",
+       "label": "Plenty of room to run"
+      },
+      {
+       "icon": "lightning",
+       "label": "Short-term memory fills"
+      },
+      {
+       "icon": "disk",
+       "label": "The card nearly empty"
+      },
+      {
+       "icon": "check",
+       "label": "Files move to the card"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Four parties meet at the card: the person preparing it on a Mac; copal-prep.sh, the script that now does the preparing; the Pi's VideoCore firmware, which reads the card at power-on; and the Linux kernel it starts. Raspberry Pi Imager wrote Alpine to the card as a block image, and the Zero 1 stopped at the firmware's rainbow, before any kernel. Copying Alpine's Raspberry Pi release onto a FAT partition as files made the same card boot on the same board, so the method was the cause. The same files on the Zero 2 W showed nothing: their kernel cannot run on its processor, so each board needs its own port. On the Zero 1 there was memory to spare, but the diskless system keeps its whole root in RAM, and installing X11 filled it. A root partition on the card resolved it. The lesson: check before the write, because some failures leave no trace.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the card, and for what",
+     "caption": "UML use cases, the outside: the operator, the preparation script, the VideoCore firmware and the Linux kernel, and what each uses the card for.",
+     "system": "Alpine on a Raspberry Pi Zero",
+     "actors": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "side": "left"
+      },
+      {
+       "id": "fw",
+       "label": "VideoCore firmware",
+       "side": "left"
+      },
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "right"
+      },
+      {
+       "id": "kern",
+       "label": "the Linux kernel",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "write",
+       "label": "Write the card as files"
+      },
+      {
+       "id": "verify",
+       "label": "Verify the archive"
+      },
+      {
+       "id": "load",
+       "label": "Load the kernel"
+      },
+      {
+       "id": "setup",
+       "label": "Configure: setup-alpine"
+      },
+      {
+       "id": "x11",
+       "label": "Install X11"
+      },
+      {
+       "id": "cpu",
+       "label": "Identify the processor"
+      }
+     ],
+     "links": [
+      [
+       "prep",
+       "write"
+      ],
+      [
+       "prep",
+       "verify"
+      ],
+      [
+       "op",
+       "setup"
+      ],
+      [
+       "op",
+       "x11"
+      ],
+      [
+       "fw",
+       "load"
+      ],
+      [
+       "kern",
+       "cpu"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a written card to a desktop",
+     "caption": "UML activity, one level in: a block image stops at the rainbow, copied files boot only with the right port, and the desktop needs an ext4 root.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Write the card",
+       "kind": "start"
+      },
+      {
+       "id": "d1",
+       "label": "Block image?",
+       "kind": "decision"
+      },
+      {
+       "id": "rb",
+       "label": "Boot rainbow",
+       "kind": "action",
+       "sub": "no kernel"
+      },
+      {
+       "id": "files",
+       "label": "Copy files to FAT",
+       "kind": "action",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "d2",
+       "label": "Port fits board?",
+       "kind": "decision"
+      },
+      {
+       "id": "spin",
+       "label": "Kernel spins",
+       "kind": "action",
+       "sub": "no output at all"
+      },
+      {
+       "id": "con",
+       "label": "Console on tty1",
+       "kind": "action"
+      },
+      {
+       "id": "x11",
+       "label": "Install X11",
+       "kind": "action",
+       "sub": "tmpfs 100 %"
+      },
+      {
+       "id": "e",
+       "label": "ext4 root on card",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "rb",
+       "label": "yes"
+      },
+      {
+       "from": "rb",
+       "to": "files",
+       "label": "redo"
+      },
+      {
+       "from": "d1",
+       "to": "files",
+       "label": "no"
+      },
+      {
+       "from": "files",
+       "to": "d2"
+      },
+      {
+       "from": "d2",
+       "to": "spin",
+       "label": "no"
+      },
+      {
+       "from": "spin",
+       "to": "files",
+       "label": "port by board"
+      },
+      {
+       "from": "d2",
+       "to": "con",
+       "label": "yes"
+      },
+      {
+       "from": "con",
+       "to": "x11"
+      },
+      {
+       "from": "x11",
+       "to": "e",
+       "label": "no space"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The parts: on the macOS host, copal-prep.sh fetches alpine-rpi-3.24.1-armhf.tar.gz with its published SHA256, refuses a mismatch, partitions the card MBR with a FAT32 COPALBOOT, copies the payload as files and checks 13 required files and directories; the VideoCore firmware reads config.txt and cmdline.txt from FAT and loads the kernel. In head.S, __lookup_processor_type matches the CPU's MIDR against the kernel's compiled-in proc_info_list; the Cortex-A53 reports 0x410fd034, which a kernel built CONFIG_CPU_V6K without CONFIG_CPU_V7 does not list, so it branches to __error_p and spins before any console exists. Memory: M = P − R, where M is the 427 MiB Linux sees, P the 512 MiB on the SoC and R the 85 MiB held by the GPU split and the kernel. Diskless, the root is a tmpfs of T ≈ M ÷ 2, about 200 MiB, and an install fits only while Σ s ≤ T, where s is each package's installed size.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts, and what each hands the next",
+     "caption": "UML components, two levels in: the preparation script, the boot partition, the firmware, the kernel, and the two roots it can run on.",
+     "system": "from the host to a running root",
+     "parts": [
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "fetch, verify, copy"
+      },
+      {
+       "id": "card",
+       "label": "COPALBOOT",
+       "sub": "FAT32, MBR"
+      },
+      {
+       "id": "fw",
+       "label": "VideoCore firmware",
+       "sub": "start.elf"
+      },
+      {
+       "id": "kern",
+       "label": "Linux kernel",
+       "sub": "vmlinuz-rpi"
+      },
+      {
+       "id": "tmpfs",
+       "label": "tmpfs root",
+       "sub": "diskless, in RAM"
+      },
+      {
+       "id": "ext4",
+       "label": "ext4 root",
+       "sub": "/dev/mmcblk0p2"
+      }
+     ],
+     "links": [
+      {
+       "from": "prep",
+       "to": "card",
+       "label": "files"
+      },
+      {
+       "from": "card",
+       "to": "fw",
+       "label": "boot"
+      },
+      {
+       "from": "fw",
+       "to": "kern",
+       "label": "kernel"
+      },
+      {
+       "from": "kern",
+       "to": "tmpfs",
+       "label": "diskless"
+      },
+      {
+       "from": "kern",
+       "to": "ext4",
+       "label": "root="
+      }
+     ],
+     "formulas": [
+      [
+       "M = P − R = 512 − 85 = 427 MiB",
+       "memory Linux sees: SoC less GPU split and kernel"
+      ],
+      [
+       "CONFIG_CPU_V6K=y → armhf",
+       "the port, read from the kernel's configuration"
+      ],
+      [
+       "CONFIG_ARM64=y → aarch64",
+       "the Zero 2 W's port"
+      ]
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The diskless root, state by state",
+     "caption": "UML state machine, the innermost level: the diskless root in RAM, saved only by a commit, filled by X11, and replaced by an ext4 root.",
+     "states": [
+      {
+       "id": "tmpfs",
+       "label": "tmpfs root",
+       "initial": true
+      },
+      {
+       "id": "chg",
+       "label": "changed in RAM"
+      },
+      {
+       "id": "saved",
+       "label": "saved: apkovl"
+      },
+      {
+       "id": "lost",
+       "label": "lost at power-off"
+      },
+      {
+       "id": "full",
+       "label": "no space left"
+      },
+      {
+       "id": "ext4",
+       "label": "ext4 root",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "tmpfs",
+       "to": "chg",
+       "label": "configure"
+      },
+      {
+       "from": "chg",
+       "to": "saved",
+       "label": "lbu commit -d"
+      },
+      {
+       "from": "chg",
+       "to": "lost",
+       "label": "power cycle"
+      },
+      {
+       "from": "tmpfs",
+       "to": "full",
+       "label": "apk add X11"
+      },
+      {
+       "from": "full",
+       "to": "ext4",
+       "label": "root= p2"
+      }
+     ],
+     "formulas": [
+      [
+       "T ≈ M ÷ 2 ≈ 200 MiB",
+       "the tmpfs root: about half of the 427 MiB"
+      ],
+      [
+       "Σ s ≤ T",
+       "an install fits only while its sizes s fit T"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. The archive's SHA256 was checked on the host against the value published with the release. copal-prep.sh ran once on the macOS host, and its full console transcript is kept as run-log-copal-prep.txt; the table's archive, partition, payload and verification figures are from that run. Memory was read with free -m at the Zero 1's console right after its first boot from the scripted card, before setup-alpine and before any package. The use of each filesystem was read when the X11 install stopped with \"No space left on device\". Each boot on each board was a single trial, read as a controlled comparison: the same card and the same board, with one thing changed.",
+  "table": {
+   "head": [
+    "Quantity",
+    "Value",
+    "Section"
+   ],
+   "rows": [
+    [
+     "Archive transferred",
+     "65.8 MiB at 63.0 MiB/s (1 s); SHA256 passed",
+     "IV-B, Step 2b"
+    ],
+    [
+     "Boot partition written",
+     "`DOS_FAT_32`, 2.0 GB, label `COPALBOOT`",
+     "IV-B, Step 2b"
+    ],
+    [
+     "Payload on card",
+     "75 MiB of 1.9 GiB (4 % used); 13 of 13 required files and directories",
+     "IV-B, Step 2b"
+    ],
+    [
+     "Total memory visible to Linux",
+     "427 MiB of 512 MiB",
+     "V-A"
+    ],
+    [
+     "Free after first boot",
+     "391 MiB",
+     "V-A"
+    ],
+    [
+     "Consumed by GPU split and kernel",
+     "≈ 85 MiB",
+     "V-A"
+    ],
+    [
+     "`/` (tmpfs, RAM-backed) at the X11 failure",
+     "100 %",
+     "V-B"
+    ],
+    [
+     "`/media/mmcblk0p1` (FAT32, 2 GB) at the X11 failure",
+     "1 %",
+     "V-B"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "The Zero 1's memory after first boot",
+    "caption": "Test data: the Zero 1's memory after its first boot, and the tmpfs root of about 200 MiB that the X11 install filled.",
+    "unit": "MiB",
+    "bars": [
+     {
+      "label": "Physical, on the SoC",
+      "value": 512
+     },
+     {
+      "label": "Visible to Linux",
+      "value": 427
+     },
+     {
+      "label": "Free after boot",
+      "value": 391
+     },
+     {
+      "label": "GPU split and kernel",
+      "value": 85,
+      "note": "512 less 427"
+     },
+     {
+      "label": "tmpfs root, about",
+      "value": 200,
+      "note": "about half of 427"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Use of each filesystem at the X11 failure",
+    "caption": "Test data: when the X11 install stopped, the root held in RAM was 100 % used, and the card's 2 GB boot partition 1 %.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "/ tmpfs, in RAM",
+      "value": 100
+     },
+     {
+      "label": "FAT32 boot, 2 GB",
+      "value": 1
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the memory figures of Section V-A, with the tmpfs root drawn at the report's own \"on the order of 200 MiB\" (Section V-B); Fig. T2 is a replay of Section V-B's table. Nothing in the report is run forward from a formula: the relations of Pass 3, M = P − R and T ≈ M ÷ 2, are the report's own arithmetic on its measured figures, and no install was simulated."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the experiment set out to do",
+     "caption": "The big picture of Section I: boot Alpine on both Zeros, use the framebuffer, host a windowing system on it, and record how.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Boot both Zeros"
+      },
+      {
+       "icon": "film",
+       "label": "Framebuffer: /dev/fb0"
+      },
+      {
+       "icon": "terminal",
+       "label": "A TUI or small GUI"
+      },
+      {
+       "icon": "network",
+       "label": "SSH console accepted"
+      },
+      {
+       "icon": "document",
+       "label": "Record each setup"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who the objectives serve",
+     "caption": "UML use cases of the objectives: both boards boot Alpine and drive the framebuffer, a person uses a windowing system on it, and a network console may reach the Zero 1 headless.",
+     "system": "Alpine on the Pi Zero",
+     "actors": [
+      {
+       "id": "op",
+       "label": "a person at the console",
+       "side": "left"
+      },
+      {
+       "id": "net",
+       "label": "SSH or USB gadget",
+       "side": "left"
+      },
+      {
+       "id": "a",
+       "label": "Target A, Zero 1",
+       "side": "right"
+      },
+      {
+       "id": "b",
+       "label": "Target B, Zero 2 W",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "tui",
+       "label": "Use a TUI or GUI"
+      },
+      {
+       "id": "head",
+       "label": "Reach it headless"
+      },
+      {
+       "id": "boot",
+       "label": "Boot Alpine"
+      },
+      {
+       "id": "fb",
+       "label": "Drive the framebuffer"
+      }
+     ],
+     "links": [
+      [
+       "op",
+       "tui"
+      ],
+      [
+       "net",
+       "head"
+      ],
+      [
+       "a",
+       "boot"
+      ],
+      [
+       "b",
+       "boot"
+      ],
+      [
+       "a",
+       "fb"
+      ],
+      [
+       "b",
+       "fb"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the experiment used",
+     "caption": "UML components of the materials: Alpine 3.24.1 from Alpine's mirror, a macOS host, blank SD cards, and the two target boards.",
+     "system": "the bench",
+     "parts": [
+      {
+       "id": "cdn",
+       "label": "Alpine's mirror",
+       "sub": "Alpine 3.24.1"
+      },
+      {
+       "id": "mac",
+       "label": "macOS host",
+       "sub": "Raspberry Pi Imager"
+      },
+      {
+       "id": "sd",
+       "label": "SD cards",
+       "sub": "blank at first"
+      },
+      {
+       "id": "a",
+       "label": "Target A",
+       "sub": "Zero / Zero W"
+      },
+      {
+       "id": "b",
+       "label": "Target B",
+       "sub": "Zero 2 W"
+      }
+     ],
+     "links": [
+      {
+       "from": "cdn",
+       "to": "mac",
+       "label": "release"
+      },
+      {
+       "from": "mac",
+       "to": "sd",
+       "label": "write"
+      },
+      {
+       "from": "sd",
+       "to": "a",
+       "label": "boot"
+      },
+      {
+       "from": "sd",
+       "to": "b",
+       "label": "boot"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Two boards, one memory size",
+     "caption": "The two targets: a single-core ARMv6 Zero and a quad Cortex-A53 Zero 2 W, each with 512 MB of RAM.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Zero: BCM2835, ARMv6"
+      },
+      {
+       "icon": "cpu",
+       "label": "Zero 2 W: four A53s"
+      },
+      {
+       "icon": "ram",
+       "label": "512 MB each"
+      },
+      {
+       "icon": "laptop",
+       "label": "Cards made on macOS"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Background and Rationale",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why Alpine, and which port",
+     "caption": "The big picture of Section III: Alpine's small base leaves more of 512 MB for windows, and the port must match the processor.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Base about 35 MB"
+      },
+      {
+       "icon": "ram",
+       "label": "512 MB, less the GPU"
+      },
+      {
+       "icon": "terminal",
+       "label": "More left for windows"
+      },
+      {
+       "icon": "cpu",
+       "label": "Port by instruction set"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From a distribution to a port",
+     "caption": "UML activity of Section III's choices: Alpine for its size, then a port for each board, armhf for the Zero 1 and aarch64 for the Zero 2 W.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Choose a distribution",
+       "kind": "start"
+      },
+      {
+       "id": "alp",
+       "label": "Alpine",
+       "kind": "action",
+       "sub": "smallest base"
+      },
+      {
+       "id": "d",
+       "label": "Which board?",
+       "kind": "decision"
+      },
+      {
+       "id": "hf",
+       "label": "armhf",
+       "kind": "action",
+       "sub": "ARMv6, Zero 1"
+      },
+      {
+       "id": "a64",
+       "label": "aarch64",
+       "kind": "action",
+       "sub": "ARMv8, Zero 2 W"
+      },
+      {
+       "id": "e",
+       "label": "One image per port",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "alp"
+      },
+      {
+       "from": "alp",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "hf",
+       "label": "Zero 1"
+      },
+      {
+       "from": "d",
+       "to": "a64",
+       "label": "Zero 2 W"
+      },
+      {
+       "from": "hf",
+       "to": "e"
+      },
+      {
+       "from": "a64",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Choice of Distribution",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Alpine's base against the target's memory",
+     "caption": "Alpine's base system, on the order of 35 MB, against the 512 MB the target has before the GPU split takes its share.",
+     "unit": "MB",
+     "bars": [
+      {
+       "label": "Alpine base system",
+       "value": 35,
+       "note": "on the order of"
+      },
+      {
+       "label": "Target memory",
+       "value": 512,
+       "note": "before the GPU split"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Choice of Architecture Port",
+   "after": "| `aarch64` | ARMv8-A, 64-bit |",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Alpine's ARM ports and their boards",
+     "caption": "UML components of Alpine's ARM ports: armhf for the Pi 1 and the Zero, armv7 for the Pi 2 and a 32-bit Pi 3, aarch64 for the rest.",
+     "system": "Alpine's ARM ports",
+     "parts": [
+      {
+       "id": "hf",
+       "label": "armhf",
+       "sub": "ARMv6 + VFPv2"
+      },
+      {
+       "id": "v7",
+       "label": "armv7",
+       "sub": "ARMv7-A"
+      },
+      {
+       "id": "a64",
+       "label": "aarch64",
+       "sub": "ARMv8-A, 64-bit"
+      },
+      {
+       "id": "b1",
+       "label": "Pi 1, Zero, Zero W"
+      },
+      {
+       "id": "b2",
+       "label": "Pi 2, Pi 3 (32-bit)"
+      },
+      {
+       "id": "b3",
+       "label": "Pi 3, 4, 5, Zero 2 W"
+      }
+     ],
+     "links": [
+      {
+       "from": "hf",
+       "to": "b1"
+      },
+      {
+       "from": "v7",
+       "to": "b2"
+      },
+      {
+       "from": "a64",
+       "to": "b3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Procedure",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Three attempts, in order",
+     "caption": "UML activity of Section IV: Raspberry Pi Imager fails, files copied onto FAT boot the Zero 1, and the armhf image fails silently on the Zero 2 W.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A card for each attempt",
+       "kind": "start"
+      },
+      {
+       "id": "a1",
+       "label": "Attempt 1: Imager",
+       "kind": "action",
+       "sub": "boot rainbow"
+      },
+      {
+       "id": "a2",
+       "label": "Attempt 2: files on FAT",
+       "kind": "action",
+       "sub": "Zero 1 boots"
+      },
+      {
+       "id": "a3",
+       "label": "Attempt 3: armhf on B",
+       "kind": "action",
+       "sub": "no output"
+      },
+      {
+       "id": "e",
+       "label": "Port chosen by board",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "How far each boot got",
+     "caption": "UML state machine of the boots: the firmware always ran; the Imager card loaded no kernel, and the armhf kernel spun on the Zero 2 W.",
+     "states": [
+      {
+       "id": "on",
+       "label": "Power on",
+       "initial": true
+      },
+      {
+       "id": "fw",
+       "label": "Firmware runs"
+      },
+      {
+       "id": "rb",
+       "label": "Rainbow: no kernel"
+      },
+      {
+       "id": "kern",
+       "label": "Kernel starts"
+      },
+      {
+       "id": "spin",
+       "label": "Spins in head.S"
+      },
+      {
+       "id": "con",
+       "label": "Console on tty1",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "on",
+       "to": "fw"
+      },
+      {
+       "from": "fw",
+       "to": "rb",
+       "label": "Imager card"
+      },
+      {
+       "from": "fw",
+       "to": "kern",
+       "label": "files on FAT"
+      },
+      {
+       "from": "kern",
+       "to": "spin",
+       "label": "armhf on A53"
+      },
+      {
+       "from": "kern",
+       "to": "con",
+       "label": "Zero 1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Attempt 1 — Raspberry Pi Imager (unsuccessful)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Attempt 1, in four pictures",
+     "caption": "Attempt 1: Raspberry Pi Imager wrote the card, the firmware ran, no kernel loaded, and the path was abandoned.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Imager writes the card"
+      },
+      {
+       "icon": "gear",
+       "label": "start.elf runs"
+      },
+      {
+       "icon": "cross",
+       "label": "The rainbow stays"
+      },
+      {
+       "icon": "cross",
+       "label": "Abandoned"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Attempt 2 — Manual media preparation per Alpine Linux documentation",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Attempt 2, step by step",
+     "caption": "UML activity of Attempt 2: get the Raspberry Pi tarball, prepare the card, boot, attach the hub, configure diskless, and commit.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Get alpine-rpi",
+       "kind": "start"
+      },
+      {
+       "id": "x",
+       "label": "Extract on macOS",
+       "kind": "action",
+       "sub": "Step 1"
+      },
+      {
+       "id": "p",
+       "label": "Prepare the card",
+       "kind": "action",
+       "sub": "Steps 2 to 2b"
+      },
+      {
+       "id": "b",
+       "label": "First boot: console",
+       "kind": "action",
+       "sub": "Step 3"
+      },
+      {
+       "id": "h",
+       "label": "Hub, keyboard, Ethernet",
+       "kind": "action",
+       "sub": "Step 4"
+      },
+      {
+       "id": "c",
+       "label": "setup-alpine: none",
+       "kind": "action",
+       "sub": "Step 5"
+      },
+      {
+       "id": "l",
+       "label": "lbu commit -d",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Configured, diskless",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "x"
+      },
+      {
+       "from": "x",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Attempt 3 — the `armhf` image on Target B (unsuccessful; § IV-B Step 1 falsified)",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The processor lookup that fails",
+     "caption": "UML sequence of Attempt 3: the firmware hands off, the armhf kernel finds no entry for the Cortex-A53, and it spins before the device tree or any console.",
+     "lifelines": [
+      {
+       "id": "fw",
+       "label": "VideoCore firmware"
+      },
+      {
+       "id": "k",
+       "label": "armhf kernel"
+      },
+      {
+       "id": "pl",
+       "label": "proc_info_list"
+      },
+      {
+       "id": "dt",
+       "label": "device tree"
+      },
+      {
+       "id": "con",
+       "label": "console"
+      }
+     ],
+     "messages": [
+      {
+       "from": "fw",
+       "to": "k",
+       "label": "hand off"
+      },
+      {
+       "from": "k",
+       "to": "pl",
+       "label": "match MIDR 0x410fd034"
+      },
+      {
+       "from": "pl",
+       "to": "k",
+       "label": "no entry",
+       "reply": true
+      },
+      {
+       "from": "k",
+       "to": "k",
+       "label": "__error_p"
+      },
+      {
+       "from": "k",
+       "to": "k",
+       "label": "spin"
+      }
+     ],
+     "note": "Never reached: the device tree and any console."
+    }
+   ]
+  },
+  {
+   "heading": "V. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Room to run, no room to install",
+     "caption": "The big picture of Section V: 391 MiB free was enough to run X11 but not to install it, with the card 99 % empty.",
+     "panels": [
+      {
+       "icon": "ram",
+       "label": "391 MiB free"
+      },
+      {
+       "icon": "check",
+       "label": "An X server fits"
+      },
+      {
+       "icon": "cross",
+       "label": "Installing X11 fails"
+      },
+      {
+       "icon": "disk",
+       "label": "Card 99 % empty"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Where the X11 install went",
+     "caption": "UML components of the failure: the package manager installs into a root held in RAM, which filled, while the boot partition was 1 % used; the fix puts the root on ext4.",
+     "system": "Target A, diskless",
+     "parts": [
+      {
+       "id": "apk",
+       "label": "apk",
+       "sub": "X11 packages"
+      },
+      {
+       "id": "root",
+       "label": "/ on tmpfs",
+       "sub": "100 %, in RAM"
+      },
+      {
+       "id": "ram",
+       "label": "RAM",
+       "sub": "427 MiB to Linux"
+      },
+      {
+       "id": "fat",
+       "label": "FAT32, p1",
+       "sub": "2 GB, 1 %"
+      },
+      {
+       "id": "ext4",
+       "label": "ext4, p2",
+       "sub": "after the fix"
+      }
+     ],
+     "links": [
+      {
+       "from": "apk",
+       "to": "root",
+       "label": "installs into"
+      },
+      {
+       "from": "root",
+       "to": "ram",
+       "label": "held in"
+      },
+      {
+       "from": "fat",
+       "to": "ext4",
+       "label": "root="
+      },
+      {
+       "from": "apk",
+       "to": "ext4",
+       "label": "afterward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Baseline memory, Target A (Raspberry Pi Zero 1)",
+   "after": "The 85 MiB difference between",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Where the 512 MiB goes",
+     "caption": "Section V-A's arithmetic: of 512 MiB on the SoC, about 85 go to the GPU split and the kernel, Linux sees 427, and 391 are free.",
+     "panels": [
+      {
+       "icon": "ram",
+       "label": "512 MiB on the SoC"
+      },
+      {
+       "icon": "gpu",
+       "label": "85 MiB: GPU, kernel"
+      },
+      {
+       "icon": "computer",
+       "label": "427 MiB to Linux"
+      },
+      {
+       "icon": "check",
+       "label": "391 MiB free"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Failure of the diskless model under a graphical workload",
+   "after": "The exhausted resource is **RAM, not storage**.",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Install, fail, convert",
+     "caption": "UML activity of Section V-B: the X11 install writes into the root held in RAM, runs out of space, and the root moves to ext4 on the card.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "apk add X11",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "Write into / (tmpfs)",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Under ~200 MiB?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Installed, in RAM",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "No space left",
+       "kind": "action"
+      },
+      {
+       "id": "x",
+       "label": "ext4 root on p2",
+       "kind": "action",
+       "sub": "root=/dev/mmcblk0p2"
+      },
+      {
+       "id": "e",
+       "label": "Installed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      },
+      {
+       "from": "f",
+       "to": "x",
+       "label": "abandon diskless"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "x",
+       "to": "e",
+       "label": "persists"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the discussion finds",
+     "caption": "The big picture of Section VI: a desktop runs, the console was the default all along, storage was the limit, and checks come before the write.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "A GUI runs"
+      },
+      {
+       "icon": "terminal",
+       "label": "Console is the default"
+      },
+      {
+       "icon": "disk",
+       "label": "Storage was the limit"
+      },
+      {
+       "icon": "search",
+       "label": "Verify before the write"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Verify before the write",
+     "caption": "UML activity of Section VI's method: read the payload's kernel configuration on the host, refuse a port that contradicts the model, and change one setting each boot.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Pick a payload",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Read boot/config-*",
+       "kind": "action",
+       "sub": "on the host"
+      },
+      {
+       "id": "d",
+       "label": "Port matches MODEL?",
+       "kind": "decision"
+      },
+      {
+       "id": "no",
+       "label": "Refuse to write",
+       "kind": "action"
+      },
+      {
+       "id": "w",
+       "label": "Write the card",
+       "kind": "action"
+      },
+      {
+       "id": "bt",
+       "label": "One change, one boot",
+       "kind": "action",
+       "sub": "usercfg.txt"
+      },
+      {
+       "id": "e",
+       "label": "Checked before the write",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "no",
+       "label": "no"
+      },
+      {
+       "from": "d",
+       "to": "w",
+       "label": "yes"
+      },
+      {
+       "from": "w",
+       "to": "bt"
+      },
+      {
+       "from": "bt",
+       "to": "e"
+      },
+      {
+       "from": "no",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The objective was met, but not by the route anticipated",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What runs on Target A",
+     "caption": "UML components of what ran: X.Org with i3 on the framebuffer, through the fbdev driver, and the console on tty1, as the kernel's command line sets it.",
+     "system": "Target A, Raspberry Pi Zero 1",
+     "parts": [
+      {
+       "id": "i3",
+       "label": "i3",
+       "sub": "window manager"
+      },
+      {
+       "id": "xorg",
+       "label": "X.Org",
+       "sub": "xf86-video-fbdev"
+      },
+      {
+       "id": "fb",
+       "label": "framebuffer",
+       "sub": "/dev/fb0"
+      },
+      {
+       "id": "cmd",
+       "label": "cmdline.txt",
+       "sub": "console=tty1"
+      },
+      {
+       "id": "tty",
+       "label": "console",
+       "sub": "tty1"
+      }
+     ],
+     "links": [
+      {
+       "from": "i3",
+       "to": "xorg",
+       "label": "windows"
+      },
+      {
+       "from": "xorg",
+       "to": "fb",
+       "label": "draws"
+      },
+      {
+       "from": "cmd",
+       "to": "tty",
+       "label": "sets"
+      },
+      {
+       "from": "tty",
+       "to": "fb",
+       "label": "on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Two constraints were misidentified at the outset",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Anticipated, and measured",
+     "caption": "Section VI-B: memory was never the limit, the ARMv6 core was never reached as one, and the tmpfs root was the binding resource.",
+     "panels": [
+      {
+       "icon": "ram",
+       "label": "Memory: not the limit"
+      },
+      {
+       "icon": "cpu",
+       "label": "ARMv6: never reached"
+      },
+      {
+       "icon": "disk",
+       "label": "tmpfs root: the limit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The cost of Alpine's central virtue",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Which mode suits which system",
+     "caption": "UML use cases of Section VI-C: both kinds of system keep Alpine's small base; a TUI stays diskless, and a graphical one takes an ext4 root.",
+     "system": "Alpine on the Zero",
+     "actors": [
+      {
+       "id": "tui",
+       "label": "a TUI system",
+       "side": "left"
+      },
+      {
+       "id": "gui",
+       "label": "a graphical system",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "ram",
+       "label": "Run diskless, from RAM"
+      },
+      {
+       "id": "base",
+       "label": "Keep musl, busybox, apk"
+      },
+      {
+       "id": "ext4",
+       "label": "Root on ext4"
+      }
+     ],
+     "links": [
+      [
+       "tui",
+       "ram"
+      ],
+      [
+       "tui",
+       "base"
+      ],
+      [
+       "gui",
+       "base"
+      ],
+      [
+       "gui",
+       "ext4"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Failures that remove their own evidence",
+   "after": "The second and third are indistinguishable",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three failures, little evidence",
+     "caption": "Section VI-D's three failures: a rainbow with no kernel, a kernel that dies before any console, and firmware halted by a GPU memory of 16, the last two like a dead board.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "Rainbow: no kernel"
+      },
+      {
+       "icon": "cpu",
+       "label": "Dark: died in head.S"
+      },
+      {
+       "icon": "gear",
+       "label": "Dark: gpu_mem=16"
+      },
+      {
+       "icon": "bug",
+       "label": "Like a dead board"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. On labeling inference as observation",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "An inference recorded as a measurement",
+     "caption": "Section VI-E: two errors of one shape, a conclusion from true premises recorded with a measurement's confidence, and never tested.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "True premises"
+      },
+      {
+       "icon": "eye",
+       "label": "Unstated assumption"
+      },
+      {
+       "icon": "document",
+       "label": "Recorded as observed"
+      },
+      {
+       "icon": "cross",
+       "label": "Never tested"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Conclusion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Seven findings, five pictures",
+     "caption": "The big picture of Section VII: copy the files, choose the port by board, memory is not the limit, a desktop needs an ext4 root, and diskless needs a commit.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Copy files, never image"
+      },
+      {
+       "icon": "cpu",
+       "label": "Port by board"
+      },
+      {
+       "icon": "ram",
+       "label": "Memory: not the limit"
+      },
+      {
+       "icon": "disk",
+       "label": "GUI needs ext4 root"
+      },
+      {
+       "icon": "lock",
+       "label": "Diskless: commit"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The working recipe",
+     "caption": "UML activity of the conclusions as a recipe: name the board, fetch and verify, partition on the host, copy and check the files, boot, and run.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Name the board",
+       "kind": "start"
+      },
+      {
+       "id": "f",
+       "label": "Fetch and verify",
+       "kind": "action",
+       "sub": "SHA256"
+      },
+      {
+       "id": "p",
+       "label": "Partition on the host",
+       "kind": "action",
+       "sub": "COPALBOOT, COPALROOT"
+      },
+      {
+       "id": "c",
+       "label": "Copy files, check",
+       "kind": "action",
+       "sub": "required files"
+      },
+      {
+       "id": "b",
+       "label": "Boot to tty1",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "A TUI or X.Org",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "as macOS cannot create ext4 filesystems.",
+   "note": "The report has no Step 6: Section IV-B's steps run 1, 2, 2a, 2b, 3, 4 and 5. The ext4 root partition is set out in Section V-B, under Resolution; Step 2b's pending note names a Step 6 too."
+  },
+  {
+   "find": "file created alongside it, not in `config.txt`.",
+   "note": "The report has no Section IV-D: Section IV ends at C. The usercfg.txt setting it comes back to is gpu_mem, in Sections V-A and VI-D."
+  },
+  {
+   "find": "architecture rather than in installed memory.",
+   "note": "Section V-B reports the X11 install failure on Target A; the report gives no memory measurement for Target B."
+  },
+  {
+   "find": "and the unallocated region was already accounted for.",
+   "note": "With the sizes this section gives, 2 GB for COPALBOOT and 16 GB for COPALROOT, the 128.2 GB card of Step 2b leaves 128.2 − 2 − 16 = 110.2 GB, not about 108 GB; 108 GB is what a 4 GB COPALBOOT would leave (128.2 − 4 − 16 = 108.2 GB)."
+  },
+  {
+   "find": "| `/media/mmcblk0p1` (FAT32, 2 GB) | 1 % |",
+   "note": "Step 2b measured the payload alone on this 2 GB FAT32 boot partition at 75 MiB of 1.9 GiB, 4 % used (75 ÷ 1,945.6 MiB ≈ 3.9 %); this table gives 1 % for the same partition with that payload on it. The two disagree; either way the partition was nearly empty."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "- **Target A (Zero 1 / Zero W)** requires",
+   "done": "each board needs its own port",
+   "next": "a doubt about the download, set aside once",
+   "icon": "flag"
+  },
+  {
+   "after": "This is the correct artifact for these targets.",
+   "done": "the right artifact: files, not a block image",
+   "next": "what the tarball holds",
+   "icon": "box"
+  },
+  {
+   "after": "> **This inference was wrong, and was recorded",
+   "done": "one image for both boards, inferred and falsified",
+   "next": "the boot configuration as shipped",
+   "icon": "document"
+  },
+  {
+   "after": "Following the difficulties recorded in Steps 2 and 5a",
+   "done": "the manual steps and their two errors",
+   "next": "the script, stage by stage",
+   "icon": "code"
+  },
+  {
+   "after": "**Correction to § IV-B Step 2.**",
+   "done": "corruption and capacity excluded",
+   "next": "what was still pending",
+   "icon": "list"
+  },
+  {
+   "after": "This satisfies both console paths",
+   "done": "the hub, the keyboard and the Ethernet adapter",
+   "next": "the network interface the kernel found",
+   "icon": "network"
+  },
+  {
+   "after": "The correct answer at the first prompt",
+   "done": "the disk prompt that would erase the card",
+   "next": "the abort, and persistence set by hand",
+   "icon": "disk"
+  },
+  {
+   "after": "**Credential handling note.**",
+   "done": "the root password on a label",
+   "next": "nothing persists without a commit",
+   "icon": "lock"
+  },
+  {
+   "after": "*Interpretation.* Note that this failure",
+   "done": "a failure with no output at all",
+   "next": "the mechanism in the kernel's first instructions",
+   "icon": "cpu"
+  },
+  {
+   "after": "**Method correction adopted.**",
+   "done": "ports are chosen by board",
+   "next": "a note on evidence",
+   "icon": "search"
+  },
+  {
+   "after": "**Interpretation.** 391 MiB free",
+   "done": "memory is not the limit",
+   "next": "what limits a graphical target instead",
+   "icon": "ram"
+  },
+  {
+   "after": "Note that this ceiling is invisible",
+   "done": "the root filled while the card stayed empty",
+   "next": "the resolution, an ext4 root",
+   "icon": "disk"
+  },
+  {
+   "after": "`copal-prep.sh` was amended accordingly",
+   "done": "both partitions laid down on the host",
+   "next": "a second error of sizing",
+   "icon": "wrench"
+  },
+  {
+   "after": "The second and third are indistinguishable",
+   "done": "three failures that leave little trace",
+   "next": "verify before the write",
+   "icon": "search"
+  },
+  {
+   "after": "3. **Memory is not the binding constraint",
+   "done": "the card, the port and the memory",
+   "next": "the storage model, and how it was fixed",
+   "icon": "disk"
+  }
+ ],
+ "update": "Later work in Copal's repository built on this report without overturning it. On 30 July 2026, the second addendum of the companion development report records the first hardware run of the installer's stages 4 to 15: a full-automatic install that ran to completion on a Zero 2 W, and four defects its log showed. The day before, its first addendum named the X.Org-against-tmux free -m comparison as still outstanding, and no later report records it. The installer now asks which board a card is for and takes the port from it: armhf for the Zero, Zero W, Pi 1 and CM1, aarch64 for the Zero 2 W, Pi 3 and CM3, the board-to-port mapping of Section IV-C. And Copal went on to PCs: *Copal on a Real PC* (October 2026), *Legacy BIOS from a Mac* (27 October 2026), and *Writing a Card from Linux* (27 October 2026), which builds a PC stick on Linux as well as on the Mac."
+}

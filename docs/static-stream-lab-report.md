@@ -1,17 +1,45 @@
 # Stopping a Stream: A Static Stream File Format That Records Like Tape and Plays Like a Broadcast
 
-*Lab Report — IEEE Format*
+*Paul Richeson · Lab Report — IEEE Format · 15 September 2026*
 
 <!-- SPDX-License-Identifier: MIT -->
-Copyright (c) 2026 Paul Richeson. MIT licensed — see `LICENSE`. Copal Linux is
-an aggregation of Alpine Linux, not a derivative work of it; Alpine and its
-packages remain under their own licences.
+Paul Richeson, copallinux.org: producer, animator, writer, coder, implementer,
+developer, founder; Claude Code as the team pair (form and corrections of
+8 December 2026 by Claude Opus 5.5). Copyright (c) 2026 Paul Richeson. MIT
+licensed, as Copal: see `LICENSE`. Copal Linux is an aggregation of Alpine
+Linux, not a derivative work of it; Alpine and its packages remain under
+their own licenses.
+
+Companions: `docs/staticstream-project-lab-report.md` (the Rust project that
+built version 1 of the format); `docs/ytq-clipboard-lab-report.md` (whose
+review of `ytq`'s wording Section VI applies); `docs/text-safety-lab-report.md`
+(a hostile-input review of the Rust `sstr`).
 
 ---
 
-## Abstract
+## Abstract: TL;DR, Question, Summary
 
-Light can be slowed until it seems to stand still, and then released. What
+<!-- form:front -->
+
+!html(copal-static-stream/form/seal.html)
+
+**TL;DR.** Static Stream's version-0 format, .sstr, recorded a 20-second live MPEG-TS byte-identically while another process played it, at 22.4 % measured redundancy against 21.5 % by design. Signed captures came back identical through bit errors up to 3 in 1,000, one wiped record per group of 16 and a lost stream header, and its armor carried 4,500 payload bytes a second over a 115200-baud serial line with 5 % of lines dropped.
+
+**Question.** Can a stream be stopped in a file, with its order, its pace and its tolerance for damage intact, and let go again as a stream?
+
+**Summary.** The report takes stopped light as its model: what the experiments keep is not moving light but the pulse's state, written into matter and read back out. A static stream is a stream written into a file with its order, pace and tolerance for damage intact, so that it can be let go again as a stream. After surveying the VCR and the time-shift buffer, VideoLAN's server and client, damage-tolerant containers, Reed–Solomon, XOR and fountain codes, chained and signed logs, and serial-line transfer, it specifies version 0 of .sstr and a prototype, tools/copal-sstr.py, in the Python standard library with ssh-keygen as its only outside program. Every record carries its arrival time, two copies of a repairable header and a body of interleaved RS(255,223) codewords; each group of 16 data records gets an XOR parity record; checkpoints chain SHA-256 digests signed with the user's SSH key, and nothing is encrypted or decoded. On an aarch64 Alpine guest, 20 MB of random data recorded at 6.7 MB/s to 1.2242 of its size and played back identical in 0.16 s. A 20-second live MPEG-TS, played while it was still being recorded, came back byte-identical to what ffmpeg emitted; paced playback took 19.48 s, and mpv and VLC decoded it served over HTTP. Signed captures came back identical through bit errors up to 3 in 1,000, a burst of 4 KiB, one wiped record per group and a lost stream header; truncation and a forged record were caught, and they failed at 1 in 100 and at two records lost in one group. Over a pty at 115200 baud the armor carried 4,500 payload bytes a second and failed from 8 % of lines dropped. A version 1, built later in Rust, adds a second parity row that rebuilds two records per group at about 6 % more.
+
+!html(copal-static-stream/form/films.html)
+
+<!-- /form:front -->
+
+<!-- form:update -->
+
+**Update, 8 December 2026.** Later reports changed parts of this story. *One Workspace for Streams* (from 15 September) reports that the Rust `sstr` of the staticstream project does everything this prototype does, with no external crates, and agrees with it in 44 comparisons through thirteen kinds of damage and a noisy serial line. It records 5.9 times faster and repairs a damaged capture 14.5 times faster; on an undamaged capture Python, whose SHA-256 and CRC-32 run in C, still plays and verifies faster. Its phase 4 made version 1 what `sstr record` writes, and found that version 1 also recovers a burst of 4 KiB that falls across two records of one group. On 29 September, *Text Is Data* found that the Rust `sstr verify` printed a capture header's control characters to the terminal and let a newline in a one-line field forge rows under `note`; both were closed that day (backlog entries T-03 and T-04). The Python prototype measured here stays at version 0.
+
+<!-- /form:update -->
+
+**Abstract.** Light can be slowed until it seems to stand still, and then released. What
 the experiments actually keep is not moving light but the pulse's state,
 written into matter and read back out as light [1]–[6]. This report takes
 that as the model for a *static stream*: a stream written into a file with
@@ -30,7 +58,7 @@ capture, or served over HTTP to VLC or mpv as clients. Payload bytes are
 never decoded, so no codec is involved. Each record is protected by
 RS(255,223), interleaved, and each group of 16 data records by an XOR parity
 record, which is 21.5 % redundancy by design and 22.4 % as measured on full
-records. (A version 1 of the format, built afterwards in Rust, gives that
+records. (A version 1 of the format, built afterward in Rust, gives that
 parity record a second row and rebuilds two records of a group instead of
 one, at about 6 % more; Section D. The prototype measured here writes
 version 0.) Checkpoints are signed with the user's SSH key; nothing is
@@ -45,7 +73,7 @@ Measured on an aarch64 Alpine guest:
   emitted, and paced playback took 19.48 s.
 - **Clients:** mpv and VLC decoded the capture served by `play --serve`.
 - **Damage:** a signed 4 MB capture came back byte-identical after bit errors
-  up to 3 in 1,000, a wiped record in each of two groups, or the loss of its
+  up to 3 in 1,000 *[Correction, 8 December 2026: Table V-E ran bit errors of 1e-3 and 3e-3 on the 500 KB capture in 16 KiB records, not on the 4 MB one; the 4 MB capture was tested up to 1e-4, 1 in 10,000. Both captures were signed.]*, a wiped record in each of two groups, or the loss of its
   stream header. Truncated, it verified up to its last checkpoint. A record
   forged with valid CRCs and parity was caught by its signed checkpoint.
 - **Serial line:** over a pty at 115200 baud the armor carried 4,500 payload
@@ -62,7 +90,31 @@ Section VI sets out the limits:
 - Interleaving within a record is too shallow for a lossy serial line.
 - A capture format settles nothing about whether a stream may be kept.
 
+<!-- form:passes -->
+
+## Three Passes: for a Five-Year-Old, for Everyone, for the Engineer
+
+**Like you are five.** Scientists can slow light down until it seems to stand still, and then let it go again. What they really keep is not the light but a note of it, written into a cloud of atoms and read back out. This report does the same with a stream, like a live TV show coming down a cable. It writes the show into a file as it arrives, every piece in order, each with the time it came. Later it lets the show go again: into a new file, to a player at the same speed, or to many players at once. The file carries spare pieces, so if a few bits get scratched, or a whole piece is lost, the show still comes back exactly the same. And it is signed with its owner's key, like a name on a letter, so anyone can tell if it was changed. (Figs. P1 and P2.)
+
+!html(copal-static-stream/form/pass1.html)
+
+**For everyone.** The prototype, a Python program called copal-sstr, has two verbs. Record freezes a stream from a pipe, or a file, into a .sstr file. Play lets it go: into a new file, to a player at the pace it was captured, or over HTTP to VLC or mpv, each client reading from the start. Every piece of the stream becomes a record stamped with when it arrived and guarded by an error-correcting code; every 16 data records share a parity record that can rebuild one of them; and checkpoints sign a running chain of hashes with the user's SSH key. Nothing is encrypted and nothing is decoded. A third layer, the armor, turns the file into short, checked text lines for a serial cable. On a Copal guest, a 20-second live capture played while it was still being recorded came back byte for byte, and damage was repaired up to the limit the design predicts. (Figs. P3 and P4.)
+
+!html(copal-static-stream/form/pass2.html)
+
+**For the engineer.** A record is two copies of its 32-byte header, each an RS(64,32) codeword behind a sync marker, then a body of 223-byte pieces, each given 32 parity bytes, then interleaved. With n − k parity symbols, Reed–Solomon corrects e errors at unknown places and f erasures at known ones while 2e + f ≤ n − k, here 32. Every G = 16 data records get a parity record, the XOR of their bodies, so by design the file is R = (1 + 32/223) × (1 + 1/G) = 1.215 times the payload. Each checkpoint digest Dₙ is the SHA-256 of the digest before it and of the new entries, each a record's number and hash; ssh-keygen signs Dₙ. At bit error rate p, a byte is wrong with probability q = 1 − (1 − p) to the eighth power; at p = 0.01, q ≈ 8 %, about 20 wrong bytes a codeword against a limit of 16. (Figs. P5 and P6.)
+
+!html(copal-static-stream/form/pass3.html)
+
+<!-- /form:passes -->
+
 ## I. Objective
+
+<!-- form:map1 -->
+
+!html(copal-static-stream/form/map1.html)
+
+<!-- /form:map1 -->
 
 1. Define a *static stream* precisely enough to build: a stream stopped in a
    medium and released again with its order and timing.
@@ -86,7 +138,25 @@ Section VI sets out the limits:
 9. Build a prototype and measure it: fidelity, overhead, pace, damage, and
    the serial path.
 
+<!-- form:s1 -->
+
+!html(copal-static-stream/form/s1.html)
+
+<!-- /form:s1 -->
+
 ## II. Background: What Already Exists
+
+<!-- form:map2 -->
+
+!html(copal-static-stream/form/map2.html)
+
+<!-- /form:map2 -->
+
+<!-- form:s2 -->
+
+!html(copal-static-stream/form/s2.html)
+
+<!-- /form:s2 -->
 
 ### A. Stopped light, the analogy
 
@@ -95,7 +165,13 @@ sodium gas cooled below the Bose–Einstein transition, using electromagneticall
 induced transparency (EIT) [1]. In 2001 two groups stopped it:
 - **Cold sodium:** a light pulse was held for up to about 1 ms and released
   by switching the coupling laser back on [2].
-- **Warm rubidium vapour:** the same effect, in a far simpler medium [3].
+- **Warm rubidium vapor:** the same effect, in a far simpler medium [3].
+
+<!-- form:s3 -->
+
+!html(copal-static-stream/form/s3.html)
+
+<!-- /form:s3 -->
 
 The mechanism is what makes the analogy useful. The pulse's excitation is
 "reversibly mapped into a Zeeman (spin) coherence" [3], a dark-state
@@ -103,16 +179,40 @@ polariton whose shape and quantum state pass into "metastable collective
 states of matter" [4]. Nothing moves slowly; the information is written into
 the medium and read back out.
 
+<!-- form:g1 -->
+
+!html(copal-static-stream/form/g1.html)
+
+<!-- /form:g1 -->
+
 The holding time has grown since:
 - **2013:** EIT storage beyond 40 s, and images stored for a minute, in a
   praseodymium-doped crystal (Pr³⁺:Y₂SiO₅) [5].
 - **2021:** one hour of coherent optical storage in an atomic frequency comb
   memory in ¹⁵¹Eu³⁺:Y₂SiO₅ [6].
 
+<!-- form:g2 -->
+
+!html(copal-static-stream/form/g2.html)
+
+<!-- /form:g2 -->
+
+<!-- form:b1 -->
+
+!html(copal-static-stream/form/b1.html)
+
+<!-- /form:b1 -->
+
 A static stream in software is the same move. The stream's bytes, order and
 timing are written into a file as they arrive, then re-emitted as a stream.
 Like stopped light, it keeps the state faithfully only if the medium
 protects it.
+
+<!-- form:g3 -->
+
+!html(copal-static-stream/form/g3.html)
+
+<!-- /form:g3 -->
 
 ### B. Recording what was broadcast
 
@@ -126,8 +226,20 @@ The consumer VCR made broadcast into an object:
   the tuner that recorded continuously, which let a viewer pause and rewind
   live television [12].
 
+<!-- form:s4 -->
+
+!html(copal-static-stream/form/s4.html)
+
+<!-- /form:s4 -->
+
 A tape keeps order and pace. A time-shift buffer adds reading while writing.
 `.sstr` needs both.
+
+<!-- form:g4 -->
+
+!html(copal-static-stream/form/g4.html)
+
+<!-- /form:g4 -->
 
 ### C. The server and the client
 
@@ -135,6 +247,12 @@ VideoLAN began in 1996 as a student project at École Centrale Paris. VLC
 stood for *VideoLAN Client*, paired with *VideoLAN Server* (VLS). VLS was
 later largely subsumed into VLC; no source dates that. The code went under
 the GPL on 1 February 2001 [9].
+
+<!-- form:s5 -->
+
+!html(copal-static-stream/form/s5.html)
+
+<!-- /form:s5 -->
 
 VLC still has both halves:
 - **Stream output:** `--sout '#std{access=file,mux=ts,dst=…}'` sends a stream
@@ -144,9 +262,21 @@ VLC still has both halves:
 - **Timeshift:** built into the core as `--input-timeshift-path` and
   `--input-timeshift-granularity` [10].
 
+<!-- form:g5 -->
+
+!html(copal-static-stream/form/g5.html)
+
+<!-- /form:g5 -->
+
 Other tools do the same without re-encoding. mpv's
 `--stream-record=<file>` writes what its demuxer reads, and ffmpeg's
 `-c copy` copies streams untouched into, for example, an `mpegts` file [11].
+
+<!-- form:g6 -->
+
+!html(copal-static-stream/form/g6.html)
+
+<!-- /form:g6 -->
 
 ### D. Containers built to be damaged
 
@@ -168,6 +298,12 @@ Other tools do the same without re-encoding. mpv's
 - **WARC** (ISO 28500:2017) [18] is how web archives keep HTTP request and
   response records.
 
+<!-- form:s6 -->
+
+!html(copal-static-stream/form/s6.html)
+
+<!-- /form:s6 -->
+
 ### E. Archives read like tape
 
 - **tar** [19] is the *tape archive*: 512-byte blocks read in order, which
@@ -177,10 +313,22 @@ Other tools do the same without re-encoding. mpv's
 - **xz** [21] has blocks and an index, which allow random access when a
   file was written with more than one block.
 
+<!-- form:s7 -->
+
+!html(copal-static-stream/form/s7.html)
+
+<!-- /form:s7 -->
+
 ### F. Error correction
 
 A Reed–Solomon code with n − k parity symbols corrects e errors at unknown
 places and f erasures at known places as long as 2e + f ≤ n − k [22].
+
+<!-- form:g7 -->
+
+!html(copal-static-stream/form/g7.html)
+
+<!-- /form:g7 -->
 
 | Scheme | Code and structure | What it corrects |
 |---|---|---|
@@ -193,12 +341,24 @@ places and f erasures at known places as long as 2e + f ≤ n − k [22].
 The SMPTE matrix is the one that lands on this report's figure. Its 2-D
 overhead is (L + D)/(L × D), so L = D = 10 is exactly 20 %.
 
+<!-- form:s8 -->
+
+!html(copal-static-stream/form/s8.html)
+
+<!-- /form:s8 -->
+
 ### G. Chaining, sealing and signing
 
 NIST SP 800-38A [29] defines the modes that turn a block cipher such as AES
 into something that runs over a stream:
 - **CBC** chains every block to the ciphertext before it, starting from an IV.
 - **CTR** encrypts a counter that starts from a nonce, producing a keystream.
+
+<!-- form:s9 -->
+
+!html(copal-static-stream/form/s9.html)
+
+<!-- /form:s9 -->
 
 Newer designs make streaming authenticated encryption explicit:
 - **age** [30] splits a payload into 64 KiB chunks under ChaCha20-Poly1305.
@@ -207,6 +367,18 @@ Newer designs make streaming authenticated encryption explicit:
   so truncation is detected.
 - **libsodium** `crypto_secretstream` [32] has a `TAG_FINAL` for the same
   purpose.
+
+<!-- form:g8 -->
+
+!html(copal-static-stream/form/g8.html)
+
+<!-- /form:g8 -->
+
+<!-- form:b2 -->
+
+!html(copal-static-stream/form/b2.html)
+
+<!-- /form:b2 -->
 
 Integrity without encryption has its own line:
 - **journald:** Forward Secure Sealing seals a log with a key that changes
@@ -220,6 +392,12 @@ Integrity without encryption has its own line:
   namespace and verify against an `allowed_signers` list.
 - **CRC-32C** (Castagnoli), used in iSCSI, ext4 and Btrfs [37], catches
   accidental damage cheaply.
+
+<!-- form:g9 -->
+
+!html(copal-static-stream/form/g9.html)
+
+<!-- /form:g9 -->
 
 ### H. Bytes over a serial line
 
@@ -243,13 +421,37 @@ Integrity without encryption has its own line:
   then CR-LF, ^Z and LF, to catch transfers that strip bit 7 or alter line
   endings [47].
 
+<!-- form:s10 -->
+
+!html(copal-static-stream/form/s10.html)
+
+<!-- /form:s10 -->
+
 ### I. Archival practice
 
 The OAIS reference model (ISO 14721:2025) [48] and BagIt (RFC 8493) [49]
 both make *fixity* the core of preservation: a stored object comes with a
 digest to check it against.
 
+<!-- form:s11 -->
+
+!html(copal-static-stream/form/s11.html)
+
+<!-- /form:s11 -->
+
 ## III. Design: the Static Stream Format, Version 0
+
+<!-- form:map3 -->
+
+!html(copal-static-stream/form/map3.html)
+
+<!-- /form:map3 -->
+
+<!-- form:s12 -->
+
+!html(copal-static-stream/form/s12.html)
+
+<!-- /form:s12 -->
 
 ### A. Principles
 
@@ -257,15 +459,21 @@ digest to check it against.
    byte arrived, so playback can keep the original pace or ignore it.
 2. **Write once, in order, never go back.** A file that is still being
    written is a valid prefix, and can be played while it grows.
-3. **Bytes, not codecs.** The payload is opaque and labelled with a MIME
+3. **Bytes, not codecs.** The payload is opaque and labeled with a MIME
    type; only the eventual player decodes.
 4. **Find your place again.** Every record starts with a sync marker and a
-   header that can be repaired, so a reader resynchronises after any loss,
+   header that can be repaired, so a reader resynchronizes after any loss,
    as a transport stream does.
 5. **Detect, correct, then prove.** CRCs detect damage and Reed–Solomon
    corrects it. Parity rebuilds what is lost, and signed checkpoints prove
    what remains is what was recorded.
 6. **Signed, not encrypted.**
+
+<!-- form:s13 -->
+
+!html(copal-static-stream/form/s13.html)
+
+<!-- /form:s13 -->
 
 ### B. Layout
 
@@ -280,10 +488,22 @@ hdr32     = type u8 | flags u8 | reserved u16 | seq u64 | t_us u64
 body      = interleaved RS(255,223) codewords of the plain body
 ```
 
+<!-- form:s14 -->
+
+!html(copal-static-stream/form/s14.html)
+
+<!-- /form:s14 -->
+
 A record header is 136 bytes on disk. The body's length follows from
 `plain_len` alone. With `full, rest = divmod(plain_len, 223)`, it is
 `255 × full + (rest + 32 if rest else 0)`. The last codeword is shortened,
 so nothing about the body needs storing.
+
+<!-- form:g10 -->
+
+!html(copal-static-stream/form/g10.html)
+
+<!-- /form:g10 -->
 
 | Type | Body | Written | In checkpoints |
 |---|---|---|---|
@@ -302,13 +522,31 @@ interleaved byte by byte: all first bytes, then all second bytes, and so on.
 A 64 KiB record has 294 codewords, so a burst of B bytes puts about B/294
 bytes into each of them.
 
+<!-- form:s15 -->
+
+!html(copal-static-stream/form/s15.html)
+
+<!-- /form:s15 -->
+
 The header is one small codeword that is not interleaved, so it is written
 twice with different sync markers. A burst that ruins one copy leaves the
 other. When both are partly erased, the reader merges them byte by byte
 before decoding.
 
+<!-- form:g11 -->
+
+!html(copal-static-stream/form/g11.html)
+
+<!-- /form:g11 -->
+
 On a clean read the reader checks only the CRC-32 of the systematic bytes,
 and runs the decoder only when that fails.
+
+<!-- form:g12 -->
+
+!html(copal-static-stream/form/g12.html)
+
+<!-- /form:g12 -->
 
 ### D. The outer code
 
@@ -318,9 +556,21 @@ holds the XOR of their bodies padded to the longest. Any one record of the
 group lost outright can be rebuilt. The redundancy by design, for full
 records, is
 
+<!-- form:s16 -->
+
+!html(copal-static-stream/form/s16.html)
+
+<!-- /form:s16 -->
+
   (1 + 32/223) × (1 + 1/16) = 1.1435 × 1.0625 = **1.215**,
 
 plus 136 bytes per record header and the small H, C and E records.
+
+<!-- form:g13 -->
+
+!html(copal-static-stream/form/g13.html)
+
+<!-- /form:g13 -->
 
 **Version 1, in the Rust implementation.** The prototype this report measures
 writes version 0 and knows nothing of any other. `staticstream` added a
@@ -328,8 +578,20 @@ version 1 that keeps this record layout and this entry table, and gives the
 parity body **two rows instead of one**, over the group's bodies read as
 columns:
 
+<!-- form:g14 -->
+
+!html(copal-static-stream/form/g14.html)
+
+<!-- /form:g14 -->
+
   P[j] = the XOR of every body's byte j — *version 0's row, unchanged*
   Q[j] = the XOR of g^i · body_i[j] in GF(256), i being the record's place
+
+<!-- form:g15 -->
+
+!html(copal-static-stream/form/g15.html)
+
+<!-- /form:g15 -->
 
 Two rows, two erasures. The designed redundancy becomes
 
@@ -337,7 +599,19 @@ Two rows, two erasures. The designed redundancy becomes
 
 and measured on 4 MiB with groups full it is 1.24 → 1.32 of the payload at a
 16 KiB chunk, the second row costing 1.064 of version 0 against a designed
-1.059.
+1.059. *[Correction, 8 December 2026: The same measurement in One Workspace for Streams, Section IX-A, gives 1.2439 and 1.3198 at a 16 KiB chunk, and 1.3198 ÷ 1.2439 = 1.061, not 1.064; 1.064 is the ratio of the rounded figures, 1.32 ÷ 1.24. Its three chunk sizes give 1.055 to 1.072.]*
+
+<!-- form:g16 -->
+
+!html(copal-static-stream/form/g16.html)
+
+<!-- /form:g16 -->
+
+<!-- form:b3 -->
+
+!html(copal-static-stream/form/b3.html)
+
+<!-- /form:b3 -->
 
 **A version 0 reader can still read it**, which was not designed and follows
 from P being version 0's row and first: such a reader takes the first padded
@@ -346,10 +620,28 @@ row behind it is bytes it never reaches. `tools/copal-sstr.py`, unchanged,
 plays a version 1 capture, and still rebuilds one lost record of a group from
 it; it fails only at two, which is the thing version 1 added.
 
+<!-- form:g17 -->
+
+!html(copal-static-stream/form/g17.html)
+
+<!-- /form:g17 -->
+
 ### E. Checkpoints and signing
 
 A checkpoint is written after every 64 hashed records or 10 seconds, always
 straight after a parity record, and at the end. Its digest is
+
+<!-- form:g18 -->
+
+!html(copal-static-stream/form/g18.html)
+
+<!-- /form:g18 -->
+
+<!-- form:b4 -->
+
+!html(copal-static-stream/form/b4.html)
+
+<!-- /form:b4 -->
 
   D₀ = SHA-256("sstr-v0 genesis" ‖ stream_id)
   Dₙ = SHA-256("sstr-v0 checkpoint" ‖ Dₙ₋₁ ‖ seq₁ ‖ h₁ ‖ … ‖ seqₘ ‖ hₘ)
@@ -360,6 +652,12 @@ Only H, D and E records are hashed. With `--key`, the writer signs
 works with an unencrypted Ed25519 key or with a public key whose private
 half is held by `ssh-agent`. The public key sits in the stream header.
 
+<!-- form:s17 -->
+
+!html(copal-static-stream/form/s17.html)
+
+<!-- /form:s17 -->
+
 Four properties follow from the entry list:
 - One damaged record fails only its own entry.
 - A truncated capture verifies up to its last checkpoint.
@@ -368,9 +666,21 @@ Four properties follow from the entry list:
   its program tables, so a reader that lost the header, or joined late,
   still learns the key and the content type.
 
+<!-- form:g19 -->
+
+!html(copal-static-stream/form/g19.html)
+
+<!-- /form:g19 -->
+
 The reader checks each signature against the header's key through a
 one-line temporary `allowed_signers` file. With `--allowed-signers FILE` it
 also names the principal, or exits 1 when the key is not listed.
+
+<!-- form:g20 -->
+
+!html(copal-static-stream/form/g20.html)
+
+<!-- /form:g20 -->
 
 ### F. Timing and cutting
 
@@ -383,6 +693,12 @@ also names the principal, or exits 1 when the key is not listed.
   splits a transport packet and a lost record costs whole packets.
 - **Stopping:** SIGINT or SIGTERM ends the capture cleanly with an end record
   marked `interrupted`. SIGKILL leaves a verifiable prefix.
+
+<!-- form:s18 -->
+
+!html(copal-static-stream/form/s18.html)
+
+<!-- /form:s18 -->
 
 ### G. The interface: record and play
 
@@ -397,12 +713,24 @@ also names the principal, or exits 1 when the key is not listed.
 | `play IN --serve [HOST]:PORT [--paced] [--follow] [--once]` | an HTTP server; each client, such as `vlc http://HOST:PORT/`, gets its own reader from the start, which makes a capture still being written a timeshift buffer |
 | `verify IN [--allowed-signers FILE]` | repair in memory and report: records, repairs, losses, checkpoints, signatures, end |
 
+<!-- form:s19 -->
+
+!html(copal-static-stream/form/s19.html)
+
+<!-- /form:s19 -->
+
 `play` and `verify` exit 1 in any of these cases:
 - a data record is lost;
 - an entry or digest does not match;
 - a signature is bad;
 - the end record is missing or disagrees with the payload;
 - a key is not in the given `allowed_signers`.
+
+<!-- form:g21 -->
+
+!html(copal-static-stream/form/g21.html)
+
+<!-- /form:g21 -->
 
 ### H. The tty layer
 
@@ -415,6 +743,12 @@ S<offset: 9 hex>:<45 bytes as 60 base64url characters>:<CRC-32 of what precedes 
 -----END SSTR ARMOR <length hex> <first 40 hex of the payload SHA-256>-----
 ```
 
+<!-- form:g22 -->
+
+!html(copal-static-stream/form/g22.html)
+
+<!-- /form:g22 -->
+
 The line format gives these guarantees:
 - **Width:** a line is 80 columns and printable ASCII.
 - **Flow control:** no line contains XON or XOFF, so software flow control
@@ -424,16 +758,52 @@ The line format gives these guarantees:
 - **Noise:** a line that fails its CRC, or is not armor at all (a kernel
   message on the same console), is dropped.
 
+<!-- form:s20 -->
+
+!html(copal-static-stream/form/s20.html)
+
+<!-- /form:s20 -->
+
 `recv` joins the lines back into the `.sstr` and gives the reader each lost
 byte range as an erasure mask. `unarmor --erasures FILE` does the same
 offline for `play` and `verify`.
+
+<!-- form:g23 -->
+
+!html(copal-static-stream/form/g23.html)
+
+<!-- /form:g23 -->
+
+<!-- form:b5 -->
+
+!html(copal-static-stream/form/b5.html)
+
+<!-- /form:b5 -->
 
 On an 8N1 line the armor carries 45 bytes in 81, so a full-record `.sstr`
 payload moves at about 11,520 × 45/81 / 1.224 ≈ 5,230 bytes/s at 115200 baud
 and 436 bytes/s at 9600. `--baud` paces the sender so a receiver without
 flow control is not overrun.
 
+<!-- form:g24 -->
+
+!html(copal-static-stream/form/g24.html)
+
+<!-- /form:g24 -->
+
 ## IV. Method
+
+<!-- form:map4 -->
+
+!html(copal-static-stream/form/map4.html)
+
+<!-- /form:map4 -->
+
+<!-- form:s21 -->
+
+!html(copal-static-stream/form/s21.html)
+
+<!-- /form:s21 -->
 
 ### Materials
 
@@ -446,6 +816,12 @@ flow control is not overrun.
 | Clients | mpv 0.41.0, VLC 3.0.23 (`cvlc`), curl 8.22.0 |
 | Serial line | socat 1.8.1.3 pty pair, both ends `stty 115200` |
 | Files | `copal-prep.sh` (1,687,746 bytes, text); a tar of `docs/` (10,199,040 bytes, mostly images); random data from `/dev/urandom` |
+
+<!-- form:s22 -->
+
+!html(copal-static-stream/form/s22.html)
+
+<!-- /form:s22 -->
 
 ### Procedures
 
@@ -491,7 +867,25 @@ flow control is not overrun.
    without `--deflate`, expanded with `play -o` and compared. Their sizes were
    set against `gzip -6`, `xz -6` and `zstd -3`.
 
+<!-- form:s23 -->
+
+!html(copal-static-stream/form/s23.html)
+
+<!-- /form:s23 -->
+
 ## V. Results
+
+<!-- form:map5 -->
+
+!html(copal-static-stream/form/map5.html)
+
+<!-- /form:map5 -->
+
+<!-- form:s24 -->
+
+!html(copal-static-stream/form/s24.html)
+
+<!-- /form:s24 -->
 
 ### A. The code
 
@@ -501,6 +895,12 @@ flow control is not overrun.
 | 1,000 codewords with 17–25 errors | 1,000 reported uncorrectable, 0 decoded to a wrong codeword |
 | integer-register encoder against polynomial division | identical |
 | 4,000-byte burst in a 64 KiB interleaved body | rebuilt; 4,000 bytes corrected in 0.50 s |
+
+<!-- form:s25 -->
+
+!html(copal-static-stream/form/s25.html)
+
+<!-- /form:s25 -->
 
 ### B. Round trip and overhead
 
@@ -512,7 +912,19 @@ flow control is not overrun.
 | 20 s live MPEG-TS, 1,871,352 bytes | 2,440,702 | 1.3042 | recorded in real time |
 | 8 s 64 kbit/s TS, 78,020 bytes, 4,136-byte records | 110,421 | 1.4153 | |
 
+<!-- form:s26 -->
+
+!html(copal-static-stream/form/s26.html)
+
+<!-- /form:s26 -->
+
 On the live capture the bytes on disk break down as:
+
+<!-- form:g25 -->
+
+!html(copal-static-stream/form/g25.html)
+
+<!-- /form:g25 -->
 
 | Records | On disk | Share of the payload |
 |---|---|---|
@@ -524,6 +936,12 @@ On the live capture the bytes on disk break down as:
 The data records ran from 9,776 to 65,424 bytes, 21,265 on average, every
 one but the last a whole number of 188-byte packets. Their times ran from
 0.00 to 19.40 s.
+
+<!-- form:g26 -->
+
+!html(copal-static-stream/form/g26.html)
+
+<!-- /form:g26 -->
 
 ### C. A live stream, captured and played while captured
 
@@ -538,6 +956,12 @@ one but the last a whole number of 188-byte packets. Their times ran from
 | `play --paced --speed 4` | 4.95 s |
 | `play --start 10` | 894,692 bytes; `start_time` 11.846 s against the reference's 1.430 s, so 10.42 s into the stream; 9.60 s long |
 
+<!-- form:s27 -->
+
+!html(copal-static-stream/form/s27.html)
+
+<!-- /form:s27 -->
+
 ### D. Serving players
 
 | Client | Result |
@@ -546,12 +970,36 @@ one but the last a whole number of 188-byte packets. Their times ran from
 | mpv, served `--paced` | `mpv playing: video MPEG-2 video 640x360 @ 25 fps, audio mp2 48000 Hz`; returned after 6.52 s for `--length=6` |
 | VLC (`cvlc`), served `--paced` | `using demux module "ts"`, decoders `mpgv` and `mpga`; returned after 7.30 s for `--run-time=6` |
 
+<!-- form:s28 -->
+
+!html(copal-static-stream/form/s28.html)
+
+<!-- /form:s28 -->
+
 The server logged each player that left early as `left: [Errno 32] Broken
 pipe`.
+
+<!-- form:g27 -->
+
+!html(copal-static-stream/form/g27.html)
+
+<!-- /form:g27 -->
 
 ### E. Damage
 
 The 4 MB signed capture unless marked; "500 KB" is the 16 KiB-record capture.
+
+<!-- form:s29 -->
+
+!html(copal-static-stream/form/s29.html)
+
+<!-- /form:s29 -->
+
+<!-- form:g28 -->
+
+!html(copal-static-stream/form/g28.html)
+
+<!-- /form:g28 -->
 
 | Damage | Payload | Exit | What `verify` reported |
 |---|---|---|---|
@@ -565,10 +1013,10 @@ The 4 MB signed capture unless marked; "500 KB" is the 16 KiB-record capture.
 | 4 KiB zeroed at byte 1,540,000, inside a body | identical | 0 | 4,081 body bytes corrected in 1 record; 0.53 s |
 | 60 KiB zeroed | identical | 0 | 1 record rebuilt from parity |
 | 200 KiB zeroed | 3,803,392 bytes | 1 | 3 data records lost in one group; 3 entries unaccounted; signatures still good |
-| one data record randomised | identical | 0 | 1 rebuilt from parity |
+| one data record randomized | identical | 0 | 1 rebuilt from parity |
 | two, in different groups | identical | 0 | 2 rebuilt from parity |
 | two, in the same group | 3,868,928 bytes | 1 | 2 data records lost |
-| both copies of the stream header record randomised | identical | 0 | key taken from a checkpoint; 1 entry (the header) unaccounted; 2 signatures good |
+| both copies of the stream header record randomized | identical | 0 | key taken from a checkpoint; 1 entry (the header) unaccounted; 2 signatures good |
 | truncated at 60 % | 2,424,832 bytes | 1 | 1 checkpoint good; signed through record 32 of 40; "end missing: the capture stopped without closing" |
 | record 11 re-encoded with byte 1000 changed | 4,000,000 bytes | 1 | 1 checkpoint bad, 1 entry mismatched; both signatures good |
 | none, checked against the stranger's `allowed_signers` | identical | 1 | "NOT in allowed2" |
@@ -578,6 +1026,12 @@ The 4 MB signed capture unless marked; "500 KB" is the 16 KiB-record capture.
 The 110,421-byte capture armored into 2,456 lines and 198,864 bytes. The
 longest line was 80 columns, and no line held a byte outside printable ASCII
 or an XON or XOFF. The first line and the last:
+
+<!-- form:s30 -->
+
+!html(copal-static-stream/form/s30.html)
+
+<!-- /form:s30 -->
 
 ```
 S000000000:iVNTVA0KGgqnU1NSSAAAAAAAAAAAAAAAUwAAAAAAAADVAQAAuuWhqNzNTFu3:a579734a
@@ -592,11 +1046,29 @@ the socat pair:
 - **Loss:** `recv` read 2,454 lines, none failing its CRC and nothing lost.
 - **Result:** exit 0, the payload identical, one signature good.
 
+<!-- form:g29 -->
+
+!html(copal-static-stream/form/g29.html)
+
+<!-- /form:g29 -->
+
 ### G. The tty layer on a noisy line
 
 "Line bytes lost" is what `recv` had to mark as erasures, against the
 110,421-byte `.sstr`. Where a console line was injected every 50 lines,
 49 of the "not armor" lines are those injections.
+
+<!-- form:s31 -->
+
+!html(copal-static-stream/form/s31.html)
+
+<!-- /form:s31 -->
+
+<!-- form:g30 -->
+
+!html(copal-static-stream/form/g30.html)
+
+<!-- /form:g30 -->
 
 | Lines dropped | Bit errors | Console | Exit | Payload | Line bytes lost | Records lost |
 |---|---|---|---|---|---|---|
@@ -618,16 +1090,40 @@ the socat pair:
 | `copal-prep.sh` | 1,687,746 | 746,849 (0.443), 0.19 s | 2,092,556 (1.240) | 565,669 (0.335) | 450,100 (0.267) | 556,474 (0.330) |
 | `docs/` tar | 10,199,040 | 11,310,555 (1.109), 1.61 s | 12,473,000 (1.223) | 9,067,875 (0.889) | 8,530,080 (0.836) | 8,904,561 (0.873) |
 
+<!-- form:s32 -->
+
+!html(copal-static-stream/form/s32.html)
+
+<!-- /form:s32 -->
+
 Both expanded with `play -o` identical to the original.
+
+<!-- form:g31 -->
+
+!html(copal-static-stream/form/g31.html)
+
+<!-- /form:g31 -->
 
 ### I. What failed first
 
-**Parity that could not rebuild.** One data record randomised in the first
+**Parity that could not rebuild.** One data record randomized in the first
 version gave "1 data records lost, 0 records rebuilt from parity". The reader
 played each record as soon as it could and discarded its body. So when the
 parity record arrived, the group's good records looked missing too, and more
 than one missing record is beyond XOR. The reader now keeps good bodies until
 their group's parity has been used; the same test rebuilds the record (V-E).
+
+<!-- form:s33 -->
+
+!html(copal-static-stream/form/s33.html)
+
+<!-- /form:s33 -->
+
+<!-- form:b6 -->
+
+!html(copal-static-stream/form/b6.html)
+
+<!-- /form:b6 -->
 
 **One header copy.** In the first version each record header was written
 once. On the noisy line with 5 % of lines dropped, the payload came through,
@@ -636,6 +1132,12 @@ resync. A dropped line is 45 bytes, more than the 32 erasures a 64-byte
 header codeword can take. With two copies the same test lost nothing. The
 runs are not strictly comparable: the new layout moves every byte, so each
 dropped line lands elsewhere.
+
+<!-- form:g32 -->
+
+!html(copal-static-stream/form/g32.html)
+
+<!-- /form:g32 -->
 
 **A lost stream header counted as a bad signature.** With bit errors at 1e-4
 on the line, the first version delivered the payload identical but exited 1
@@ -647,7 +1149,19 @@ checked is counted apart from a bad one. The same test now exits 0 with one
 good signature (V-G). The first version's END line was 95 columns wide; it
 now gives 40 hex digits of the hash.
 
+<!-- form:g33 -->
+
+!html(copal-static-stream/form/g33.html)
+
+<!-- /form:g33 -->
+
 ## VI. Discussion
+
+<!-- form:map6 -->
+
+!html(copal-static-stream/form/map6.html)
+
+<!-- /form:map6 -->
 
 **What "static" buys.** A static stream plays three ways:
 - **Tape:** in order at its own pace. `--paced` took 19.48 s for records
@@ -656,11 +1170,29 @@ now gives 40 hex digits of the hash.
 - **Broadcast:** joined while still arriving, which `--follow` did from
   4 seconds in, finishing 0.1 s after the recorder.
 
+<!-- form:s34 -->
+
+!html(copal-static-stream/form/s34.html)
+
+<!-- /form:s34 -->
+
 The server makes a growing capture into VideoLAN's split. `play` is the
 server, every player is a client, and each client reads from the start, so a
 viewer who arrives late is time-shifted rather than turned away. Carrying
 the stream header in every checkpoint is what makes joining mid-stream
 possible without the first record.
+
+<!-- form:g34 -->
+
+!html(copal-static-stream/form/g34.html)
+
+<!-- /form:g34 -->
+
+<!-- form:b7 -->
+
+!html(copal-static-stream/form/b7.html)
+
+<!-- /form:b7 -->
 
 **The 20 percent, and what it buys.** The budget went on two codes of
 different kinds:
@@ -670,17 +1202,41 @@ different kinds:
   outright, including one whose headers a burst destroyed. (Version 1's
   second row rebuilds two; the cliff below moves by one record, not more.)
 
+<!-- form:g35 -->
+
+!html(copal-static-stream/form/g35.html)
+
+<!-- /form:g35 -->
+
 The measured cliff is where the design says it is:
 - **Bit errors:** at 1e-2, 8 % of bytes are wrong, about 20 per codeword
   against a limit of 16, and everything is lost.
 - **Bursts:** a 200 KiB burst destroyed three records of one group, beyond
   what XOR can do.
 
+<!-- form:g36 -->
+
+!html(copal-static-stream/form/g36.html)
+
+<!-- /form:g36 -->
+
 A different split of the same budget would suit a different channel.
 DVB-S [14] spends about 8.5 % on RS(204,188) per packet and relies on an
 interleaver and a convolutional code. SMPTE 2022-1's L = D = 10 matrix [26]
 spends exactly 20 % on XOR parity alone, for a channel that loses whole
 packets.
+
+<!-- form:g37 -->
+
+!html(copal-static-stream/form/g37.html)
+
+<!-- /form:g37 -->
+
+<!-- form:b8 -->
+
+!html(copal-static-stream/form/b8.html)
+
+<!-- /form:b8 -->
 
 **The outer code is the weak part, and the fix is known.** XOR parity was
 chosen because it is a dozen lines. Its limits showed in two places:
@@ -689,16 +1245,34 @@ chosen because it is a dozen lines. Its limits showed in two places:
   live capture whose records averaged a third of their maximum it cost
   14.2 % of the payload, not the nominal 6.25 %.
 
+<!-- form:g38 -->
+
+!html(copal-static-stream/form/g38.html)
+
+<!-- /form:g38 -->
+
 Replacing it with a Reed–Solomon erasure code over fixed-size stripes, as
 PAR2 does over files [25], or with RaptorQ [27], would rebuild several
 records per group at the same cost and make parity independent of record
 sizes.
+
+<!-- form:g39 -->
+
+!html(copal-static-stream/form/g39.html)
+
+<!-- /form:g39 -->
 
 **What that fix turned out to be, and where this paragraph was wrong.**
 Version 1 of the format, in the Rust implementation, is that replacement: a
 second parity row, Q, over GF(256) beside the XOR row, which rebuilds **two**
 records per group instead of one (Section D). Two of the three things
 predicted above did not hold:
+
+<!-- form:g40 -->
+
+!html(copal-static-stream/form/g40.html)
+
+<!-- /form:g40 -->
 
 - **Not "at the same cost".** A second row is a second padded body, and it
   measured 1.064 of version 0 — about 6 %. The cost is only unchanged if the
@@ -713,10 +1287,28 @@ predicted above did not hold:
   chosen because version 0's row survives inside it unchanged, which is what
   makes a version 0 reader able to read a version 1 file at all.
 
+<!-- form:g41 -->
+
+!html(copal-static-stream/form/g41.html)
+
+<!-- /form:g41 -->
+
 A code that made parity independent of record sizes would have to stripe the
 group's bodies at a fixed width rather than pad them to the longest, which
 changes the parity record's entry table and not only its blob. That is a
 version 2, and this report does not claim to have measured one.
+
+<!-- form:g42 -->
+
+!html(copal-static-stream/form/g42.html)
+
+<!-- /form:g42 -->
+
+<!-- form:b9 -->
+
+!html(copal-static-stream/form/b9.html)
+
+<!-- /form:b9 -->
 
 **Interleaving depth and the serial cliff.** On the tty test, a record body
 of 4,136 bytes is 19 codewords, so a dropped 45-byte line puts two or three
@@ -727,15 +1319,39 @@ to spread them, so the measured limit was lower:
   errors.
 - **Failed:** from 8.4 %.
 
+<!-- form:g43 -->
+
+!html(copal-static-stream/form/g43.html)
+
+<!-- /form:g43 -->
+
 Two changes would push that up:
 - **Interleave across records**, as DVB's convolutional interleaver spreads
   bytes across twelve packets [14], so a run of lost lines never falls on
   one record.
 - **Use larger records on serial links**, at the price of latency.
 
+<!-- form:g44 -->
+
+!html(copal-static-stream/form/g44.html)
+
+<!-- /form:g44 -->
+
 A receiver with a return channel could also ask for missing offsets again,
 as XMODEM and ZMODEM did [41]. The armor already names every line's offset,
 so that needs no format change.
+
+<!-- form:g45 -->
+
+!html(copal-static-stream/form/g45.html)
+
+<!-- /form:g45 -->
+
+<!-- form:b10 -->
+
+!html(copal-static-stream/form/b10.html)
+
+<!-- /form:b10 -->
 
 **Is a block cipher with an IV and a seed a stream?** A block cipher alone is
 not: it maps one block to one block. Its modes make it one [29]:
@@ -743,6 +1359,12 @@ not: it maps one block to one block. Its modes make it one [29]:
   cipher, and appending is continuing the counter.
 - **CBC** chains each block to the previous ciphertext. Appending works too,
   because the last ciphertext block is the IV for the next.
+
+<!-- form:g46 -->
+
+!html(copal-static-stream/form/g46.html)
+
+<!-- /form:g46 -->
 
 Neither gives integrity, and neither is needed here, since nothing is secret.
 What `.sstr` keeps from the idea is the shape, not the cipher:
@@ -752,10 +1374,28 @@ What `.sstr` keeps from the idea is the shape, not the cipher:
 - **An end marker:** the end record, like age's final-chunk flag [30],
   distinguishes a finished capture from a truncated one.
 
+<!-- form:g47 -->
+
+!html(copal-static-stream/form/g47.html)
+
+<!-- /form:g47 -->
+
 "Seed" fits a second way too. A checkpoint's `[seq, SHA-256]` entries are
 the per-piece hashes a BitTorrent-style swarm [35] would need to fetch and
 check a capture piece by piece from several seeders. That is not
 implemented.
+
+<!-- form:g48 -->
+
+!html(copal-static-stream/form/g48.html)
+
+<!-- /form:g48 -->
+
+<!-- form:b11 -->
+
+!html(copal-static-stream/form/b11.html)
+
+<!-- /form:b11 -->
 
 **Signed, not encrypted, with keys people already have.** An SSH key is
 already on every developer's machine, and `ssh-keygen -Y` [36] needs no new
@@ -766,10 +1406,28 @@ is, is a separate question. So `verify` reports validity and trust apart:
 - **Trust:** given an `allowed_signers`, whether that key is one expected.
   An untrusted key fails the run.
 
+<!-- form:g49 -->
+
+!html(copal-static-stream/form/g49.html)
+
+<!-- /form:g49 -->
+
 `play` writes records as they come and verifies at checkpoints. In the
 tampering test it wrote the changed payload and only then exited 1. For an
 archive, `verify` first, or `play -o` and check the exit status before using
 the file.
+
+<!-- form:g50 -->
+
+!html(copal-static-stream/form/g50.html)
+
+<!-- /form:g50 -->
+
+<!-- form:b12 -->
+
+!html(copal-static-stream/form/b12.html)
+
+<!-- /form:b12 -->
 
 **No codecs, by design.** The format never decodes, so it needs no codec
 and no third-party library, and whatever plays MPEG-TS plays the output,
@@ -778,6 +1436,12 @@ keyframe. The replay began 10.42 s in, mid-GOP, and a decoder shows nothing
 until the next I-frame. A future version could index keyframes the capture
 already contains, the random-access indicator of an MPEG-TS adaptation field
 [13], without decoding anything.
+
+<!-- form:g51 -->
+
+!html(copal-static-stream/form/g51.html)
+
+<!-- /form:g51 -->
 
 **Compression is for files, not streams.** `--deflate` compresses each record
 on its own with the standard library's zlib, and keeps a record raw unless
@@ -790,6 +1454,12 @@ choice, but it is a dependency the prototype set out not to have. A captured
 video stream is already compressed, so `--deflate` there would mostly spend
 time. That was not measured.
 
+<!-- form:g52 -->
+
+!html(copal-static-stream/form/g52.html)
+
+<!-- /form:g52 -->
+
 **Speed.** The prototype is pure Python:
 - **Recording:** 6.7 MB/s, almost all of it Reed–Solomon encoding, done as
   three integer operations per byte rather than 32 table lookups.
@@ -797,8 +1467,26 @@ time. That was not measured.
 - **Repair:** runs the full decoder, about 1 MB/s at a bit error rate of
   1e-4.
 
+<!-- form:g53 -->
+
+!html(copal-static-stream/form/g53.html)
+
+<!-- /form:g53 -->
+
 A C implementation of the same format would be one to two orders of
 magnitude faster. Nothing in the format depends on the language.
+
+<!-- form:g54 -->
+
+!html(copal-static-stream/form/g54.html)
+
+<!-- /form:g54 -->
+
+<!-- form:b13 -->
+
+!html(copal-static-stream/form/b13.html)
+
+<!-- /form:b13 -->
 
 **What a static stream does not settle.** A new container changes the form
 of a copy, not whether the copy may be made. *Sony* [8] held home
@@ -809,15 +1497,39 @@ broadcast, and the review of `ytq`'s wording in
 - **Fidelity:** a faithful copy is still a copy.
 - **Credit:** crediting a source does not license copying it.
 
+<!-- form:g55 -->
+
+!html(copal-static-stream/form/g55.html)
+
+<!-- /form:g55 -->
+
 A signature adds provenance (who recorded, when, and that nothing changed)
 and nothing more. The stream header's `--source` and `--license` fields are
 there so a capture can say where it came from and under what terms, as
 `ytq`'s notes do for a video.
 
-**Where it sits among its neighbours.** The novelty is the combination, not
+<!-- form:g56 -->
+
+!html(copal-static-stream/form/g56.html)
+
+<!-- /form:g56 -->
+
+<!-- form:b14 -->
+
+!html(copal-static-stream/form/b14.html)
+
+<!-- /form:b14 -->
+
+**Where it sits among its neighbors.** The novelty is the combination, not
 any piece:
 
-| Neighbour | Has | Lacks |
+<!-- form:g57 -->
+
+!html(copal-static-stream/form/g57.html)
+
+<!-- /form:g57 -->
+
+| Neighbor | Has | Lacks |
 |---|---|---|
 | MPEG-TS over DVB-S [13], [14] | per-packet Reed–Solomon and interleaving | a file, signatures, pace |
 | PAR2 [25] | strong erasure coding | does not stream |
@@ -828,7 +1540,19 @@ any piece:
 `.sstr` is those pieces, chosen for a stream that must survive storage and a
 bad serial line, and come back out as the stream it was.
 
+<!-- form:g58 -->
+
+!html(copal-static-stream/form/g58.html)
+
+<!-- /form:g58 -->
+
 ## VII. Procedures
+
+<!-- form:map7 -->
+
+!html(copal-static-stream/form/map7.html)
+
+<!-- /form:map7 -->
 
 **Freeze a live stream, signed, and watch it while it records:**
 
@@ -838,6 +1562,12 @@ ffmpeg -i "$SOURCE" -c copy -f mpegts - | tools/copal-sstr.py record cap.sstr \
 tools/copal-sstr.py play cap.sstr --follow | mpv -
 ```
 
+<!-- form:s35 -->
+
+!html(copal-static-stream/form/s35.html)
+
+<!-- /form:s35 -->
+
 **Let it go again:**
 
 ```sh
@@ -846,6 +1576,12 @@ tools/copal-sstr.py play cap.sstr --paced | mpv -            # at the pace it ca
 tools/copal-sstr.py play cap.sstr --serve :8080 --paced      # then: vlc http://GUEST:8080/
 ```
 
+<!-- form:g59 -->
+
+!html(copal-static-stream/form/g59.html)
+
+<!-- /form:g59 -->
+
 **Check a capture, and whose it is:**
 
 ```sh
@@ -853,12 +1589,24 @@ echo "me@host namespaces=\"sstr@copal\" $(cat ~/.ssh/id_ed25519.pub)" > ~/.confi
 tools/copal-sstr.py verify cap.sstr --allowed-signers ~/.config/sstr-allowed
 ```
 
+<!-- form:g60 -->
+
+!html(copal-static-stream/form/g60.html)
+
+<!-- /form:g60 -->
+
 **Record a file compressed, and expand it:**
 
 ```sh
 tools/copal-sstr.py record big.tar.sstr --input big.tar --deflate
 tools/copal-sstr.py play big.tar.sstr -o big.tar
 ```
+
+<!-- form:g61 -->
+
+!html(copal-static-stream/form/g61.html)
+
+<!-- /form:g61 -->
 
 **Send a capture over a serial line** (`stty` on both ends first, and pace
 to the slower):
@@ -869,6 +1617,12 @@ tools/copal-sstr.py armor cap.sstr --baud 115200 > /dev/ttyS0        # sender
 tools/copal-sstr.py recv /dev/ttyS0 -v > cap.ts                       # receiver
 ```
 
+<!-- form:g62 -->
+
+!html(copal-static-stream/form/g62.html)
+
+<!-- /form:g62 -->
+
 **The same over a console already in use, offline:**
 
 ```sh
@@ -876,12 +1630,53 @@ tools/copal-sstr.py unarmor console.log --erasures lost.json > cap.sstr
 tools/copal-sstr.py verify cap.sstr --erasures lost.json
 ```
 
+<!-- form:g63 -->
+
+!html(copal-static-stream/form/g63.html)
+
+<!-- /form:g63 -->
+
 ## VIII. Files touched
+
+<!-- form:map8 -->
+
+!html(copal-static-stream/form/map8.html)
+
+<!-- /form:map8 -->
 
 | File | Change |
 |---|---|
 | `tools/copal-sstr.py` | new: the version-0 format; `record`, `play` (stdout, `-o`, `--paced`, `--speed`, `--start`, `--follow`, `--serve`), `verify`, `armor`, `unarmor`, `recv`. Commit `6fa0b0d` |
 | `docs/static-stream-lab-report.md` | this report. Revised after the Rust implementation added version 1 of the format: the outer code in Section D, the limit it answers and the one it does not in the abstract's list, and what Section VI's "the fix is known" paragraph got wrong |
+
+<!-- form:s36 -->
+
+!html(copal-static-stream/form/s36.html)
+
+<!-- /form:s36 -->
+
+<!-- form:data -->
+
+## Test Data and Simulations
+
+Everything was measured on a Copal aarch64 guest under UTM (Alpine 3.24.1, kernel 6.18.50-0-virt, 4 CPUs), with the prototype in Python 3.14.7, OpenSSH 10.3p1 for signing with throwaway Ed25519 keys, ffmpeg 8.1.2 test sources in MPEG-TS, mpv 0.41.0, VLC 3.0.23 and curl 8.22.0 as clients, and a socat pty pair at 115200 baud as the serial line. The code was given 2,000 random codewords within its bound and 1,000 beyond it. Random payloads of 20 MB, 4 MB and 500 KB were recorded, played with -o and compared with cmp, with timings. A 20-second live stream was captured while another process followed it from four seconds in. Copies of a signed capture were damaged in seven ways, then played and verified against the signer's and a stranger's allowed signers. The armor was sent through the pty, and through a noise script that dropped lines, flipped bits and injected a kernel message every 50 lines.
+
+| Test | Result |
+|---|---|
+| 20 MB random, recorded and played with -o | 1.2242 of the payload; record 2.98 s (6.7 MB/s); play 0.16 s, identical |
+| 20 s live MPEG-TS, played while captured | follow.ts and out.ts identical to ref.ts; --paced 19.48 s |
+| Bit errors 3e-3, 500 KB capture | identical; 52 header and 14,714 body bytes corrected |
+| Bit errors 1e-2, 500 KB capture | nothing; exit 1; 31 data records lost |
+| Two data records wiped in one group | 3,868,928 bytes; exit 1 |
+| Record 11 re-encoded with byte 1000 changed | 4,000,000 bytes; exit 1; 1 checkpoint bad |
+| Armor over the pty at 115200 baud | 11,471 bytes a second against 11,520; 4,500 payload bytes a second |
+| 5 % and 8 % of lines dropped | identical, exit 0; 69,748 of 78,020, exit 1 |
+
+!html(copal-static-stream/form/data.html)
+
+Fig. T1 is not a simulation: it is a replay of the ratios in Table V-B, drawn against the designed 1.215 = (1 + 32/223) × (1 + 1/16) of Section III-D. Fig. T2 is a simulation, computed from the relation behind Section VI's cliff: a byte of eight bits is wrong with probability q = 1 − (1 − p) to the eighth power, where p is the bit error rate, so a 255-byte codeword expects 255 × q wrong bytes, against the 16 errors RS(255,223) corrects. At p = 0.01 that is 19.7, the "about 20" of Section VI; at the rates the captures survived, 3e-3 and below, it is 6.1 or fewer. It is an average over codewords, not a count of any one of them.
+
+<!-- /form:data -->
 
 ## References
 

@@ -1,0 +1,3023 @@
+{
+ "name": "copal-staticstream-project",
+ "category": "copal",
+ "series_title": "One Workspace for Streams",
+ "one_line": "How Static Stream's Python prototype and the ytq download queue became one Rust crate with no outside dependencies, held byte for byte to the prototype, with a terminal Workspace named after NeXTSTEP and Smalltalk.",
+ "prereqs": [
+  "copal-ytq-clipboard",
+  "copal-static-stream"
+ ],
+ "keywords": [
+  "staticstream",
+  "Static Stream",
+  "ytq",
+  "Rust",
+  "no external crates",
+  "Reed–Solomon",
+  "NeXTSTEP Workspace",
+  "crosscheck"
+ ],
+ "tldr": "Static Stream and ytq became one Rust crate, staticstream, with no external dependencies: its sstr agrees with the Python prototype on all 44 comparisons and repairs a damaged capture 14.5× faster, ytq moved into it, and a second parity row rebuilds two lost records of a group. Only the runs on a Pi 2B and an x86_64 VM are not done.",
+ "question": "Should Static Stream become its own Rust project, joined with ytq, and what should it be called, made of and built with?",
+ "summary": "Static Stream was a Python prototype, and ytq a Python download queue with a curses window. Before proposing anything, the report measured what the choice rests on: a line-for-line Rust port of the inner code encoded 105–120 MB/s against Python's 7.0 MB/s, in a 438,592-byte binary; yt-dlp piped straight into a capture chose a Matroska file, and a format that was not offered left a 3,840-byte empty capture that record accepted; an MP4 downloaded as ytq does and then recorded came back byte-identical; and staticstream was free on crates.io. The proposal: one repository with no external crates, as orrery and ascitty, because copal-build compiles on nodes that never reach the internet; a Makefile as the front door; and phases that each end in a test. Phase 1's Rust sstr agrees with the prototype on all 44 comparisons, and records 5.9×, repairs 14.5× and armors 2.6× faster; Python still wins on an undamaged play and verify (0.6×), where it hands SHA-256 to C. Phase 2 moved ytq into Rust and retired the Python one, with 293 comparisons agreeing, and the five crates became four modules of one crate. Phase 3's sstr-workspace was held to things outside the program, and make check reached 356. Phase 4's version 1 adds a second parity row, rebuilds two lost records of a group where version 0 loses both, costs 1.0552 to 1.0721 of version 0 against a designed 1.0588, and is still read by the version 0 prototype. Phase 5 made every download say what it is; make check is 382. No binary has yet run on a Pi 2B or an x86_64 VM.",
+ "passes": [
+  {
+   "text": "Imagine a toy box for videos. One helper fetches videos from the internet and lines them up. Another helper wraps each video in a special tape that can mend itself when it gets scratched. Both helpers were written in a slow language. The idea was to make them one helper, written again in a faster language. The new helper had to do exactly what the old one did, so the two were tested side by side, again and again, until nobody could tell them apart, and the new one was much quicker at mending. Then a window was made for looking into the box, with names borrowed from old, well-loved computers: a browser to walk through the folders, an inspector to look closely, and a shelf to keep things for later.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two helpers become one",
+     "caption": "The big picture: one helper fetches videos, another wraps them in a tape that mends itself, and the two become one faster helper.",
+     "panels": [
+      {
+       "icon": "globe",
+       "label": "Videos from the internet"
+      },
+      {
+       "icon": "queue",
+       "label": "One helper lines them up"
+      },
+      {
+       "icon": "shield",
+       "label": "One wraps them to mend"
+      },
+      {
+       "icon": "gear",
+       "label": "Now one faster helper"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Old and new, side by side",
+     "caption": "A second picture: the new helper is tested against the old one until nobody can tell them apart, and then the old one retires.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "The old helper, slow"
+      },
+      {
+       "icon": "robot",
+       "label": "The new helper, fast"
+      },
+      {
+       "icon": "scale",
+       "label": "Same answers, every time"
+      },
+      {
+       "icon": "check",
+       "label": "The old one retires"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Copal had two Python programs: ytq, a download queue with a curses window, and copal-sstr.py, the prototype of Static Stream, a file format that records like tape and repairs damage. The report asked whether they should become one Rust project, staticstream, and measured first: a Rust port of the inner encoder ran at 105 to 120 MB/s against Python's 7.0; the name was free on crates.io; and a pipe from yt-dlp changed the format it picked, so ytq downloads to a file and then records it. The project takes no crates from outside, as orrery and ascitty do, because Copal's nodes build offline. It was built in phases, each ending in a test: the Rust sstr agreed with the prototype on all 44 comparisons; ytq moved into Rust; a terminal Workspace was drawn; and a second parity row was added. Only the runs on a Pi 2B and an x86_64 VM remain.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses staticstream, and for what",
+     "caption": "UML use cases, the outside: a person at the terminal, the Mac, yt-dlp and copal-build, and what each uses staticstream for.",
+     "system": "staticstream",
+     "actors": [
+      {
+       "id": "person",
+       "label": "Person at the terminal",
+       "side": "left"
+      },
+      {
+       "id": "mac",
+       "label": "The Mac",
+       "side": "left"
+      },
+      {
+       "id": "ytdlp",
+       "label": "yt-dlp",
+       "side": "right"
+      },
+      {
+       "id": "build",
+       "label": "copal-build",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "q",
+       "label": "Queue a download"
+      },
+      {
+       "id": "w",
+       "label": "Browse the Workspace"
+      },
+      {
+       "id": "p",
+       "label": "Play, serve, verify"
+      },
+      {
+       "id": "a",
+       "label": "Archive as a capture"
+      },
+      {
+       "id": "b",
+       "label": "Build on every node"
+      }
+     ],
+     "links": [
+      [
+       "person",
+       "q"
+      ],
+      [
+       "person",
+       "w"
+      ],
+      [
+       "person",
+       "p"
+      ],
+      [
+       "mac",
+       "p"
+      ],
+      [
+       "ytdlp",
+       "a"
+      ],
+      [
+       "build",
+       "b"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The phases, each ending in a test",
+     "caption": "UML activity, one level in: measure first, then each phase ends in a test, and only a passing test lets the next phase begin.",
+     "steps": [
+      {
+       "id": "m",
+       "label": "Measure first",
+       "kind": "start"
+      },
+      {
+       "id": "p0",
+       "label": "Phase 0: repository",
+       "kind": "action"
+      },
+      {
+       "id": "p1",
+       "label": "Phase 1: sstr in Rust",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "44 of 44 agree?",
+       "kind": "decision"
+      },
+      {
+       "id": "p2",
+       "label": "Phase 2: ytq in Rust",
+       "kind": "action"
+      },
+      {
+       "id": "p3",
+       "label": "Phase 3: Workspace",
+       "kind": "action"
+      },
+      {
+       "id": "p4",
+       "label": "Phase 4: version 1, dist",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Hardware runs left",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "m",
+       "to": "p0"
+      },
+      {
+       "from": "p0",
+       "to": "p1"
+      },
+      {
+       "from": "p1",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "p1",
+       "label": "no: fix"
+      },
+      {
+       "from": "d",
+       "to": "p2",
+       "label": "yes"
+      },
+      {
+       "from": "p2",
+       "to": "p3"
+      },
+      {
+       "from": "p3",
+       "to": "p4"
+      },
+      {
+       "from": "p4",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "ytq has yt-dlp write a file, records it, and removes the MP4 only after sstr verify passes. The inner code is RS(255,223): every 223 bytes gain 32 parity bytes, so 20 MB became 22,869,984 bytes, and a codeword is corrected while 2e + f ≤ 32, where e counts errors at unknown places and f erasures at known ones. The outer code reads a group's bodies as columns: version 0 keeps one row, P[j], the XOR of every body's byte j; version 1 adds Q[j], the XOR of g to the power i times bodyᵢ[j] in GF(256), where i is a record's place in the group and g a constant of the field, so two lost records can be rebuilt. Its designed cost is 1.2864 ÷ 1.2150 = 1.0588 of version 0, measured at 1.0552 to 1.0721. The speedup is S = a ÷ b, where a is the prototype's time and b the Rust time: for repair, 24.739 s ÷ 1.706 s = 14.5.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "One crate: four modules, three binaries",
+     "caption": "UML components, two levels in: the format, armor, ytq and Workspace modules, the binaries they make, and yt-dlp driven as a subprocess.",
+     "parts": [
+      {
+       "id": "fmt",
+       "label": "format",
+       "sub": "RS(255,223), P and Q"
+      },
+      {
+       "id": "tty",
+       "label": "tty",
+       "sub": "the armor"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq module",
+       "sub": "queue, runner"
+      },
+      {
+       "id": "ws",
+       "label": "workspace",
+       "sub": "Browser, Inspector"
+      },
+      {
+       "id": "bin",
+       "label": "Three binaries",
+       "sub": "sstr, ytq, workspace"
+      },
+      {
+       "id": "dl",
+       "label": "yt-dlp",
+       "sub": "a subprocess"
+      }
+     ],
+     "links": [
+      {
+       "from": "tty",
+       "to": "fmt",
+       "label": "armors"
+      },
+      {
+       "from": "ytq",
+       "to": "fmt",
+       "label": "records"
+      },
+      {
+       "from": "ws",
+       "to": "fmt",
+       "label": "verifies"
+      },
+      {
+       "from": "ws",
+       "to": "ytq",
+       "label": "Queue"
+      },
+      {
+       "from": "ytq",
+       "to": "dl",
+       "label": "drives"
+      },
+      {
+       "from": "fmt",
+       "to": "bin",
+       "label": "builds"
+      }
+     ],
+     "system": "staticstream",
+     "formulas": [
+      [
+       "2e + f ≤ 32",
+       "a codeword's errors e and erasures f, corrected"
+      ],
+      [
+       "Q[j] = XOR of g^i · body_i[j]",
+       "version 1's second row, in GF(256)"
+      ],
+      [
+       "S = 24.739 s ÷ 1.706 s = 14.5",
+       "repair: the prototype's time over Rust's"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "A download archived, in order",
+     "caption": "UML sequence, the innermost level: ytq has yt-dlp write a file, records and verifies it, and only then removes the MP4.",
+     "lifelines": [
+      {
+       "id": "ytq",
+       "label": "ytq"
+      },
+      {
+       "id": "dl",
+       "label": "yt-dlp"
+      },
+      {
+       "id": "sstr",
+       "label": "sstr"
+      },
+      {
+       "id": "dir",
+       "label": "Archive folder"
+      }
+     ],
+     "messages": [
+      {
+       "from": "ytq",
+       "to": "dl",
+       "label": "download to a file"
+      },
+      {
+       "from": "dl",
+       "to": "dir",
+       "label": "MP4 and notes"
+      },
+      {
+       "from": "dl",
+       "to": "ytq",
+       "label": "done",
+       "reply": true
+      },
+      {
+       "from": "ytq",
+       "to": "sstr",
+       "label": "record --input"
+      },
+      {
+       "from": "sstr",
+       "to": "dir",
+       "label": "write the capture"
+      },
+      {
+       "from": "ytq",
+       "to": "sstr",
+       "label": "verify"
+      },
+      {
+       "from": "sstr",
+       "to": "ytq",
+       "label": "passes",
+       "reply": true
+      },
+      {
+       "from": "ytq",
+       "to": "dir",
+       "label": "remove the MP4"
+      }
+     ],
+     "formulas": [
+      [
+       "20,000,000 + 32 × 89,687 = 22,869,984",
+       "20 MB, with 32 parity bytes for each 223"
+      ],
+      [
+       "1.2864 ÷ 1.2150 = 1.0588",
+       "version 1's designed cost over version 0"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "What was measured, and how. On the Alpine aarch64 guest, with cargo and rustc 1.96.1, the Python rs_parity() was timed on 20 MB of random data, and a line-for-line Rust port of the inner encoder, built for release with LTO, ran twice on 20 MB of generated data. yt-dlp was run three ways on one video, and each capture was played back and probed. After phase 1, eight tasks were timed with the Python prototype and the Rust sstr on the same files and the same machine, the median of three runs each, beside the 44 comparisons of the acceptance test. In phase 4, version 1's size against version 0's was measured on 4 MiB at three chunk sizes, with groups full.",
+  "table": {
+   "head": [
+    "Task",
+    "Python prototype",
+    "Rust sstr",
+    "Speedup"
+   ],
+   "rows": [
+    [
+     "repair: play 20 MB with bit errors at 1e-4",
+     "24.739 s",
+     "1.706 s",
+     "14.5×"
+    ],
+    [
+     "record 20 MB",
+     "3.290 s",
+     "0.558 s",
+     "5.9×"
+    ],
+    [
+     "record 20 MB, signed",
+     "3.321 s",
+     "0.567 s",
+     "5.9×"
+    ],
+    [
+     "armor a 20 MB capture",
+     "1.274 s",
+     "0.482 s",
+     "2.6×"
+    ],
+    [
+     "record copal-prep.sh with --deflate",
+     "0.210 s",
+     "0.092 s",
+     "2.3×"
+    ],
+    [
+     "recv a 20 MB capture from armor",
+     "1.506 s",
+     "0.927 s",
+     "1.6×"
+    ],
+    [
+     "play 20 MB, undamaged",
+     "0.180 s",
+     "0.292 s",
+     "0.6×"
+    ],
+    [
+     "verify 20 MB, undamaged",
+     "0.179 s",
+     "0.300 s",
+     "0.6×"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Rust over Python, task by task",
+    "caption": "Test data: how many times faster the Rust sstr ran than the Python prototype on each task, with a line where the two are equal.",
+    "unit": "×",
+    "bars": [
+     {
+      "label": "Repair 20 MB",
+      "value": 14.5
+     },
+     {
+      "label": "Record 20 MB",
+      "value": 5.9
+     },
+     {
+      "label": "Record, signed",
+      "value": 5.9
+     },
+     {
+      "label": "Armor 20 MB",
+      "value": 2.6
+     },
+     {
+      "label": "Record, deflated",
+      "value": 2.3
+     },
+     {
+      "label": "recv from armor",
+      "value": 1.6
+     },
+     {
+      "label": "Play, undamaged",
+      "value": 0.6
+     },
+     {
+      "label": "Verify, undamaged",
+      "value": 0.6
+     }
+    ],
+    "ref": {
+     "value": 1,
+     "label": "as fast as Python"
+    }
+   },
+   {
+    "kind": "line",
+    "title": "Size over payload, by chunk size",
+    "caption": "Test data: the size of a capture over its payload at version 0 and version 1, on four mebibytes with groups full, at three chunk sizes.",
+    "x_label": "chunk size, KiB",
+    "y_label": "size ÷ payload",
+    "series": [
+     {
+      "label": "version 0",
+      "points": [
+       [
+        4,
+        1.3123
+       ],
+       [
+        16,
+        1.2439
+       ],
+       [
+        64,
+        1.2394
+       ]
+      ]
+     },
+     {
+      "label": "version 1",
+      "points": [
+       [
+        4,
+        1.3847
+       ],
+       [
+        16,
+        1.3198
+       ],
+       [
+        64,
+        1.3287
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the measured speedups in the table above, with a reference line at 1, where Rust and Python take the same time. Fig. T2 is a replay of the measured sizes in Section IX-A, with chunks of 4, 16 and 64 KiB: version 1 sits above version 0 by 1.0552, 1.0610 and 1.0721, which bracket the designed 1.2864 ÷ 1.2150 = 1.0588. No model was run forward."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Seven objectives, the first four",
+     "caption": "The big picture: decide on the project, link it with ytq, describe one terminal interface, and borrow its words from NeXTSTEP and Smalltalk.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Decide: its own Rust project?"
+      },
+      {
+       "icon": "queue",
+       "label": "Link it with ytq"
+      },
+      {
+       "icon": "terminal",
+       "label": "One terminal interface"
+      },
+      {
+       "icon": "book",
+       "label": "NeXTSTEP and Smalltalk words"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "And the last three",
+     "caption": "Build for several architectures, put a Makefile in front of cargo, and measure what the decisions rest on, keeping the scope small.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Several architectures"
+      },
+      {
+       "icon": "gear",
+       "label": "A Makefile over cargo"
+      },
+      {
+       "icon": "chart",
+       "label": "Measure what decides it"
+      },
+      {
+       "icon": "target",
+       "label": "Scope kept comprehensible"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Background",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five things to know first",
+     "caption": "The background in five parts: ytq and the format as they are, the sibling projects' rules, the old words, the crates and yt-dlp.",
+     "panels": [
+      {
+       "icon": "queue",
+       "label": "ytq and the prototype"
+      },
+      {
+       "icon": "gear",
+       "label": "The siblings' conventions"
+      },
+      {
+       "icon": "book",
+       "label": "NeXTSTEP and Smalltalk"
+      },
+      {
+       "icon": "box",
+       "label": "Rust's crates and costs"
+      },
+      {
+       "icon": "film",
+       "label": "yt-dlp's two ways out"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Copal before staticstream",
+     "caption": "UML use cases, the outside: what a person and copal-build did with Copal before this project, each with its own program.",
+     "system": "Copal today",
+     "actors": [
+      {
+       "id": "person",
+       "label": "Person at the guest",
+       "side": "left"
+      },
+      {
+       "id": "build",
+       "label": "copal-build",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "q",
+       "label": "Queue a video: ytq"
+      },
+      {
+       "id": "r",
+       "label": "Record a capture"
+      },
+      {
+       "id": "p",
+       "label": "Play or serve it"
+      },
+      {
+       "id": "t",
+       "label": "Choose a theme"
+      },
+      {
+       "id": "b",
+       "label": "Build a checkout"
+      }
+     ],
+     "links": [
+      [
+       "person",
+       "q"
+      ],
+      [
+       "person",
+       "r"
+      ],
+      [
+       "person",
+       "p"
+      ],
+      [
+       "person",
+       "t"
+      ],
+      [
+       "build",
+       "b"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What exists in Copal today",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "ytq's files, today",
+     "caption": "UML components: ytq's settings and autostart switch, its shared queue and the locks that guard it, and what a download leaves.",
+     "parts": [
+      {
+       "id": "cfg",
+       "label": "Settings",
+       "sub": "KEY=VALUE lines"
+      },
+      {
+       "id": "auto",
+       "label": "Autostart",
+       "sub": "an empty file"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq",
+       "sub": "one Python file"
+      },
+      {
+       "id": "q",
+       "label": "The queue",
+       "sub": "12 entries here"
+      },
+      {
+       "id": "lock",
+       "label": "Two locks",
+       "sub": "queue and run"
+      },
+      {
+       "id": "out",
+       "label": "A download",
+       "sub": "MP4 and text"
+      }
+     ],
+     "links": [
+      {
+       "from": "cfg",
+       "to": "ytq",
+       "label": "settings"
+      },
+      {
+       "from": "auto",
+       "to": "ytq",
+       "label": "on"
+      },
+      {
+       "from": "ytq",
+       "to": "lock",
+       "label": "takes"
+      },
+      {
+       "from": "lock",
+       "to": "q",
+       "label": "guards"
+      },
+      {
+       "from": "ytq",
+       "to": "out",
+       "label": "leaves"
+      }
+     ],
+     "system": "ytq, in Python"
+    }
+   ]
+  },
+  {
+   "heading": "B. The conventions of the sibling projects",
+   "after": "Three conventions bear on a Rust project:",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "What copal-build does with a checkout",
+     "caption": "UML activity: copal-build goes by the checkout's shape, builds a Cargo project on the machine itself, and never modifies a tracked file.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Pull, fast-forward only",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "A Cargo manifest?",
+       "kind": "decision"
+      },
+      {
+       "id": "c",
+       "label": "cargo build",
+       "kind": "action",
+       "sub": "on the machine"
+      },
+      {
+       "id": "i",
+       "label": "Install",
+       "kind": "action",
+       "sub": "into local bin"
+      },
+      {
+       "id": "o",
+       "label": "Another shape",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Tree left clean",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "o",
+       "label": "no"
+      },
+      {
+       "from": "c",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "e"
+      },
+      {
+       "from": "o",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The vocabulary of NeXTSTEP and Smalltalk",
+   "after": "NeXT and Sun published the OpenStep",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where the words come from",
+     "caption": "UML components: Smalltalk-80's environment and Model–View–Controller carried into NeXTSTEP, specified as OpenStep, kept free as GNUstep, and lent to this Workspace.",
+     "parts": [
+      {
+       "id": "st",
+       "label": "Smalltalk-80",
+       "sub": "Blue, Orange Books"
+      },
+      {
+       "id": "mvc",
+       "label": "MVC",
+       "sub": "Reenskaug, 1978–79"
+      },
+      {
+       "id": "nx",
+       "label": "NeXTSTEP",
+       "sub": "Workspace Manager"
+      },
+      {
+       "id": "os",
+       "label": "OpenStep",
+       "sub": "October 1994"
+      },
+      {
+       "id": "ws",
+       "label": "sstr-workspace",
+       "sub": "its words"
+      },
+      {
+       "id": "gs",
+       "label": "GNUstep",
+       "sub": "GWorkspace"
+      }
+     ],
+     "links": [
+      {
+       "from": "st",
+       "to": "nx",
+       "label": "ideas"
+      },
+      {
+       "from": "mvc",
+       "to": "nx",
+       "label": "ideas"
+      },
+      {
+       "from": "nx",
+       "to": "os",
+       "label": "specified"
+      },
+      {
+       "from": "nx",
+       "to": "ws",
+       "label": "words"
+      },
+      {
+       "from": "os",
+       "to": "gs",
+       "label": "free"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The Rust ecosystem, and what it would cost",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the crates would bring",
+     "caption": "The crates a Rust project would reach for: a terminal toolkit that is active, an error-correcting code last released in 2018, and two build tools.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "ratatui: active"
+      },
+      {
+       "icon": "cross",
+       "label": "Correcting errors: 2018"
+      },
+      {
+       "icon": "gear",
+       "label": "cargo-make: January 2025"
+      },
+      {
+       "icon": "box",
+       "label": "cross: needs Docker"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. yt-dlp's two ways out",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "yt-dlp's two ways out",
+     "caption": "UML activity: yt-dlp hands its output to a pipe, preferring a file that needs no merge, or runs a command on the finished file.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "yt-dlp runs",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Which way out?",
+       "kind": "decision"
+      },
+      {
+       "id": "p",
+       "label": "A pipe, one file",
+       "kind": "action"
+      },
+      {
+       "id": "x",
+       "label": "A command on the file",
+       "kind": "action",
+       "sub": "after the move"
+      },
+      {
+       "id": "e",
+       "label": "Handed over",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "p",
+       "label": "pipe"
+      },
+      {
+       "from": "d",
+       "to": "x",
+       "label": "file"
+      },
+      {
+       "from": "p",
+       "to": "e"
+      },
+      {
+       "from": "x",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "after": "7. **The literature.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The method, in seven steps",
+     "caption": "UML activity: read the conventions, record the machine, read ytq, query the names, time Rust against Python, try yt-dlp three ways, check the sources.",
+     "steps": [
+      {
+       "id": "a",
+       "label": "Read the conventions",
+       "kind": "start"
+      },
+      {
+       "id": "b",
+       "label": "Record the machine",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Read ytq's settings",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Query the names",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Time Rust and Python",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "yt-dlp, three paths",
+       "kind": "action"
+      },
+      {
+       "id": "g",
+       "label": "Check the sources",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e"
+      },
+      {
+       "from": "e",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "g"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Three paths into a capture",
+     "caption": "UML sequence: the same video taken three ways into a capture, each played back and probed, and the third compared byte for byte.",
+     "lifelines": [
+      {
+       "id": "dl",
+       "label": "yt-dlp"
+      },
+      {
+       "id": "rec",
+       "label": "record"
+      },
+      {
+       "id": "probe",
+       "label": "Play and probe"
+      },
+      {
+       "id": "cmp",
+       "label": "cmp"
+      }
+     ],
+     "messages": [
+      {
+       "from": "dl",
+       "to": "rec",
+       "label": "(a) format 18, piped"
+      },
+      {
+       "from": "dl",
+       "to": "rec",
+       "label": "(b) default, piped"
+      },
+      {
+       "from": "dl",
+       "to": "rec",
+       "label": "(c) a file, then input"
+      },
+      {
+       "from": "rec",
+       "to": "probe",
+       "label": "play each back"
+      },
+      {
+       "from": "probe",
+       "to": "cmp",
+       "label": "(c) against the MP4"
+      },
+      {
+       "from": "cmp",
+       "to": "probe",
+       "label": "identical",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four results",
+     "caption": "The results in four parts: the build machine, the name, Rust against Python on the inner code, and yt-dlp into a capture.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "Rust from Alpine, no rustup"
+      },
+      {
+       "icon": "search",
+       "label": "staticstream is free"
+      },
+      {
+       "icon": "lightning",
+       "label": "Rust: 105 to 120 MB/s"
+      },
+      {
+       "icon": "film",
+       "label": "A pipe changes the format"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "What the three paths left, in bytes",
+     "caption": "Test data: the empty capture path a left, the Matroska file path b played back, and path c's MP4 and its capture.",
+     "unit": "bytes",
+     "bars": [
+      {
+       "label": "(a) empty capture",
+       "value": 3840
+      },
+      {
+       "label": "(b) played back",
+       "value": 474467
+      },
+      {
+       "label": "(c) the MP4",
+       "value": 533932
+      },
+      {
+       "label": "(c) its capture",
+       "value": 692231
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The build machine",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The build machine",
+     "caption": "UML components: Alpine's cargo and rustc with the standard library for their own target only, crates.io reachable, and the cross tools not installed.",
+     "parts": [
+      {
+       "id": "cargo",
+       "label": "cargo 1.96.1",
+       "sub": "Alpine's package"
+      },
+      {
+       "id": "rustc",
+       "label": "rustc 1.96.1",
+       "sub": "no rustup"
+      },
+      {
+       "id": "std",
+       "label": "Standard library",
+       "sub": "own target only"
+      },
+      {
+       "id": "crates",
+       "label": "crates.io",
+       "sub": "reachable"
+      },
+      {
+       "id": "apk",
+       "label": "Alpine repositories",
+       "sub": "make, zigbuild"
+      },
+      {
+       "id": "zig",
+       "label": "zig 0.16.0",
+       "sub": "installed"
+      }
+     ],
+     "links": [
+      {
+       "from": "cargo",
+       "to": "rustc",
+       "label": "builds"
+      },
+      {
+       "from": "rustc",
+       "to": "std",
+       "label": "links"
+      },
+      {
+       "from": "cargo",
+       "to": "crates",
+       "label": "search"
+      },
+      {
+       "from": "apk",
+       "to": "zig",
+       "label": "zigbuild would use"
+      }
+     ],
+     "system": "The guest, aarch64"
+    }
+   ]
+  },
+  {
+   "heading": "B. The name",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Which names are free",
+     "caption": "The names checked on crates.io and GitHub: two are taken, staticstream is free as a crate, and its GitHub account is someone else's.",
+     "panels": [
+      {
+       "icon": "cross",
+       "label": "sstr: taken"
+      },
+      {
+       "icon": "cross",
+       "label": "staticstr: taken"
+      },
+      {
+       "icon": "check",
+       "label": "staticstream: a free crate"
+      },
+      {
+       "icon": "person",
+       "label": "The GitHub account: another's"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Rust against Python, the inner code",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Twenty megabytes through the inner code",
+     "caption": "Test data: the seconds the Python encoder and two runs of the Rust port took to encode twenty megabytes.",
+     "unit": "s",
+     "bars": [
+      {
+       "label": "Python",
+       "value": 2.86,
+       "note": "7.0 MB/s"
+      },
+      {
+       "label": "Rust, run 1",
+       "value": 0.191,
+       "note": "105 MB/s"
+      },
+      {
+       "label": "Rust, run 2",
+       "value": 0.167,
+       "note": "120 MB/s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. yt-dlp into a capture",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "One video, three paths",
+     "caption": "UML activity: the same video by three paths: a format not offered, the default through a pipe, and the MP4 file recorded afterward.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Me at the zoo",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Which path?",
+       "kind": "decision"
+      },
+      {
+       "id": "a",
+       "label": "(a) format 18, piped",
+       "kind": "action",
+       "sub": "yt-dlp exit 1"
+      },
+      {
+       "id": "b",
+       "label": "(b) default, piped",
+       "kind": "action",
+       "sub": "Matroska, AV1, Opus"
+      },
+      {
+       "id": "c",
+       "label": "(c) MP4 file, recorded",
+       "kind": "action",
+       "sub": "2.72 s in all"
+      },
+      {
+       "id": "e",
+       "label": "Played back",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a",
+       "label": "a"
+      },
+      {
+       "from": "d",
+       "to": "b",
+       "label": "b"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "c"
+      },
+      {
+       "from": "a",
+       "to": "e",
+       "label": "no payload"
+      },
+      {
+       "from": "b",
+       "to": "e",
+       "label": "recorded"
+      },
+      {
+       "from": "c",
+       "to": "e",
+       "label": "identical"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Proposal",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The proposal's parts",
+     "caption": "UML components: one crate built by cargo behind a Makefile, the three programs it builds, and a release of static binaries.",
+     "parts": [
+      {
+       "id": "mk",
+       "label": "Makefile",
+       "sub": "the front door"
+      },
+      {
+       "id": "crate",
+       "label": "One crate",
+       "sub": "no dependencies"
+      },
+      {
+       "id": "dist",
+       "label": "make dist",
+       "sub": "static binaries"
+      },
+      {
+       "id": "sstr",
+       "label": "sstr",
+       "sub": "record and play"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq",
+       "sub": "archives captures"
+      },
+      {
+       "id": "ws",
+       "label": "Workspace",
+       "sub": "NeXT terms"
+      }
+     ],
+     "links": [
+      {
+       "from": "mk",
+       "to": "crate",
+       "label": "cargo"
+      },
+      {
+       "from": "mk",
+       "to": "dist",
+       "label": "release"
+      },
+      {
+       "from": "crate",
+       "to": "sstr",
+       "label": "builds"
+      },
+      {
+       "from": "crate",
+       "to": "ytq",
+       "label": "builds"
+      },
+      {
+       "from": "crate",
+       "to": "ws",
+       "label": "builds"
+      }
+     ],
+     "system": "staticstream"
+    },
+    {
+     "kind": "story",
+     "title": "The proposal, in five strokes",
+     "caption": "The proposal in five strokes: one crate with no crates, a Workspace in NeXT terms, ytq archiving by default, five targets, and phases each tested.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "One crate, no crates"
+      },
+      {
+       "icon": "terminal",
+       "label": "A Workspace in NeXT terms"
+      },
+      {
+       "icon": "queue",
+       "label": "ytq archives by default"
+      },
+      {
+       "icon": "cpu",
+       "label": "Five targets, static"
+      },
+      {
+       "icon": "list",
+       "label": "Phases, each tested"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. One project, one crate, no external dependencies",
+   "after": "├─ Cargo.toml",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "One crate, four modules",
+     "caption": "UML components: the four modules kept from the five crates, and the three binaries the one package builds.",
+     "parts": [
+      {
+       "id": "fmt",
+       "label": "format",
+       "sub": "RS and parity"
+      },
+      {
+       "id": "tty",
+       "label": "tty",
+       "sub": "the armor"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq module",
+       "sub": "queue and runner"
+      },
+      {
+       "id": "ws",
+       "label": "workspace",
+       "sub": "the Workspace"
+      },
+      {
+       "id": "b1",
+       "label": "sstr",
+       "sub": "record and play"
+      },
+      {
+       "id": "b2",
+       "label": "ytq binary",
+       "sub": "the queue"
+      },
+      {
+       "id": "b3",
+       "label": "sstr-workspace",
+       "sub": "the Workspace"
+      }
+     ],
+     "links": [
+      {
+       "from": "fmt",
+       "to": "b1"
+      },
+      {
+       "from": "tty",
+       "to": "b1"
+      },
+      {
+       "from": "ytq",
+       "to": "b2"
+      },
+      {
+       "from": "ws",
+       "to": "b3"
+      }
+     ],
+     "system": "staticstream"
+    }
+   ]
+  },
+  {
+   "heading": "B. The Workspace, in NeXT and Smalltalk terms",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "The Workspace's words",
+     "caption": "UML use cases: what a person does in the Workspace, each borrowed from NeXTSTEP or Smalltalk, and the log ytq writes into it.",
+     "system": "sstr-workspace",
+     "actors": [
+      {
+       "id": "person",
+       "label": "Person",
+       "side": "left"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "br",
+       "label": "Browse folders"
+      },
+      {
+       "id": "sh",
+       "label": "Keep on the Shelf"
+      },
+      {
+       "id": "in",
+       "label": "Inspect a capture"
+      },
+      {
+       "id": "tr",
+       "label": "Follow the Transcript"
+      },
+      {
+       "id": "sv",
+       "label": "Send a Service"
+      },
+      {
+       "id": "qu",
+       "label": "Retry or Forget"
+      }
+     ],
+     "links": [
+      [
+       "person",
+       "br"
+      ],
+      [
+       "person",
+       "sh"
+      ],
+      [
+       "person",
+       "in"
+      ],
+      [
+       "person",
+       "sv"
+      ],
+      [
+       "person",
+       "qu"
+      ],
+      [
+       "ytq",
+       "tr"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The link with ytq",
+   "after": "| `both` | all three |",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "What a finished download leaves",
+     "caption": "UML activity: the output setting decides; for a capture, the MP4 is removed only after verify passes.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Download finished",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Output setting?",
+       "kind": "decision"
+      },
+      {
+       "id": "r",
+       "label": "Record a capture",
+       "kind": "action"
+      },
+      {
+       "id": "v",
+       "label": "Verify passes?",
+       "kind": "decision"
+      },
+      {
+       "id": "rm",
+       "label": "Remove the MP4",
+       "kind": "action"
+      },
+      {
+       "id": "m",
+       "label": "Keep MP4 and notes",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Archive folder",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "sstr"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "label": "mp4"
+      },
+      {
+       "from": "r",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "rm",
+       "label": "yes"
+      },
+      {
+       "from": "v",
+       "to": "e",
+       "label": "no: keep"
+      },
+      {
+       "from": "rm",
+       "to": "e"
+      },
+      {
+       "from": "m",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. One configuration",
+   "after": "| `FORMAT`, `SUBS`",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "One configuration, three readers",
+     "caption": "UML components: Copal's media configuration read first, ytq's own next, the command line last, by ytq, sstr and the Workspace.",
+     "parts": [
+      {
+       "id": "media",
+       "label": "Media configuration",
+       "sub": "Copal's, read first"
+      },
+      {
+       "id": "own",
+       "label": "ytq's own",
+       "sub": "its DIR still wins"
+      },
+      {
+       "id": "cli",
+       "label": "Command line",
+       "sub": "overrides all"
+      },
+      {
+       "id": "ytq",
+       "label": "ytq"
+      },
+      {
+       "id": "sstr",
+       "label": "sstr"
+      },
+      {
+       "id": "ws",
+       "label": "Workspace"
+      }
+     ],
+     "links": [
+      {
+       "from": "media",
+       "to": "ytq",
+       "label": "first"
+      },
+      {
+       "from": "own",
+       "to": "ytq",
+       "label": "then"
+      },
+      {
+       "from": "cli",
+       "to": "ytq",
+       "label": "last"
+      },
+      {
+       "from": "media",
+       "to": "sstr"
+      },
+      {
+       "from": "media",
+       "to": "ws"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Architectures",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five targets",
+     "caption": "The five targets: Copal's 64-bit ARM machines, the Pi 2B, the x86_64 virtual machine, the Mac, and Windows as an option.",
+     "panels": [
+      {
+       "icon": "cpu",
+       "label": "64-bit ARM: Pi 3, UTM"
+      },
+      {
+       "icon": "cpu",
+       "label": "32-bit ARM: the Pi 2B"
+      },
+      {
+       "icon": "server",
+       "label": "x86_64: the VM"
+      },
+      {
+       "icon": "laptop",
+       "label": "The Mac"
+      },
+      {
+       "icon": "computer",
+       "label": "Windows: optional"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. What the format library must do first",
+   "after": "*As built.* Version 1 keeps the parity",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A group's records, under damage",
+     "caption": "UML states: one lost record is rebuilt by the first row at either version; two lost records are rebuilt only by version 1's second row.",
+     "states": [
+      {
+       "id": "ok",
+       "label": "All records",
+       "initial": true
+      },
+      {
+       "id": "one",
+       "label": "One lost"
+      },
+      {
+       "id": "two",
+       "label": "Two lost"
+      },
+      {
+       "id": "fix",
+       "label": "Rebuilt"
+      },
+      {
+       "id": "gone",
+       "label": "Lost for good",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "ok",
+       "to": "one",
+       "label": "damage"
+      },
+      {
+       "from": "one",
+       "to": "two",
+       "label": "damage"
+      },
+      {
+       "from": "one",
+       "to": "fix",
+       "label": "P row"
+      },
+      {
+       "from": "two",
+       "to": "fix",
+       "label": "P and Q: version 1"
+      },
+      {
+       "from": "two",
+       "to": "gone",
+       "label": "version 0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. The Makefile, and where cargo-make fits",
+   "after": "`tools/dist.sh` builds this machine's",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "What make dist does",
+     "caption": "UML activity: make dist passes check, builds this machine with cargo alone, then builds each other target or names what is missing.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "make dist",
+       "kind": "start"
+      },
+      {
+       "id": "c",
+       "label": "make check",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "Build this machine",
+       "kind": "action",
+       "sub": "plain cargo"
+      },
+      {
+       "id": "d",
+       "label": "Tools for a target?",
+       "kind": "decision"
+      },
+      {
+       "id": "z",
+       "label": "cargo zigbuild",
+       "kind": "action"
+      },
+      {
+       "id": "m",
+       "label": "Name what is missing",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "The manifest",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "z",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "label": "no"
+      },
+      {
+       "from": "z",
+       "to": "e"
+      },
+      {
+       "from": "m",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H. The order to build it in",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "What make check runs, phase by phase",
+     "caption": "Test data: the comparisons and checks make check runs after phases 1, 2, 3 and 5, unit tests not counted.",
+     "unit": "checks",
+     "bars": [
+      {
+       "label": "Phase 1",
+       "value": 44,
+       "note": "the crosscheck"
+      },
+      {
+       "label": "Phase 2",
+       "value": 293
+      },
+      {
+       "label": "Phase 3",
+       "value": 356
+      },
+      {
+       "label": "After phase 5",
+       "value": 382,
+       "note": "unchanged"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four answers",
+     "caption": "The discussion's answers: the folders stay the structure, Rust is for the inner code, no crates keeps the fleet's offline build, and the words teach.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "The folders stay"
+      },
+      {
+       "icon": "lightning",
+       "label": "Rust for the inner code"
+      },
+      {
+       "icon": "plug",
+       "label": "No crates: builds offline"
+      },
+      {
+       "icon": "book",
+       "label": "Words that teach"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "ytq's move into Rust, made safe",
+     "caption": "UML states: the Python ytq stays on the path while both share one queue, until phase 2's test passes and the Rust ytq is built.",
+     "states": [
+      {
+       "id": "py",
+       "label": "Python ytq on PATH",
+       "initial": true
+      },
+      {
+       "id": "both",
+       "label": "Both on one queue"
+      },
+      {
+       "id": "rs",
+       "label": "Rust ytq on PATH"
+      },
+      {
+       "id": "ret",
+       "label": "Python frozen",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "py",
+       "to": "both",
+       "label": "added"
+      },
+      {
+       "from": "both",
+       "to": "rs",
+       "label": "test"
+      },
+      {
+       "from": "rs",
+       "to": "ret",
+       "label": "retired"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Phase 1, as built",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Phase 1's parts, and the check over them",
+     "caption": "UML components: the format library and the armor under the sstr command, and the crosscheck that runs it and the prototype on the same files.",
+     "parts": [
+      {
+       "id": "fmt",
+       "label": "Format library",
+       "sub": "writer and reader"
+      },
+      {
+       "id": "tty",
+       "label": "The armor",
+       "sub": "lines and erasures"
+      },
+      {
+       "id": "sstr",
+       "label": "sstr",
+       "sub": "every verb"
+      },
+      {
+       "id": "py",
+       "label": "The prototype",
+       "sub": "Python, version 0"
+      },
+      {
+       "id": "cc",
+       "label": "make crosscheck",
+       "sub": "44 comparisons"
+      }
+     ],
+     "links": [
+      {
+       "from": "fmt",
+       "to": "sstr"
+      },
+      {
+       "from": "tty",
+       "to": "sstr"
+      },
+      {
+       "from": "cc",
+       "to": "sstr",
+       "label": "runs"
+      },
+      {
+       "from": "cc",
+       "to": "py",
+       "label": "runs"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "Forty-four comparisons, by kind",
+     "caption": "Test data: the acceptance test's comparisons: captures written by each side, thirteen kinds of damage on each, and the armor.",
+     "unit": "comparisons",
+     "bars": [
+      {
+       "label": "Captures, both ways",
+       "value": 12
+      },
+      {
+       "label": "Damage, 13 kinds × 2",
+       "value": 26
+      },
+      {
+       "label": "Armor and recv",
+       "value": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What was built",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Written here, with no crates",
+     "caption": "Everything the prototype took from Python's library, written in the crate with no crates: the hash, the checksum, JSON and zlib.",
+     "panels": [
+      {
+       "icon": "lock",
+       "label": "SHA-256, from orrery"
+      },
+      {
+       "icon": "check",
+       "label": "CRC-32"
+      },
+      {
+       "icon": "document",
+       "label": "JSON: orrery's, plus a writer"
+      },
+      {
+       "icon": "box",
+       "label": "zlib, both ways"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. The acceptance test",
+   "after": "| armor, `recv` through a clean line",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The crosscheck",
+     "caption": "UML activity: the Rust and the Python run over the same files, everything they print, play and return is compared, and a commit passes only if all agree.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Same files",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Run the Rust sstr",
+       "kind": "action"
+      },
+      {
+       "id": "p",
+       "label": "Run the prototype",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Compare all output",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "All 44 agree?",
+       "kind": "decision"
+      },
+      {
+       "id": "f",
+       "label": "The commit fails",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "make check passes",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The speedup",
+   "after": "| decoding clean codewords",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Where Python still wins",
+     "caption": "Test data: the hashing and checksum speeds Python gets from C, against the portable Rust, and the decoding Rust already wins.",
+     "unit": "MB/s",
+     "bars": [
+      {
+       "label": "SHA-256, Python",
+       "value": 2385
+      },
+      {
+       "label": "SHA-256, Rust",
+       "value": 172,
+       "note": "169 to 172"
+      },
+      {
+       "label": "CRC-32, Python",
+       "value": 3287
+      },
+      {
+       "label": "CRC-32, Rust",
+       "value": 982,
+       "note": "862 to 982"
+      },
+      {
+       "label": "Decoding, Python",
+       "value": 273
+      },
+      {
+       "label": "Decoding, Rust",
+       "value": 348,
+       "note": "298 to 348"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Found on the way",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four things found on the way",
+     "caption": "Found on the way: a guard that refused codewords within the bound, a harness that agreed with itself, a slow armor, and a generated license.",
+     "panels": [
+      {
+       "icon": "wrench",
+       "label": "A guard removed"
+      },
+      {
+       "icon": "bug",
+       "label": "A harness agreeing with itself"
+      },
+      {
+       "icon": "clock",
+       "label": "armor: 7.0 s\nto 0.48 s"
+      },
+      {
+       "icon": "document",
+       "label": "The license merged"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Phase 3, as built",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A part with no prototype",
+     "caption": "Phases 1 and 2 were compared with the Python; there is no Python Workspace, so each part was held to something outside the program.",
+     "panels": [
+      {
+       "icon": "code",
+       "label": "Phases 1, 2: Rust against Python"
+      },
+      {
+       "icon": "cross",
+       "label": "No Python Workspace"
+      },
+      {
+       "icon": "search",
+       "label": "Held to things outside"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Phase 3, in five steps",
+     "caption": "UML activity: the five steps of phase 3, each with its own commit and its own checks.",
+     "steps": [
+      {
+       "id": "a",
+       "label": "3a: frame, Browser",
+       "kind": "start"
+      },
+      {
+       "id": "b",
+       "label": "3b: Inspector",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "3c: Transcript",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "3d: Services",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "3e: Shelf and Queue",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "make check: 356",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e"
+      },
+      {
+       "from": "e",
+       "to": "f"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. What was built",
+   "after": "| 3e | the **Shelf**",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The Workspace's panes",
+     "caption": "UML components: the Browser's selection goes to the Inspector, the Shelf's items to the Services, and every Service is said in the Transcript.",
+     "parts": [
+      {
+       "id": "br",
+       "label": "Browser",
+       "sub": "Miller columns"
+      },
+      {
+       "id": "qu",
+       "label": "Queue",
+       "sub": "ytq's queue"
+      },
+      {
+       "id": "sh",
+       "label": "Shelf",
+       "sub": "picked for later"
+      },
+      {
+       "id": "in",
+       "label": "Inspector",
+       "sub": "what verify says"
+      },
+      {
+       "id": "sv",
+       "label": "Services",
+       "sub": "one key each"
+      },
+      {
+       "id": "tr",
+       "label": "Transcript",
+       "sub": "both logs"
+      }
+     ],
+     "links": [
+      {
+       "from": "br",
+       "to": "in",
+       "label": "selection"
+      },
+      {
+       "from": "qu",
+       "to": "in",
+       "label": "an entry"
+      },
+      {
+       "from": "sh",
+       "to": "sv",
+       "label": "items"
+      },
+      {
+       "from": "sv",
+       "to": "tr",
+       "label": "the command"
+      }
+     ],
+     "system": "sstr-workspace"
+    }
+   ]
+  },
+  {
+   "heading": "B. What replaced the crosscheck",
+   "after": "| Queue | **the queue ytq leaves**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The queue, four ways",
+     "caption": "UML sequence: three Rust ways of retrying call one function; only the frozen Python window can disagree with it.",
+     "lifelines": [
+      {
+       "id": "h",
+       "label": "Harness"
+      },
+      {
+       "id": "rs",
+       "label": "One Rust function"
+      },
+      {
+       "id": "py",
+       "label": "Frozen Python ytq"
+      },
+      {
+       "id": "q",
+       "label": "The queue"
+      }
+     ],
+     "messages": [
+      {
+       "from": "h",
+       "to": "rs",
+       "label": "the Workspace"
+      },
+      {
+       "from": "h",
+       "to": "rs",
+       "label": "ytq retry"
+      },
+      {
+       "from": "h",
+       "to": "rs",
+       "label": "r in ytq's window"
+      },
+      {
+       "from": "h",
+       "to": "py",
+       "label": "r in the Python window"
+      },
+      {
+       "from": "rs",
+       "to": "q",
+       "label": "write"
+      },
+      {
+       "from": "py",
+       "to": "q",
+       "label": "write"
+      },
+      {
+       "from": "h",
+       "to": "q",
+       "label": "compare the four"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. What was found",
+   "after": "1. **Names were cut at the end**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three defects every check passed",
+     "caption": "Three defects found by reading a captured pane while every check passed: names cut at the end, a quadratic follower, and a column of clocks.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "Names cut at the end"
+      },
+      {
+       "icon": "clock",
+       "label": "A quadratic follower"
+      },
+      {
+       "icon": "list",
+       "label": "A column of clocks"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Phase 4, so far",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Phase 4's three pieces",
+     "caption": "Phase 4's three pieces: version 1 is done, make dist is done as far as one machine can take it, and the hardware runs are not done.",
+     "panels": [
+      {
+       "icon": "shield",
+       "label": "Version 1: done"
+      },
+      {
+       "icon": "box",
+       "label": "make dist: done here"
+      },
+      {
+       "icon": "cross",
+       "label": "Hardware runs: not done"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who phase 4 needs",
+     "caption": "UML use cases: this guest built version 1 and the release; the Pi 2B and the x86_64 virtual machine are needed to run the binaries.",
+     "system": "Phase 4",
+     "actors": [
+      {
+       "id": "guest",
+       "label": "This guest",
+       "side": "left"
+      },
+      {
+       "id": "pi",
+       "label": "A Pi 2B",
+       "side": "right"
+      },
+      {
+       "id": "vm",
+       "label": "An x86_64 VM",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "v1",
+       "label": "Version 1's outer code"
+      },
+      {
+       "id": "dist",
+       "label": "make dist, here"
+      },
+      {
+       "id": "run",
+       "label": "Run the binaries"
+      }
+     ],
+     "links": [
+      [
+       "guest",
+       "v1"
+      ],
+      [
+       "guest",
+       "dist"
+      ],
+      [
+       "pi",
+       "run"
+      ],
+      [
+       "vm",
+       "run"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Version 1, and what it is worth",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "A group under version 1",
+     "caption": "UML components: a group's bodies read as columns give two rows, the first row as version 0's and the second weighted in the field, so two records can be rebuilt.",
+     "parts": [
+      {
+       "id": "b",
+       "label": "The group's bodies",
+       "sub": "read as columns"
+      },
+      {
+       "id": "p",
+       "label": "P row",
+       "sub": "XOR, version 0's"
+      },
+      {
+       "id": "q",
+       "label": "Q row",
+       "sub": "weighted, GF(256)"
+      },
+      {
+       "id": "r",
+       "label": "Two rebuilt",
+       "sub": "per group"
+      }
+     ],
+     "links": [
+      {
+       "from": "b",
+       "to": "p",
+       "label": "XOR"
+      },
+      {
+       "from": "b",
+       "to": "q",
+       "label": "g^i weights"
+      },
+      {
+       "from": "p",
+       "to": "r"
+      },
+      {
+       "from": "q",
+       "to": "r"
+      }
+     ],
+     "system": "One group",
+     "formulas": [
+      [
+       "1.2864 ÷ 1.2150 = 1.0588",
+       "the second row's designed cost"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. What anchors a version the prototype is not held to",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The chain back to the prototype",
+     "caption": "UML components: the prototype holds version 0 by forty-four comparisons, and version 0 holds version 1 on the same damage.",
+     "parts": [
+      {
+       "id": "py",
+       "label": "The prototype",
+       "sub": "Python, version 0"
+      },
+      {
+       "id": "v0",
+       "label": "Version 0",
+       "sub": "Rust, format 0"
+      },
+      {
+       "id": "v1",
+       "label": "Version 1",
+       "sub": "Rust, the default"
+      }
+     ],
+     "links": [
+      {
+       "from": "py",
+       "to": "v0",
+       "label": "44 comparisons"
+      },
+      {
+       "from": "v0",
+       "to": "v1",
+       "label": "the same damage"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Version 1 is backward compatible, which was not the plan",
+   "after": "| two records of one group lost",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why the prototype reads version 1",
+     "caption": "The first row is version 0's and comes first, so a version 0 reader rebuilds one lost record and never reaches the second row.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "P row first, as before"
+      },
+      {
+       "icon": "key",
+       "label": "Old reader takes P"
+      },
+      {
+       "icon": "cross",
+       "label": "Q never reached"
+      },
+      {
+       "icon": "check",
+       "label": "One record rebuilt"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. `make dist`, and what it cannot do here",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "A release, from here to a Pi 2B",
+     "caption": "UML states: the binaries are built here and linked statically; the cross targets are named; the runs on other machines are not done.",
+     "states": [
+      {
+       "id": "b",
+       "label": "Built on the guest",
+       "initial": true
+      },
+      {
+       "id": "s",
+       "label": "Linked statically"
+      },
+      {
+       "id": "n",
+       "label": "Cross targets named"
+      },
+      {
+       "id": "r",
+       "label": "Runs elsewhere: not done",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "b",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "r"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X. Procedures",
+   "after": "python3 -c \"import importlib.util",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Archive a download today",
+     "caption": "UML activity: with the prototype, download an MP4, record it, verify it, play it back, and compare the two byte for byte.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Download the MP4",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Record it",
+       "kind": "action"
+      },
+      {
+       "id": "v",
+       "label": "Verify",
+       "kind": "action"
+      },
+      {
+       "id": "p",
+       "label": "Play it back",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "cmp equal?",
+       "kind": "decision"
+      },
+      {
+       "id": "e",
+       "label": "Byte-identical",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "v"
+      },
+      {
+       "from": "v",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e",
+       "label": "yes"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Four procedures",
+     "caption": "The procedures: repeat the speed comparison, archive a download with the prototype, check the build machine, and repeat phase 1's acceptance test.",
+     "panels": [
+      {
+       "icon": "chart",
+       "label": "Repeat the speed test"
+      },
+      {
+       "icon": "film",
+       "label": "Archive a download"
+      },
+      {
+       "icon": "cpu",
+       "label": "Check the build machine"
+      },
+      {
+       "icon": "check",
+       "label": "Repeat the acceptance test"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "The 0.29 seconds are the portable\nSHA-256 reading 40 MB.",
+   "note": "At the 169–172 MB/s measured for Rust's SHA-256 in the table above, reading 40 MB is a matter of 40 ÷ 172 = 0.23 s to 40 ÷ 169 = 0.24 s: about four-fifths of the 0.292 s play and the 0.300 s verify, not all of them."
+  },
+  {
+   "find": "the second row measures 1.0643 of version 0",
+   "note": "Section IX-A's table measures the second row at 1.3847 ÷ 1.3123 = 1.0552, 1.3198 ÷ 1.2439 = 1.0610 and 1.3287 ÷ 1.2394 = 1.0721 of version 0, with chunks of 4, 16 and 64 KiB; 1.0643 is none of them, and no other measurement in this report gives it."
+  },
+  {
+   "find": "one padded body per row however few bodies\nthere are.",
+   "note": "400,000 bytes in chunks of 64 KiB, which is 65,536 bytes, is 400,000 ÷ 65,536 = 6.1 chunks: six full records hold 393,216 bytes, so a seventh carries the last 6,784. It is a group of seven records paying for sixteen; the point stands."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "*Revised again after phase 2, and at the release.*",
+   "done": "phases 1 and 2: parity, then ytq in Rust",
+   "next": "the Workspace, version 1 and the downloads' notes",
+   "icon": "loop"
+  },
+  {
+   "after": "*Revised again after phase 5.*",
+   "done": "six revisions, phase by phase",
+   "next": "what the choice rests on, measured",
+   "icon": "chart"
+  },
+  {
+   "after": "**Static Stream** is the version-0 format",
+   "done": "ytq and the format, as they are",
+   "next": "where Copal keeps its settings",
+   "icon": "gear"
+  },
+  {
+   "after": "`~/code` holds eight repositories",
+   "done": "eight repositories under two owners",
+   "next": "the three conventions a Rust project meets",
+   "icon": "list"
+  },
+  {
+   "after": "Everything is an object that receives messages.",
+   "done": "Smalltalk's words and its objects",
+   "next": "NeXTSTEP carries them into a desktop",
+   "icon": "computer"
+  },
+  {
+   "after": "**Names.** The project, repository and crate",
+   "done": "one crate, and what it is called",
+   "next": "why it takes no outside crates",
+   "icon": "box"
+  },
+  {
+   "after": "A verb is therefore always something a person",
+   "done": "objects as files, verbs as messages",
+   "next": "the screen, proposed and as built",
+   "icon": "terminal"
+  },
+  {
+   "after": "That is path (c), which came back byte-identical",
+   "done": "why ytq records a finished file",
+   "next": "plain yt-dlp, and one ytq on the path",
+   "icon": "queue"
+  },
+  {
+   "after": "`make dist` checks for both and says which",
+   "done": "the targets, native and cross",
+   "next": "what make dist does, as built",
+   "icon": "cpu"
+  },
+  {
+   "after": "The linkage is read back rather than assumed",
+   "done": "static binaries, checked by reading them",
+   "next": "one target with two names",
+   "icon": "search"
+  },
+  {
+   "after": "Two changes from the prototype belong",
+   "done": "what the library must match",
+   "next": "version 1's two rows, as built",
+   "icon": "shield"
+  },
+  {
+   "after": "*As built, there is no cargo-make.*",
+   "done": "why cargo-make was dropped",
+   "next": "the Makefile itself",
+   "icon": "terminal"
+  },
+  {
+   "after": "NeXTSTEP's Workspace Manager did the same",
+   "done": "the folders stay; the Workspace only looks",
+   "next": "why Rust, and why ytq comes too",
+   "icon": "lightning"
+  },
+  {
+   "after": "Moving ytq does not mean rewriting",
+   "done": "how ytq moves without risk",
+   "next": "the price of no dependencies, and the words",
+   "icon": "plug"
+  },
+  {
+   "after": "**Recording: 3.3 seconds to 0.56.**",
+   "done": "where Rust wins: repair and recording",
+   "next": "where Python still wins, and why",
+   "icon": "scale"
+  },
+  {
+   "after": "The fourth of those ways is the one",
+   "done": "four ways to check the queue",
+   "next": "the one that cannot change, tested",
+   "icon": "lock"
+  },
+  {
+   "after": "This is inherent to the shape of the test",
+   "done": "three defects only the screen showed",
+   "next": "a check that cannot fail, and two traps",
+   "icon": "bug"
+  },
+  {
+   "after": "The thirteen kinds of damage from the Static Stream report, run",
+   "done": "what version 1 recovers",
+   "next": "what it costs, measured on 4 MiB",
+   "icon": "chart"
+  },
+  {
+   "after": "The check requires version 0 to **fail**",
+   "done": "the chain that anchors version 1",
+   "next": "why the lost count misleads",
+   "icon": "search"
+  },
+  {
+   "after": "It fails at exactly the thing version 1 added",
+   "done": "the prototype reads version 1",
+   "next": "the check that keeps it so",
+   "icon": "shield"
+  }
+ ],
+ "update": "Later work went on in staticstream and in Copal. On 23 September, Copal's docs/playbooks-plan.md (phase 4a and 4c) made staticstream one of ten ~/code projects on the store's Code shelf, cloned and built by copal-store install as the person who asked, and the installer's install_ytq became staticstream_post in its playbook. On 29 September, *Text Is Data* ran the real ytq against a stand-in yt-dlp whose every field carried an attack: no field ran a command, but control characters passed through, and four defects followed; eight fixes, T-01 to T-08 in docs/backlog.md, went into staticstream, and its make check passed at 436 checks and 150 unit tests. The same day, backlog entry S-23 held staticstream's own scripts to shellcheck. No later record has a binary run on a Pi 2B or an x86_64 VM: docs/linux-host-plan.md, on 17 September, still names that run as deferred."
+}
