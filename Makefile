@@ -1108,7 +1108,7 @@ shell-lint:
 	@sh tools/shell-lint.sh
 
 lint: | $(BUILDDIR)
-	@sh -n $(PREP) && printf '  ok      copal-prep.sh\n'
+	@bash -n $(PREP) && printf '  ok      copal-prep.sh\n'
 	@sh -n $(VMRUN) && printf '  ok      copal-vm.sh\n'
 	@sh -n fetch-minivmac.sh && printf '  ok      fetch-minivmac.sh\n'
 	@sed -n "/^cat > \"\$$MNT\/copal-init.sh\" <<'COPALINIT'$$/,/^COPALINIT$$/p" $(PREP) \
