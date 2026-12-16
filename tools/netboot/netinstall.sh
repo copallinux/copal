@@ -23,7 +23,7 @@
 #   approved   a partition on it holds the file copal-erase-approved, naming
 #              this board's MAC address (copal-netboot.sh mark)
 #   ours       this script began it and was cut off: the approval is carried in
-#              sector 8 until the card is whole
+#              sector 8, and the host key in sector 9, until the card is whole
 #
 # Anything else is refused, said, and left as it was.
 #
@@ -127,6 +127,11 @@ is_blank() {
 look_at() { mkdir -p "$MNT"; mount -t vfat -o ro "$1" "$MNT" 2>/dev/null || mount -t exfat -o ro "$1" "$MNT" 2>/dev/null; }
 names_us() { grep -qx "MAC=$(mac_here)" "$1" && head -1 "$1" | grep -qx "$WORDS"; }
 gap() { dd if="/dev/$CARD" bs=512 skip=8 count=1 2>/dev/null | tr -d '\000'; }
+key_back() {  # so that the board can still prove itself after a power cut
+    dd if="/dev/$CARD" bs=512 skip=9 count=1 2>/dev/null | tr -d '\000' > "$RUN/key"
+    ! grep -q 'BEGIN OPENSSH PRIVATE KEY' "$RUN/key" || install -m 600 "$RUN/key" /etc/ssh/ssh_host_ed25519_key
+    rm -f "$RUN/key"
+}
 diskid() { dd if="/dev/$CARD" bs=1 skip=440 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n'; }
 # Sets HOW (blank, approved, ours), or WHY and fails. Reads only.
 may_erase() {
@@ -148,10 +153,10 @@ may_erase() {
         case "$(diskid)" in
             00000000|434f504c)
                 # Ours, unless somebody has put files of their own there since.
-                look_at "/dev/${CARD}p1" || { HOW=ours; return 0; }
+                look_at "/dev/${CARD}p1" || { HOW=ours; [ "${1:-}" != key ] || key_back; return 0; }
                 if [ -f "$MNT/copal-unfinished" ] || [ -z "$(ls -A "$MNT")" ]; then HOW=ours; fi
                 umount "$MNT"
-                [ -z "$HOW" ] || return 0 ;;
+                [ -z "$HOW" ] || { [ "${1:-}" != key ] || key_back; return 0; } ;;
         esac
     fi
     WHY="the card is not blank and not approved for erasing${other:+ on this board (its approval names another)}: $(blkid /dev/"$CARD" /dev/"$CARD"p* 2>/dev/null | sed 's/ UUID="[^"]*"//; s|/dev/||' | tr '\n"' ', ' | cut -c1-120)"
@@ -212,16 +217,27 @@ fail() { umount "$MNT" 2>/dev/null; rm -f "$RUN/private.tar"; stop_here "FAILED:
 state "WRITING: answers $FROM.txt"
 # The approval goes into sector 8 before anything is erased, so that a power cut
 # at any later moment leaves a card this may begin again.
+[ "$(wc -c < /etc/ssh/ssh_host_ed25519_key)" -le 512 ] && { cat /etc/ssh/ssh_host_ed25519_key; dd if=/dev/zero bs=512 count=1 2>/dev/null; } | head -c 512 | dd of="$D" bs=512 seek=9 conv=notrunc,fsync 2>/dev/null
 { printf '%s\nMAC=%s\n' "$WORDS" "$MAC"; dd if=/dev/zero bs=512 count=1 2>/dev/null; } | head -c 512 | dd of="$D" bs=512 seek=8 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
 dd if=/dev/zero of="$D" bs=512 count=8 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
-dd if=/dev/zero of="$D" bs=512 seek=9 count=2039 conv=notrunc,fsync 2>/dev/null
+dd if=/dev/zero of="$D" bs=512 seek=10 count=2038 conv=notrunc,fsync 2>/dev/null
 dd if=/dev/zero of="$D" bs=512 seek=$((SECTORS - 2048)) count=2048 conv=notrunc,fsync 2>/dev/null
 end=$((2048 + BOOT_MIB * 2048))
 for at in 2048 "$end"; do dd if=/dev/zero of="$D" bs=1M seek=$((at / 2048)) count=4 conv=notrunc,fsync 2>/dev/null; done
 printf 'label: dos\nlabel-id: %s\nstart=2048, size=%s, type=c, bootable\nstart=%s, type=83\n' "$DISKID" $((BOOT_MIB * 2048)) "$end" |
     sfdisk --quiet --wipe never "$D" >> "$LOG" 2>&1 || fail "sfdisk could not partition the card"
-n=0; while [ ! -b "${D}p2" ] && [ "$n" -lt 20 ]; do mdev -s; n=$((n + 1)); sleep 1; done
-[ -b "${D}p1" ] && [ -b "${D}p2" ] || fail "the new partitions did not appear"
+# The kernel drops the old partitions and adds the new ones, and mdev removes and
+# makes their nodes a moment later: wait until both are there, and stay.
+good=0; n=0
+while [ "$good" -lt 4 ]; do
+    [ "$n" -lt 60 ] || fail "the new partitions did not appear"
+    n=$((n + 1)); sleep 1; ok=1
+    for p in 1 2; do
+        [ -b "${D}p$p" ] && [ "$(stat -c '%t:%T' "${D}p$p")" = "$(awk -F: '{ printf "%x:%x", $1, $2 }' "/sys/block/$CARD/${CARD}p$p/dev" 2>/dev/null)" ] || ok=0
+    done
+    if [ "$ok" = 1 ]; then good=$((good + 1)); else good=0; mdev -s; fi
+done
+for m in $(awk -v d="$D" 'index($1, d) == 1 { print $2 }' /proc/mounts); do umount "$m" 2>/dev/null; done
 mkfs.vfat -n COPALBOOT "${D}p1" >> "$LOG" 2>&1 || fail "mkfs.vfat failed"
 mount -t vfat -o rw "${D}p1" "$MNT" || fail "the new boot partition cannot be mounted"
 : > "$MNT/copal-unfinished"; sync
@@ -236,7 +252,7 @@ mount -t vfat -o ro "${D}p1" "$MNT" || fail "the card cannot be read back"
 # The sums came over ssh, so this also catches a public half that was tampered with.
 ( cd "$MNT" && sha256sum -c copal-card.sums ) > "$RUN/check" 2>&1 || { grep -v ': OK$' "$RUN/check" | head -5 >> "$LOG"; fail "files on the card are not what the Mac sent"; }
 umount "$MNT"
-dd if=/dev/zero of="$D" bs=512 seek=8 count=1 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
+dd if=/dev/zero of="$D" bs=512 seek=8 count=2 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
 mount -t vfat -o rw "${D}p1" "$MNT" || fail "the card cannot be mounted to finish it"
 mv "$MNT"/copal-last/* "$MNT/" && rmdir "$MNT/copal-last" && rm -f "$MNT/copal-unfinished" "$MNT/copal-card.sums" || fail "the last files could not be put in place"
 umount "$MNT" || fail "the card would not let go"
