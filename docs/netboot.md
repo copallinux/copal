@@ -82,3 +82,16 @@ Add `--unproven` if the card was blank. When it says DONE, follow the install wi
 - **REFUSED in `status` or `hand`:** the reason follows. Nothing was written.
 - **How the Pi finds its files:** it looks in a folder named for its serial number, and when there is none, in the top folder ([TFTP_PREFIX](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#TFTP_PREFIX)). The server has no such folder on purpose. It also needs the words "Raspberry Pi Boot" in the server's reply ([PXE_OPTION43](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#PXE_OPTION43), [network boot](https://www.raspberrypi.com/documentation/computers/remote-access.html#network-boot-your-raspberry-pi)).
 - **Compute Module 4 with eMMC:** it can start from the network, but its boot order can only be set over USB with `rpiboot`, because it never runs the recovery card ([Compute Module bootloader](https://www.raspberrypi.com/documentation/computers/compute-module.html)). This installer refuses eMMC, so it does not install one.
+
+## What was tested, 16 December 2026
+
+On a private network of emulated machines: a router, a server with Alpine 3.24.1, and a Raspberry Pi 4 running the real Alpine kernel.
+
+- The server offered no address. An unlisted board got no boot offer. A listed one got its files, byte for byte.
+- No answers file: nothing installed, card unchanged. A card with data: refused, card unchanged.
+- An approved card was filled with its own answers, after its power was cut in the middle of writing. The card then started and passed its own check of the board.
+- A blank card was filled with the default answers, after an earlier version of the installer had been stopped partway.
+- The USB disk in the same board was unchanged each time.
+- `install`, `off`, `on` and `uninstall` ran twice. After `uninstall`, only Alpine's own backups of the account files (`passwd-`, `group-`, `shadow-`) differed.
+
+Not tested: the Pi's own bootloader, its built-in network port, the Network Boot card, and the move from an empty card to the network. QEMU has none of these, so a script stood in for the bootloader. No NVMe disk was attached, and no Compute Module was tried.
