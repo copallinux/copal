@@ -205,6 +205,9 @@ was=$CARD:$HOW:$SECTORS
 may_erase || stop_here "REFUSED: $WHY. Nothing was written"
 [ "$was" = "$CARD:$HOW:$SECTORS" ] || stop_here "REFUSED: the card was changed while this waited. Start the Pi again. Nothing was written"
 D=/dev/$CARD
+# Alpine mounts a card's partition by itself when it finds one.
+for m in $(awk -v d="$D" 'index($1, d) == 1 { print $2 }' /proc/mounts); do umount "$m" 2>/dev/null; done
+awk -v d="$D" 'index($1, d) == 1 { f = 1 } END { exit !f }' /proc/mounts && stop_here "REFUSED: the card is in use and would not let go. Nothing was written"
 fail() { umount "$MNT" 2>/dev/null; rm -f "$RUN/private.tar"; stop_here "FAILED: $*. The card will not start; take the power away and give it back to try again"; }
 state "WRITING: answers $FROM.txt"
 # The approval goes into sector 8 before anything is erased, so that a power cut
