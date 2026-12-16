@@ -166,6 +166,12 @@ if [ -f "$ANSWERS" ]; then
     COPAL_FLEET_CA=$(get_answer COPAL_FLEET_CA)
     COPAL_FLEET_PSK=$(get_answer COPAL_FLEET_PSK)
     COPAL_FLEET_TAGS=$(get_answer COPAL_FLEET_TAGS)
+    # A card that installs itself (make sd-pi4-auto). Not asked for here; kept.
+    COPAL_FLEET_AUTO=$(get_answer COPAL_FLEET_AUTO)
+    COPAL_LEVEL=$(get_answer COPAL_LEVEL)
+    COPAL_TARGET_BOARD=$(get_answer COPAL_TARGET_BOARD)
+    COPAL_TARGET_MACS=$(get_answer COPAL_TARGET_MACS)
+    COPAL_TARGET_DISK=$(get_answer COPAL_TARGET_DISK)
 fi
 
 # 16 bytes of urandom as hex, without depending on openssl or on a shell whose
@@ -233,6 +239,18 @@ COPAL_SSH_PASSWORD_LOGIN=$(sq "${COPAL_SSH_PASSWORD_LOGIN}")
 
 # 1 = do not stop to ask anything the values above can answer.
 COPAL_AUTO=$(sq "${COPAL_AUTO:-1}")
+
+# --- a card that installs itself, with nobody there ------------------------
+# FLEET_AUTO 1 starts and finishes the install at power-on, on EVERY card
+# written from this file; leave it empty and use 'make sd-pi4-auto' for one.
+# LEVEL: server | console | medium | full. TARGET_BOARD: pi4, pi5, cm4, pi3,
+# zero2. TARGET_MACS: addresses with spaces between, or 'auto' for the first
+# board the card starts on. TARGET_DISK: 'sd', the card itself.
+COPAL_FLEET_AUTO=$(sq "${COPAL_FLEET_AUTO:-}")
+COPAL_LEVEL=$(sq "${COPAL_LEVEL:-}")
+COPAL_TARGET_BOARD=$(sq "${COPAL_TARGET_BOARD:-}")
+COPAL_TARGET_MACS=$(sq "${COPAL_TARGET_MACS:-}")
+COPAL_TARGET_DISK=$(sq "${COPAL_TARGET_DISK:-}")
 
 # --- the fleet -------------------------------------------------------------
 # Empty COPAL_FLEET means a standalone machine and stage 16 does nothing at

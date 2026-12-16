@@ -6,7 +6,7 @@
 # category: System
 # step:     Apply the setup-alpine answers
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Applies the answers given on the Mac through Alpine's own setup: keyboard, time zone,
 #           network, the admin account and doas. The machine is still running from RAM at this
 #           point.
@@ -93,6 +93,20 @@ stage_base_config() {
         tui_resume
     fi
 
+    # setup-alpine asked DHCP for an address and went on whether it got one or
+    # not. With no network it sets no clock and finds no mirror, and the stages
+    # after this one fail an hour later. Check it now, while the person who
+    # answered the questions above is still at the keyboard: a cable to plug
+    # in, DHCP asked again, then on.
+    require_network || warn "no network yet -- stage 1 finishes, but stage 2 and everything after it needs one"
+
+    # setup-alpine leaves the community repository commented out. At the
+    # console level nothing later turned it on: yarra, a Pi 4, skipped 43
+    # packages in stage 7 (zig, ocaml, just ..., 16 December 2026).
+    if ! grep -q '^http.*/community[[:space:]]*$' /etc/apk/repositories 2>/dev/null; then
+        sed -i 's|^#[[:space:]]*\(http.*/community\)[[:space:]]*$|\1|' /etc/apk/repositories
+        note "the community repository is on"
+    fi
     dedupe_repositories
 
     # hwdrivers back beside udev, before the commit. setup-devd udev takes it
@@ -162,13 +176,13 @@ stage_base_config() {
         # initramfs loads only the first it finds, which could be the starter,
         # and this configuration would be passed over at the next boot. What
         # the starter carried is in /etc now, so this commit keeps it.
-        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ]; then
+        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ] && ! fleet_auto; then
             mount -o remount,rw "$BOOT" 2>/dev/null || true
             rm -f "$BOOT/copal-first.apkovl.tar.gz" \
                 || die "could not remove $BOOT/copal-first.apkovl.tar.gz -- with two overlays the next boot may load the wrong one"
         fi
         # Without this, nothing at all survives a reboot on a diskless system.
-        lbu commit -d || die "lbu commit failed -- see above. Nothing will persist until this works."
+        commit_overlay || die "lbu commit failed -- see above. Nothing will persist until this works."
         ls -l "$BOOT"/*.apkovl.tar.gz
     else
         say "Root filesystem is persistent -- no lbu commit needed"

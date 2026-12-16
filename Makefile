@@ -12,6 +12,7 @@
 #   make layout-auto   the same, then log in and start the install
 #   make answers       identity and root password for an unattended install
 #   make sd-zero2      write a physical card for a Pi Zero 2 W
+#   make sd-pi4-auto   a card that installs itself, with no screen or keyboard
 #   make img-pc        write a bootable disk image for a PC
 #   make lint          syntax-check both scripts, including the generated one
 #   make redeploy      inside the guest: install this checkout's installer onto
@@ -137,6 +138,8 @@ help:
 	@printf '                    \033[36mpc pc32\033[0m                   x86_64 / x86 (UEFI)\n'
 	@printf '                    \033[36mvm\033[0m                        aarch64 (QEMU/UTM)\n'
 	@printf '                  pizero2 and pizero work too. e.g. \033[1mmake sd-zero2\033[0m\n'
+	@printf '  make sd-pi4-auto  a card that installs itself, with no screen and no\n'
+	@printf '                  keyboard, on that board only. \033[1mIt asks nobody anything.\033[0m\n'
 	@printf '\n'
 	@printf '\033[1m  Everything at once\033[0m\n'
 	@printf '  make cache      download every architecture'"'"'s payload, build nothing\n'
@@ -413,7 +416,7 @@ install: image
 	@printf '\n\033[1mThe install happens inside the guest.\033[0m Once it boots:\n\n'
 	@printf '    login:  \033[36mroot\033[0m   (no password yet)\n'
 	@printf '    run:    \033[36msh /media/vda1/copal-init.sh\033[0m\n'
-	@printf '    pick:   \033[36mf\033[0m      server / medium / full monty\n\n'
+	@printf '    pick:   \033[36mf\033[0m      server / console / medium / full monty\n\n'
 	@printf '  Stage 3 reboots the guest by itself; let it come back.\n'
 	@printf '  When it has finished, quit QEMU with \033[1mCtrl-A\033[0m then \033[1mX\033[0m,\n'
 	@printf '  then run \033[36mmake screens\033[0m to photograph the desktop.\n\n'
@@ -742,6 +745,16 @@ build-all:
 sd-%: | require-tools
 	@printf '\033[36m==>\033[0m Card for MODEL=%s. copal-prep.sh will ask which disk.\n' '$(call model_of,$*)'
 	MODEL=$(call model_of,$*) $(PREP)
+
+# A card that installs itself, with no screen and no keyboard, on the board it
+# was written for and no other. It says first what it will do; copal-prep.sh
+# still checks the disk and still wants both confirmations typed. The names a
+# card carries are in answers.txt: COPAL_LEVEL, COPAL_TARGET_MACS, ...; MACS= here
+# names the board for this one card:  make sd-pi4-auto MACS=dc:a6:32:00:00:01
+SELF_BOARDS := zero2 pi3 pi4 cm4 pi5
+$(addprefix sd-,$(addsuffix -auto,$(SELF_BOARDS))): sd-%-auto: | require-tools
+	@sh tools/copal-headless.sh --show $* $(if $(MACS),--macs "$(MACS)")
+	$(if $(MACS),CFG_TARGET_MACS="$(MACS)") CFG_FLEET_AUTO=1 CFG_TARGET_BOARD=$* MODEL=$* $(PREP)
 
 # The same board, written to a file. Named for the board so several can coexist
 # -- copal-zero2.img beside copal-pc.img -- rather than all colliding on IMG.

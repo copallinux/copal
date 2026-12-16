@@ -6,7 +6,7 @@
 # category: Access
 # step:     Install the SSH key from the card
 # weight:   3
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Authorises the Mac's public key for the admin account, so the machine can be reached
 #           without a password. Only the .pub half of the key ever travelled.
 

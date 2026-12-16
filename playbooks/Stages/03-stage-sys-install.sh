@@ -6,7 +6,7 @@
 # category: System
 # step:     Move the root filesystem onto the card, or a disk of its own
 # weight:   8
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Moves the running system from RAM onto the disk, in Alpine's sys mode, and reboots into
 #           it. The one stage that restarts the machine; the install carries on by itself
 #           afterwards.
@@ -499,7 +499,7 @@ FSTAB
 
     # What is already on the PC's other disks: fstab lines, nofail, read-only
     # where Windows lives. Never written to.
-    is_pi_boot || mount_existing_volumes /mnt
+    is_pi_boot || fleet_auto || mount_existing_volumes /mnt
 
     [ -n "$TGT_DISK" ] && register_efi_boot "$TGT_DISK"
 

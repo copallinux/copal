@@ -6,7 +6,7 @@
 # category: Software
 # step:     The application catalogue
 # weight:   4
-# levels:   medium full
+# levels:   console medium full
 # summary:  Installs the catalogue: over three hundred programs, each with a line saying what it is
 #           for, and their first-run settings. The longest stage, most of it downloading.
 
@@ -22,9 +22,24 @@ stage_apps() {
     # script does, and the one with the least chance of fitting in RAM.
     require_disk_root "The application catalogue (3-5 GB)" || return 0
 
-    if ! x_installed; then
+    # TERMINAL ONLY: the console level, or a machine with no X whose owner
+    # said yes below. The catalogue's fifth field is the mode -- x a window,
+    # t a terminal program, h a command-line tool -- so "terminal only" is
+    # the t and h rows, 182 of the 328, and whatever is chosen below is cut
+    # down to them before anything is installed. This used to ask "the
+    # terminal programs anyway?" and then install the graphical ones too.
+    _term_only=0
+    if [ "$(copal_profile)" = console ]; then
+        _term_only=1
+        note "console level: terminal programs and command-line tools only -- nothing graphical"
+    elif ! x_installed; then
         warn "X is not installed. Most of this catalogue is graphical."
+        # The question would otherwise take the answer auto_run left for the
+        # m/a/s question below ('a'), read it as no, and skip the stage.
+        _ad=${AUTO_DEFAULT:-}; AUTO_DEFAULT=y
         confirm "Install the terminal programs anyway?" || return 0
+        AUTO_DEFAULT=$_ad
+        _term_only=1
     fi
 
     write_catalogue
@@ -193,6 +208,13 @@ MSG
     # audacious plugins) and apk is happier asked once.
     # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
     _want=$(echo $_want | tr ' ' '\n' | awk 'NF && !s[$0]++' | tr '\n' ' ')
+    if [ "$_term_only" = 1 ]; then
+        _tp=$(catalogue_available | awk -F'|' '$5 == "t" || $5 == "h" { print $3 }' | tr ' ' '\n')
+        # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
+        _want=$(for _p in $_want; do printf '%s\n' "$_tp" | grep -qxF "$_p" && echo "$_p"; done | tr '\n' ' ')
+        [ -n "$_want" ] || { note "Nothing terminal-only in that choice."; return 0; }
+        note "terminal programs only: $(echo $_want | wc -w | tr -d ' ') packages"
+    fi
     note "About to install:"
     note "$_want"
     confirm "Go ahead?" || return 0
@@ -205,12 +227,34 @@ MSG
     # report "package not found" for a package that exists perfectly well
     # somewhere apk cannot reach, which is the most misleading error this
     # stage could print. Routed by the same suffix the catalogue writes.
+    #
+    # A FLOOR UNDER THE CATALOGUE. vienne, a Pi 4 on a 32 GB card, 11
+    # December 2026: stage 12's "everything" filled the 25.5 GB root after
+    # octave, and then every later write failed -- the remaining packages,
+    # the configs, apk's index, and the network check, which then said
+    # "NO NETWORK" about a full disk. The catalogue is the one optional
+    # thing here, so it stops while COPAL_RESERVE_MB is still free and
+    # leaves that room to the stages after it (14, 18, 16, 13) and the logs.
+    # What it leaves out is named, and installs later from the menu.
+    _reserve=${COPAL_RESERVE_MB:-2048}
+    note "$(free_mb) MB free on /; the catalogue stops at ${_reserve} MB free"
+    _left=''
     for _p in $_want; do
+        if [ "$(free_mb)" -lt "$_reserve" ]; then
+            _left="$_left $_p"
+            continue
+        fi
         case "$_p" in
             *@flathub) add_flathub "${_p%@flathub}" || true ;;
             *)         add_optional "$_p" ;;
         esac
     done
+    if [ -n "$_left" ]; then
+        # shellcheck disable=SC2086  # a list of packages: split into words, on purpose
+        warn "$(echo $_left | wc -w | tr -d ' ') programs not installed: ${_reserve} MB is kept free for the rest of the install"
+        note "left out:$_left"
+        note "A larger card fits them; 'doas apk add NAME' adds one at a time."
+    fi
 
     # Kate and Emacs are catalogue entries, so they arrive HERE -- at stage 12
     # -- and stage 7 has long since run and found no binary to configure. In a
@@ -311,7 +355,12 @@ MSG
     install_manuals
 
     say "Done"
-    note "Open the menu (Super+z) -- everything installed now appears in it,"
-    note "and what you skipped is under Install."
+    if [ "$_term_only" = 1 ]; then
+        note "Everything installed is a command on the PATH; 'man NAME' for each."
+        note "The rest of the catalogue: $CATFILE ('doas apk add NAME')."
+    else
+        note "Open the menu (Super+z) -- everything installed now appears in it,"
+        note "and what you skipped is under Install."
+    fi
     commit_reminder
 }
