@@ -45,7 +45,7 @@ TMP=''; trap '[ -z "$TMP" ] || rm -rf "$TMP"' EXIT
 tmp() { TMP=$(mktemp -d "${TMPDIR:-/tmp}/copal-netboot.XXXXXX"); chmod 700 "$TMP"; }
 answer() { sed -n "s/^$1=[\"']\{0,1\}\(.*\)/\1/p" "$2" | sed "s/[\"']\{0,1\}[[:space:]]*\$//" | head -1; }
 sums() { (cd "$1" && find . -type f ! -name copal-card.sums | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256); }
-packed() { COPYFILE_DISABLE=1 tar --uid 0 --gid 0 -cf - -C "$1" .; }
+packed() { COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 -cf - -C "$1" .; }
 mac_of() {
     MAC=$(printf '%s' "$1" | tr 'A-F-' 'a-f:')
     [[ $MAC =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || die "'$1' is not a hardware address like dc:a6:32:12:34:56"
@@ -149,7 +149,7 @@ SERVICE
     chmod 755 "$r/etc/init.d/copal-netinstall" "$r/etc/copal/netinstall"
     ln -sf /etc/init.d/copal-netinstall "$r/etc/runlevels/default/copal-netinstall"
     chmod 700 "$r/root" "$r/root/.ssh"; chmod 600 "$r/root/.ssh/authorized_keys"
-    COPYFILE_DISABLE=1 tar -czf "$1" --uid 0 --gid 0 -C "$r" etc root
+    COPYFILE_DISABLE=1 tar --no-xattrs -czf "$1" --uid 0 --gid 0 -C "$r" etc root
 }
 
 push() {
