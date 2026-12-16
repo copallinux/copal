@@ -20,6 +20,7 @@
 # Root on the server is a person's: after 'push', that person runs
 #   cd copal-netboot && doas sh copal-netboot-server.sh install
 #   doas copal-netboot add MAC NAME
+#   doas copal-netboot answers default answers.txt      (or: answers MAC FILE)
 #
 # WHAT IS PRIVATE. Every file on the card that is not the Alpine payload byte
 # for byte, nor one of the few named in PUBLIC below. So a file nobody thought
@@ -94,7 +95,9 @@ prepare() {
     packed "$pub" > "$out/files/http/card.tar"
     overlay "$out/files/http/netboot.apkovl.tar.gz"
     [ -z "${NETBOOT_CMDLINE_EXTRA:-}" ] || printf '%s\n' "$NETBOOT_CMDLINE_EXTRA" > "$out/files/cmdline.extra"
-    cp "$HERE/copal-netboot-server.sh" "$out/"
+    cp "$HERE/copal-netboot-server.sh" "$HERE/netinstall.sh" "$out/"
+    f=$(answer COPAL_LEVEL "$N/card/answers.txt")
+    printf "# What to install on a board the server lists. Anyone on the network can read it.\nCOPAL_FLEET_AUTO='1'\nCOPAL_LEVEL='%s'\nCOPAL_HOSTNAME='random'\nCOPAL_TARGET_BOARD='%s'\nCOPAL_TARGET_MACS='auto'\nCOPAL_TARGET_DISK='sd'\n" "${f:-console}" "$BOARD" > "$out/answers.txt"
 
     info "searching what will be served for the secrets"
     mkdir "$TMP/ovl"; tar -xzf "$out/files/http/netboot.apkovl.tar.gz" -C "$TMP/ovl"
@@ -155,7 +158,7 @@ push() {
     # shellcheck disable=SC2086  # words on purpose
     packed "$N/out" | ssh $SSHO "$1" 'rm -rf copal-netboot.new && mkdir copal-netboot.new && tar -xf - -C copal-netboot.new && cd copal-netboot.new/files && sha256sum -c SHA256SUMS >/dev/null && cd ../.. && rm -rf copal-netboot && mv copal-netboot.new copal-netboot' || die "it did not arrive whole"
     info "there. Now, on ${1#*@}, as root:"
-    printf '      cd ~/copal-netboot && doas sh copal-netboot-server.sh install\n      doas copal-netboot add MAC NAME\n'
+    printf '      cd ~/copal-netboot && doas sh copal-netboot-server.sh install\n      doas copal-netboot add MAC NAME\n      doas copal-netboot answers default answers.txt\n'
 }
 
 # ------------------------------------------------------------------- mark ---
@@ -188,10 +191,10 @@ mark() {
 }
 
 # ------------------------------------------------------------------- hand ---
-bundle() {  # MAC NAME -> $TMP/private.tar
+bundle() {  # MAC NAME LEVEL -> $TMP/private.tar
     local c=$TMP/c p=$TMP/p f
     rm -rf "$c" "$p"; cp -R "$N/card" "$c"; mkdir "$p"
-    "$HEADLESS" "$c" --auto --board "$BOARD" --macs "$1" --name "$2" >"$TMP/h.out" 2>&1 || { cat "$TMP/h.out" >&2; die "copal-headless.sh refused"; }
+    "$HEADLESS" "$c" --auto --board "$BOARD" --macs "$1" --name "$2" --level "$3" >"$TMP/h.out" 2>&1 || { cat "$TMP/h.out" >&2; die "copal-headless.sh refused"; }
     mkdir "$c/copal-last"; mv "$c"/start*.elf "$c/copal-last/"
     sums "$c" > "$TMP/all.sums"
     # Private is whatever the public half does not hold, or holds differently.
@@ -202,7 +205,7 @@ bundle() {  # MAC NAME -> $TMP/private.tar
     packed "$p" > "$TMP/private.tar"
 }
 hand() {
-    local srv=$1 unproven=0 want='' m n ip st opt last='' left done_=' '; shift
+    local h='' srv=$1 unproven=0 want='' m n ip st opt last='' left done_=' '; shift
     while [ $# -gt 0 ]; do case "$1" in --unproven) unproven=1 ;; *) mac_of "$1"; want="$want $MAC" ;; esac; shift; done
     [ -d "$N/card" ] || die "run 'prepare' first"
     tmp; info "waiting for the listed boards to start from the network (Ctrl-C stops waiting)"
@@ -229,11 +232,16 @@ hand() {
                     if [ "$opt" = "${opt#*=yes}" ] && [ "$unproven" = 0 ]; then
                         die "$n's card was blank, so it cannot prove it is the board you listed. If you trust this network now, run it again with --unproven: the password hash and fleet token then go to whatever answers as $m"
                     fi
-                    bundle "$m" "$n"
+                    # The same file the board read, but over ssh and from the server.
+                    # shellcheck disable=SC2086
+                    ssh $SSHO "$srv" "cd /etc/copal-netboot/answers; cat ${m//:/-}.txt 2>/dev/null || cat default.txt" </dev/null > "$TMP/answers" || die "there is no answers file for $n on the server"
+                    sh "$HERE/netinstall.sh" check "$TMP/answers" "$m" "$BOARD" || die "the answers file on the server will not do"
+                    h=$(answer COPAL_HOSTNAME "$TMP/answers"); case "$h" in ''|random) h=$n ;; esac
+                    bundle "$m" "$h" "$(answer COPAL_LEVEL "$TMP/answers")"
                     # shellcheck disable=SC2086
                     st=$(ssh $SSHO $opt "root@$ip" 'sh /etc/copal/netinstall take' < "$TMP/private.tar") && info "$n: the private half is handed over" || info "$n: $st" ;;
                 REFUSED*|FAILED*) done_="$done_$m " ;;
-                DONE*) done_="$done_$m "; info "$n restarts from its card. Follow it:  $HEADLESS --watch $n" ;;
+                DONE*) done_="$done_$m "; info "$n restarts from its card. Follow it:  $HEADLESS --watch ${h:-$n}" ;;
             esac
         done < <(sed '/^--$/,$d' "$TMP/list")
         [ "$left" = 1 ] || break
@@ -246,5 +254,5 @@ case "${1:-}" in
     push) [ $# -eq 2 ] || die "push USER@HOST"; push "$2" ;;
     mark) [ $# -eq 3 ] || die "mark /Volumes/CARD MAC"; mark "$2" "$3" ;;
     hand) [ $# -ge 2 ] || die "hand USER@HOST [MAC ...]"; shift; hand "$@" ;;
-    *) sed -n '5,35p' "$0" | sed 's/^# \{0,1\}//'; [ $# -eq 0 ] || exit 2 ;;
+    *) sed -n '5,36p' "$0" | sed 's/^# \{0,1\}//'; [ $# -eq 0 ] || exit 2 ;;
 esac

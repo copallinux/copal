@@ -9,6 +9,12 @@
 #     netinstall key     before sshd: the host key a marked card carries
 #     netinstall run     the work, in the background
 #     netinstall take    over ssh, from the Mac: the private half, on stdin
+#     netinstall check FILE MAC|default [BOARD]   is this answers file one it
+#                        would take? Also used on the server and on the Mac
+#
+# IT LOOKS FOR AN ANSWERS FILE on the server: this board's own, answers/MAC.txt,
+# and only when there is none, answers/default.txt. With neither, or with one
+# that does not check out, it installs nothing and changes nothing.
 #
 # IT WRITES TO ONE DISK: an SD card in the Pi's own slot. Not eMMC, not USB, not
 # NVMe. And only when that card is one of these:
@@ -24,6 +30,32 @@
 # The private half (the answers with the password hash, the fleet's secrets) is
 # not on the server, because anyone on the network can read what it serves. This
 # waits for it to arrive over ssh.
+
+# ------------------------------------------------------------- the answers ---
+# The same names as the card's answers.txt, and only those that say what to
+# install and where. Every other name is refused, the secret ones with it: this
+# file is served to the whole network. The rest stays in the Mac's answers.txt.
+val() { sed -n "s/^$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" "$2" | tail -1; }
+check() {  # FILE MAC|default [BOARD]; says what is wrong, and fails
+    [ -s "$1" ] || { echo "the file is empty"; return 1; }
+    [ "$(wc -c < "$1")" -le 4096 ] || { echo "the file is too long"; return 1; }
+    _l=$(grep -nvE "^[[:space:]]*(#.*)?\$|^COPAL_(FLEET_AUTO|LEVEL|HOSTNAME|TARGET_(BOARD|MACS|DISK))=('[A-Za-z0-9:, -]*'|\"[A-Za-z0-9:, -]*\"|[A-Za-z0-9:,-]*)[[:space:]]*\$" "$1" | head -1 | sed 's/=.*//' | tr -cd 'A-Za-z0-9_: ' | cut -c1-50)
+    [ -z "$_l" ] || { echo "line $_l is not one this file may hold (its value is not shown)"; return 1; }
+    [ "$(val COPAL_FLEET_AUTO "$1")" = 1 ] || { echo "COPAL_FLEET_AUTO is not 1"; return 1; }
+    case "$(val COPAL_LEVEL "$1")" in server|console|medium|full) ;; *) echo "COPAL_LEVEL is not server, console, medium or full"; return 1 ;; esac
+    case "$(val COPAL_TARGET_BOARD "$1")" in "${3:-pi4}") ;; *) echo "COPAL_TARGET_BOARD is not ${3:-pi4}"; return 1 ;; esac
+    [ "$(val COPAL_TARGET_DISK "$1")" = sd ] || { echo "COPAL_TARGET_DISK is not sd"; return 1; }
+    _t=" $(val COPAL_TARGET_MACS "$1" | tr 'A-F,' 'a-f ') "; _h=$(val COPAL_HOSTNAME "$1")
+    case "$_h" in *[!a-z0-9-]*|-*|*-) echo "COPAL_HOSTNAME is not a host name"; return 1 ;; esac
+    if [ "$2" = default ]; then
+        case "$_h" in ''|random) ;; *) echo "a default for every board cannot name one (COPAL_HOSTNAME)"; return 1 ;; esac
+        [ -n "$(echo "$_t" | tr -d ' ')" ] || { echo "COPAL_TARGET_MACS is empty"; return 1; }
+    else
+        case "$_t" in ' auto '|*" $2 "*) ;; *) echo "COPAL_TARGET_MACS does not name $2"; return 1 ;; esac
+    fi
+}
+[ "${1:-}" != check ] || { check "${2:?}" "${3:?}" "${4:-pi4}"; exit; }
+
 RUN=/run/copal-netinstall; mkdir -p "$RUN"; chmod 700 "$RUN"
 LOG=/var/log/copal-netinstall.log
 MNT=$RUN/card
@@ -43,6 +75,28 @@ state() {
 }
 stop_here() { state "$*"; sync; exit 1; }
 mac_here() { for i in /sys/class/net/*; do [ -e "$i/device" ] && { cat "$i/address"; return; }; done; }
+
+fetch() {  # NAME: 0 it is here, 1 the server says there is none, 2 no answer
+    _n=0
+    while [ "$_n" -lt 5 ]; do
+        wget -T 10 -O "$RUN/answers.new" "$SERVER/answers/$1.txt" 2> "$RUN/wget" && { mv "$RUN/answers.new" "$RUN/answers"; return 0; }
+        grep -q ' 404' "$RUN/wget" && return 1
+        _n=$((_n + 1)); sleep 5
+    done
+    return 2
+}
+find_answers() {  # sets FROM, or WHY and fails. A bad file of its own is not passed over
+    rm -f "$RUN/answers"; FROM=$(mac_here | tr : -); _w=$(mac_here)
+    fetch "$FROM"; _r=$?
+    if [ "$_r" = 1 ]; then FROM=default; fetch default; _r=$?; fi
+    case "$_r" in
+        1) WHY="there is no answers file for $_w on the server, and no default"; return 1 ;;
+        2) WHY="the server did not say whether there is an answers file"; return 1 ;;
+    esac
+    _e=$(check "$RUN/answers" "$([ "$FROM" = default ] && echo default || echo "$_w")" "$BOARD") &&
+        _e=$(check "$RUN/answers" "$_w" "$BOARD" 2>&1) || { WHY="answers/$FROM.txt will not do: $_e"; return 1; }
+    echo "$FROM" > "$RUN/from"
+}
 
 # ------------------------------------------------------------- the one disk ---
 CARD=''
@@ -119,6 +173,11 @@ take)
     done
     tar -xOf "$RUN/private.part" ./answers.txt | grep -i "^COPAL_TARGET_MACS=" | tr 'A-F' 'a-f' | grep -q "$(mac_here)" ||
         { echo "that was written for another board: this one is $(mac_here)"; exit 1; }
+    # And it must say what the answers file here said.
+    [ "$(tar -xOf "$RUN/private.part" ./answers.txt | sed -n "s/^COPAL_LEVEL='\(.*\)'.*/\1/p" | tail -1)" = "$(val COPAL_LEVEL "$RUN/answers")" ] ||
+        { echo "its COPAL_LEVEL is not the one in answers/$(cat "$RUN/from").txt"; exit 1; }
+    _h=$(val COPAL_HOSTNAME "$RUN/answers")
+    case "$_h" in ''|random) ;; *) tar -xOf "$RUN/private.part" ./copal-headless | grep -qx "name=$_h" || { echo "its name is not $_h"; exit 1; } ;; esac
     mv "$RUN/private.part" "$RUN/private.tar"
     echo "taken"; exit 0 ;;
 run) ;;
@@ -131,8 +190,10 @@ case "$BOARD:$model" in
     "pi4:Raspberry Pi 4 Model B"*|"cm4:Raspberry Pi Compute Module 4"*) ;;
     *) stop_here "REFUSED: this server fills cards for a $BOARD, and this board is ${model:-of no known model}" ;;
 esac
-may_erase || stop_here "REFUSED: $WHY. Nothing was written"
-state "READY: $model, SD card $((SECTORS / 1953125)) GB, $HOW. Waiting for the private half from the Mac"
+find_answers || stop_here "REFUSED: $WHY. Nothing was written"
+say "answers: $SERVER/answers/$FROM.txt ($(grep '^COPAL_' "$RUN/answers" | tr '\n' ' '))"
+may_erase || stop_here "REFUSED: $WHY. Answers: $FROM.txt. Nothing was written"
+state "READY: answers $FROM.txt, $model, SD card $((SECTORS / 1953125)) GB, $HOW. Waiting for the private half from the Mac"
 n=0
 while [ ! -f "$RUN/private.tar" ]; do
     sleep 2; n=$((n + 1)); [ $((n % 150)) = 0 ] && state "READY: still waiting for the private half from the Mac"
@@ -145,7 +206,7 @@ may_erase || stop_here "REFUSED: $WHY. Nothing was written"
 [ "$was" = "$CARD:$HOW:$SECTORS" ] || stop_here "REFUSED: the card was changed while this waited. Start the Pi again. Nothing was written"
 D=/dev/$CARD
 fail() { umount "$MNT" 2>/dev/null; rm -f "$RUN/private.tar"; stop_here "FAILED: $*. The card will not start; take the power away and give it back to try again"; }
-state "WRITING"
+state "WRITING: answers $FROM.txt"
 # The approval goes into sector 8 before anything is erased, so that a power cut
 # at any later moment leaves a card this may begin again.
 { printf '%s\nMAC=%s\n' "$WORDS" "$MAC"; dd if=/dev/zero bs=512 count=1 2>/dev/null; } | head -c 512 | dd of="$D" bs=512 seek=8 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
@@ -177,6 +238,6 @@ mount -t vfat -o rw "${D}p1" "$MNT" || fail "the card cannot be mounted to finis
 mv "$MNT"/copal-last/* "$MNT/" && rmdir "$MNT/copal-last" && rm -f "$MNT/copal-unfinished" "$MNT/copal-card.sums" || fail "the last files could not be put in place"
 umount "$MNT" || fail "the card would not let go"
 sync; rm -f "$RUN/private.tar"
-state "DONE: $(wc -l < "$RUN/check") files written and read back. Restarting from the card"
+state "DONE: answers $FROM.txt, $(wc -l < "$RUN/check") files written and read back. Restarting from the card"
 sleep 3
 reboot

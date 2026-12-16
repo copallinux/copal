@@ -10,6 +10,10 @@
 #     copal-netboot status              what runs, who is listed, what happened
 #     copal-netboot add MAC NAME        let this board start from here, as NAME
 #     copal-netboot remove MAC          and no longer
+#     copal-netboot answers MAC FILE    what to install on this one board
+#     copal-netboot answers default FILE    and on a listed board with no file
+#                                       of its own. '--none' for FILE takes it
+#                                       away. With neither, nothing is installed
 #     copal-netboot off                 stop, and stay stopped after a restart
 #     copal-netboot on                  start, now and at every start
 #     copal-netboot uninstall           take all of it away again
@@ -20,6 +24,8 @@
 #  for the large files. It gives nobody an address and answers no names: the
 #  router goes on doing both. It answers only the hardware addresses that were
 #  added; with none added it answers nobody. Both listen on one interface.
+#
+#  THE LIST COMES FIRST. A default answers file never lets a board start here.
 #
 #  EVERYTHING IT SERVES CAN BE READ BY ANYONE ON THE NETWORK, so no password
 #  hash, token or private key belongs in the boot folder; 'install' refuses one
@@ -83,7 +89,8 @@ CONF
         ln -s ../boot "$SRV/tftp.new/$(echo "$m" | tr : -)"
     done < "$ETC/machines"
     mv "$ETC/hosts.new" "$ETC/hosts"; chmod 644 "$ETC/hosts" "$ETC/dnsmasq.conf"
-    rm -rf "$SRV/tftp"; mv "$SRV/tftp.new" "$SRV/tftp"; chmod 711 "$SRV/tftp"
+    rm -rf "$SRV/tftp"; mv "$SRV/tftp.new" "$SRV/tftp"; chmod 755 "$SRV/tftp"
+    put_answers
     u="http://$IP:$PORT"
     echo "modules=loop,squashfs ip=dhcp alpine_repo=$u/apks modloop=$u/modloop-rpi apkovl=$u/netboot.apkovl.tar.gz $(cat "$SRV/cmdline.extra" 2>/dev/null)" > "$SRV/boot/cmdline.txt"
     mkdir -p "$RUN"
@@ -92,6 +99,23 @@ CONF
         touch "$l"; chmod 644 "$l"
     done
     chown dnsmasq "$DLOG"
+}
+
+put_answers() {
+    rm -rf "$SRV/http/answers"; mkdir -p "$ETC/answers" "$SRV/http/answers"
+    for _f in "$ETC"/answers/*.txt; do [ ! -f "$_f" ] || cp "$_f" "$SRV/http/answers/"; done
+    chmod 755 "$ETC/answers" "$SRV/http/answers"; chmod 644 "$SRV"/http/answers/*.txt 2>/dev/null || true
+}
+answers() {
+    root answers; here; w=${1:-}; f=${2:-}
+    if [ "$w" = default ]; then n=default; else mac_of "$w"; w=$_m; n=$(echo "$_m" | tr : -); fi
+    [ -n "$f" ] || die "which file? $ME answers $w FILE, or --none"
+    if [ "$f" = --none ]; then rm -f "$ETC/answers/$n.txt"; put_answers; info "no answers file for $w"; return 0; fi
+    [ -f "$f" ] || die "there is no $f"
+    _e=$(sh "$ETC/netinstall" check "$f" "$w") || die "$f will not do: $_e. Nothing was changed"
+    mkdir -p "$ETC/answers"; cp "$f" "$ETC/answers/$n.txt"; chmod 644 "$ETC/answers/$n.txt"; put_answers
+    info "answers for $w: $(grep '^COPAL_' "$f" | tr '\n' ' ')"
+    [ "$w" = default ] || grep -q "^$w " "$ETC/machines" || info "but $w is not on the list, so it cannot start here: $ME add $w NAME"
 }
 
 # Is there anything in this folder that must not be served? The Mac searched
@@ -144,6 +168,7 @@ install_() {
         [ ! -f "$B/files/cmdline.extra" ] || cp "$B/files/cmdline.extra" "$SRV.new/"
         chown -R root:root "$SRV.new"; chmod -R u=rwX,go=rX "$SRV.new"
         rm -rf "$SRV"; mv "$SRV.new" "$SRV"
+        cp "$B/netinstall.sh" "$ETC/netinstall"
         mkdir -p /usr/local/sbin
         cp "$0" "$BIN.new"; chmod 755 "$BIN.new"; chown root:root "$BIN.new"; mv "$BIN.new" "$BIN"
     fi
@@ -168,8 +193,8 @@ start() {
 }
 stop() {
     ebegin "Stopping the Copal boot server"
-    start-stop-daemon --stop --quiet --oknodo --pidfile $RUN/http.pid
-    start-stop-daemon --stop --quiet --oknodo --pidfile $RUN/dnsmasq.pid
+    start-stop-daemon --stop --quiet --oknodo --retry TERM/10/KILL/5 --pidfile $RUN/http.pid
+    start-stop-daemon --stop --quiet --oknodo --retry TERM/10/KILL/5 --pidfile $RUN/dnsmasq.pid
     eend 0
 }
 SERVICE
@@ -198,6 +223,7 @@ add() {
     { awk -v m="$_m" '$1 != m' "$ETC/machines"; echo "$_m $n"; } > "$ETC/machines.new"
     chmod 644 "$ETC/machines.new"; mv "$ETC/machines.new" "$ETC/machines"
     restart; info "$_m may start from here, as $n"
+    rc-service -q $ME status >/dev/null 2>&1 || info "but the server is off: $ME on"
 }
 remove() {
     root remove; here; mac_of "${1:-}"
@@ -217,6 +243,9 @@ status() {
     while read -r m n; do
         [ -n "$m" ] || continue
         echo "  $m  $n"
+        a=$(echo "$m" | tr : -); [ -f "$ETC/answers/$a.txt" ] || a=default
+        if [ -f "$ETC/answers/$a.txt" ]; then echo "      answers: $a.txt, level $(sed -n "s/^COPAL_LEVEL=['\"]*\([a-z]*\).*/\1/p" "$ETC/answers/$a.txt")"
+        else echo "      answers: NONE, so nothing will be installed"; fi
         # The last words the board left in the web server's log.
         l=$(grep -F "/report/$m/" "$HLOG" 2>/dev/null | tail -1 | tr -cd 'A-Za-z0-9 _.:,/[]+-' | sed 's|^[^[]*\[\([^]]*\)\].*/report/[^/]*/\([^ ]*\).*|\1  \2|' | tr _ ' ')
         [ -z "$l" ] || echo "      $l"
@@ -245,8 +274,8 @@ v=${1:-}; [ $# -eq 0 ] || shift
 case "$v" in
     install) install_ "$@" ;;
     on|off|status|uninstall) $v ;;
-    add|remove) $v "$@" ;;
+    add|remove|answers) $v "$@" ;;
     _conf) root; conf ;;
     _ip) here; addr; echo "$IP" ;;
-    *) sed -n '5,32p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$v" ] || exit 2 ;;
+    *) sed -n '5,39p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$v" ] || exit 2 ;;
 esac
