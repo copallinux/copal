@@ -749,11 +749,12 @@ sd-%: | require-tools
 # A card that installs itself, with no screen and no keyboard, on the board it
 # was written for and no other. It says first what it will do; copal-prep.sh
 # still checks the disk and still wants both confirmations typed. The names a
-# card carries are in answers.txt: COPAL_LEVEL, COPAL_TARGET_MACS, ...
+# card carries are in answers.txt: COPAL_LEVEL, COPAL_TARGET_MACS, ...; MACS= here
+# names the board for this one card:  make sd-pi4-auto MACS=dc:a6:32:00:00:01
 SELF_BOARDS := zero2 pi3 pi4 cm4 pi5
 $(addprefix sd-,$(addsuffix -auto,$(SELF_BOARDS))): sd-%-auto: | require-tools
-	@sh tools/copal-headless.sh --show $*
-	CFG_FLEET_AUTO=1 CFG_TARGET_BOARD=$* MODEL=$* $(PREP)
+	@sh tools/copal-headless.sh --show $* $(if $(MACS),--macs "$(MACS)")
+	$(if $(MACS),CFG_TARGET_MACS="$(MACS)") CFG_FLEET_AUTO=1 CFG_TARGET_BOARD=$* MODEL=$* $(PREP)
 
 # The same board, written to a file. Named for the board so several can coexist
 # -- copal-zero2.img beside copal-pc.img -- rather than all colliding on IMG.
