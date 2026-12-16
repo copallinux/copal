@@ -12,6 +12,7 @@
 #   make layout-auto   the same, then log in and start the install
 #   make answers       identity and root password for an unattended install
 #   make sd-zero2      write a physical card for a Pi Zero 2 W
+#   make sd-pi4-auto   a card that installs itself, with no screen or keyboard
 #   make img-pc        write a bootable disk image for a PC
 #   make lint          syntax-check both scripts, including the generated one
 #   make redeploy      inside the guest: install this checkout's installer onto
@@ -137,6 +138,8 @@ help:
 	@printf '                    \033[36mpc pc32\033[0m                   x86_64 / x86 (UEFI)\n'
 	@printf '                    \033[36mvm\033[0m                        aarch64 (QEMU/UTM)\n'
 	@printf '                  pizero2 and pizero work too. e.g. \033[1mmake sd-zero2\033[0m\n'
+	@printf '  make sd-pi4-auto  a card that installs itself, with no screen and no\n'
+	@printf '                  keyboard, on that board only. \033[1mIt asks nobody anything.\033[0m\n'
 	@printf '\n'
 	@printf '\033[1m  Everything at once\033[0m\n'
 	@printf '  make cache      download every architecture'"'"'s payload, build nothing\n'
@@ -742,6 +745,15 @@ build-all:
 sd-%: | require-tools
 	@printf '\033[36m==>\033[0m Card for MODEL=%s. copal-prep.sh will ask which disk.\n' '$(call model_of,$*)'
 	MODEL=$(call model_of,$*) $(PREP)
+
+# A card that installs itself, with no screen and no keyboard, on the board it
+# was written for and no other. It says first what it will do; copal-prep.sh
+# still checks the disk and still wants both confirmations typed. The names a
+# card carries are in answers.txt: COPAL_LEVEL, COPAL_TARGET_MACS, ...
+SELF_BOARDS := zero2 pi3 pi4 cm4 pi5
+$(addprefix sd-,$(addsuffix -auto,$(SELF_BOARDS))): sd-%-auto: | require-tools
+	@sh tools/copal-headless.sh --show $*
+	CFG_FLEET_AUTO=1 CFG_TARGET_BOARD=$* MODEL=$* $(PREP)
 
 # The same board, written to a file. Named for the board so several can coexist
 # -- copal-zero2.img beside copal-pc.img -- rather than all colliding on IMG.

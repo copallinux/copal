@@ -169,13 +169,13 @@ stage_base_config() {
         # initramfs loads only the first it finds, which could be the starter,
         # and this configuration would be passed over at the next boot. What
         # the starter carried is in /etc now, so this commit keeps it.
-        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ]; then
+        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ] && ! fleet_auto; then
             mount -o remount,rw "$BOOT" 2>/dev/null || true
             rm -f "$BOOT/copal-first.apkovl.tar.gz" \
                 || die "could not remove $BOOT/copal-first.apkovl.tar.gz -- with two overlays the next boot may load the wrong one"
         fi
         # Without this, nothing at all survives a reboot on a diskless system.
-        lbu commit -d || die "lbu commit failed -- see above. Nothing will persist until this works."
+        commit_overlay || die "lbu commit failed -- see above. Nothing will persist until this works."
         ls -l "$BOOT"/*.apkovl.tar.gz
     else
         say "Root filesystem is persistent -- no lbu commit needed"

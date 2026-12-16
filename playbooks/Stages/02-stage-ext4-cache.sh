@@ -73,7 +73,7 @@ MSG
     lbu exclude "$P2MNT/cache"
 
     say "Committing"
-    lbu commit -d || die "lbu commit failed"
+    commit_overlay || die "lbu commit failed"
 
     # Prove the mount point really is in the overlay rather than assuming it.
     say "Verifying the overlay contains the mount point"

@@ -499,7 +499,7 @@ FSTAB
 
     # What is already on the PC's other disks: fstab lines, nofail, read-only
     # where Windows lives. Never written to.
-    is_pi_boot || mount_existing_volumes /mnt
+    is_pi_boot || fleet_auto || mount_existing_volumes /mnt
 
     [ -n "$TGT_DISK" ] && register_efi_boot "$TGT_DISK"
 

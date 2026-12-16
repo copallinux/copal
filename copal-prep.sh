@@ -528,6 +528,20 @@ CFG_FLEET_TOKEN="${CFG_FLEET_TOKEN:-${COPAL_FLEET_TOKEN:-}}"
 # basename, because the path this Mac used means nothing on a Raspberry Pi.
 CFG_FLEET_CA="${CFG_FLEET_CA:-${COPAL_FLEET_CA:-}}"
 
+# A CARD THAT INSTALLS ITSELF: no screen, no keyboard, nobody there.
+# COPAL_FLEET_AUTO='1' in answers.txt, or 'make sd-pi4-auto'. Unset, every card
+# is written as it always was. tools/copal-headless.sh holds all of it -- what
+# is put on the card and the gate that decides which board may be installed --
+# and is asked here, before any disk is chosen, whether these answers will do.
+# COPAL_HEADLESS=1 alone gives the network and ssh, and starts nothing.
+CFG_FLEET_AUTO="${CFG_FLEET_AUTO:-${COPAL_FLEET_AUTO:-}}"
+CFG_LEVEL="${CFG_LEVEL:-${COPAL_LEVEL:-console}}"
+CFG_TARGET_BOARD="${CFG_TARGET_BOARD:-${COPAL_TARGET_BOARD:-}}"
+CFG_TARGET_MACS="${CFG_TARGET_MACS:-${COPAL_TARGET_MACS:-auto}}"
+CFG_TARGET_DISK="${CFG_TARGET_DISK:-${COPAL_TARGET_DISK:-sd}}"
+CFG_HEADLESS="${CFG_HEADLESS:-${COPAL_HEADLESS:-}}"
+HEADLESS_SH="$(dirname "$0")/tools/copal-headless.sh"
+
 # --- defaults written into the answer file on the card ----------------------
 # setup-alpine reads these non-interactively, so first boot asks almost nothing.
 CFG_KEYMAP="${CFG_KEYMAP:-us us}"
@@ -940,6 +954,17 @@ ARCH="${ARCH:-$MODEL_ARCH}"
 [ -n "$MODEL" ] || [ "$ARCH" != armhf ] || warn "No MODEL set -- defaulting to ARCH=armhf (Pi Zero 1 / Zero W / Pi 1).
          A Zero 2, Pi 3, 4 or 5 will hang at the rainbow screen with this.
          Pass MODEL=zero2 (or pi3/pi4/pi5) if that is your board."
+
+if [ "$CFG_FLEET_AUTO" = 1 ]; then
+    CFG_TARGET_BOARD="${CFG_TARGET_BOARD:-$MODEL}"
+    [ "$CFG_TARGET_BOARD" = "$MODEL" ] \
+        || die "answers.txt says COPAL_TARGET_BOARD='$CFG_TARGET_BOARD', and this card is for MODEL='$MODEL'.
+       The card would refuse the board it was written for. Nothing was written."
+    [ "$CFG_TARGET_DISK" = sd ] || die "COPAL_TARGET_DISK='$CFG_TARGET_DISK': 'sd' is the only value. Nothing was written."
+    [ -n "$CFG_ROOT_PW_HASH" ] || die "a card that installs itself needs a root password hash: run 'make answers' first. Nothing was written."
+    sh "$HEADLESS_SH" --check --board "$CFG_TARGET_BOARD" --macs "$CFG_TARGET_MACS" --level "$CFG_LEVEL" \
+        || die "these answers will not do for a card that installs itself. Nothing was written."
+fi
 
 # Which device tree the firmware will actually load for this board. The verify
 # step used to demand all three Zero .dtbs on every card, which is wrong: the
@@ -3110,6 +3135,12 @@ set -eu
 # config.txt is NOT the marker any more. It is a Raspberry Pi firmware file and
 # does not exist on a PC card.
 find_boot() {
+    # The service of a card that installs itself (tools/copal-headless.sh) has
+    # already found the card it started from, and says so: another disk's
+    # answers.txt must not be taken for it.
+    if [ -n "${COPAL_BOOT_DIR:-}" ] && [ -f "$COPAL_BOOT_DIR/answers.txt" ]; then
+        echo "$COPAL_BOOT_DIR"; return 0
+    fi
     # Already mounted somewhere: /boot after stage 3, /media/* before it.
     for _d in /boot /media/*; do
         [ -d "$_d" ] || continue
@@ -3812,6 +3843,26 @@ is_mounted()   { awk -v m="$1" '$2 == m { found = 1 } END { exit !found }' /proc
 apkovl_exists() { ls "$BOOT"/*.apkovl.tar.gz 2>/dev/null | grep -qv '/copal-first\.apkovl\.tar\.gz$'; }
 # "has stage 3 already run" -- the boot configuration carries a root= once it
 # has. Two different files, because two different bootloaders.
+# A card that installs itself, with nobody there (COPAL_FLEET_AUTO='1' in
+# answers.txt). No disk but the card is ever written in this mode.
+fleet_auto() { grep -q "^COPAL_FLEET_AUTO=['\"]\{0,1\}1" "$ANSWERS" 2>/dev/null; }
+# 'lbu commit -d' removes the old overlay and then writes the new one, and a
+# power cut between the two leaves a card that starts with no network and no
+# ssh. With nobody there to see it, write the new one beside the old and
+# rename it into place.
+commit_overlay() {
+    fleet_auto || { lbu commit -d; return $?; }
+    mount -o remount,rw "$BOOT" 2>/dev/null || true
+    _ov="$(hostname).apkovl.tar.gz"
+    lbu package "$BOOT/copal-overlay.new" || return 1
+    gzip -t "$BOOT/copal-overlay.new" || return 1
+    sync
+    mv -f "$BOOT/copal-overlay.new" "$BOOT/$_ov" || return 1
+    for _o in "$BOOT"/*.apkovl.tar.gz; do
+        [ "$_o" = "$BOOT/$_ov" ] || rm -f "$_o"
+    done
+    sync
+}
 sys_installed() {
     if [ -f "$BOOT/cmdline.txt" ]; then
         grep -q 'root=' "$BOOT/cmdline.txt" 2>/dev/null
@@ -5688,6 +5739,11 @@ browse_disk() {  # <disk>
 choose_root_target() {
     TGT_DISK=''; SWAP_DISK=''; SWAP_GIB=0
     STICK_DISK=$DISKDEV
+    if fleet_auto; then
+        say "Where the root filesystem goes"
+        note "on the card itself ($STICK_DISK): this card installs by itself, and touches no other disk"
+        return 0
+    fi
     # A Pi boots from its card and keeps booting from it; a PC from a stick it
     # can do without afterwards. Same question, different words.
     if is_pi_boot; then _med=card; else _med=stick; fi
@@ -23099,13 +23155,13 @@ stage_base_config() {
         # initramfs loads only the first it finds, which could be the starter,
         # and this configuration would be passed over at the next boot. What
         # the starter carried is in /etc now, so this commit keeps it.
-        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ]; then
+        if [ -f "$BOOT/copal-first.apkovl.tar.gz" ] && ! fleet_auto; then
             mount -o remount,rw "$BOOT" 2>/dev/null || true
             rm -f "$BOOT/copal-first.apkovl.tar.gz" \
                 || die "could not remove $BOOT/copal-first.apkovl.tar.gz -- with two overlays the next boot may load the wrong one"
         fi
         # Without this, nothing at all survives a reboot on a diskless system.
-        lbu commit -d || die "lbu commit failed -- see above. Nothing will persist until this works."
+        commit_overlay || die "lbu commit failed -- see above. Nothing will persist until this works."
         ls -l "$BOOT"/*.apkovl.tar.gz
     else
         say "Root filesystem is persistent -- no lbu commit needed"
@@ -23183,7 +23239,7 @@ MSG
     lbu exclude "$P2MNT/cache"
 
     say "Committing"
-    lbu commit -d || die "lbu commit failed"
+    commit_overlay || die "lbu commit failed"
 
     # Prove the mount point really is in the overlay rather than assuming it.
     say "Verifying the overlay contains the mount point"
@@ -23688,7 +23744,7 @@ FSTAB
 
     # What is already on the PC's other disks: fstab lines, nofail, read-only
     # where Windows lives. Never written to.
-    is_pi_boot || mount_existing_volumes /mnt
+    is_pi_boot || fleet_auto || mount_existing_volumes /mnt
 
     [ -n "$TGT_DISK" ] && register_efi_boot "$TGT_DISK"
 
@@ -38050,6 +38106,15 @@ MSG
         [ "$_rc" = 0 ] || warn "stage $_s exited $_rc -- carrying on with the rest"
         copal_event "stage$_s" stage "$([ "$_rc" = 0 ] && echo ok || echo failed)" "\"rc\":$_rc"
         tui_stage_end
+        # Stage 3 reboots from inside itself, so to come back from it is to
+        # have failed. A person can read the warning and choose; with nobody
+        # there the stages after it would fill the RAM and end in a reboot.
+        # Stop, and let the service that started this count it and try again.
+        if [ "$_s" = 3 ] && fleet_auto && is_diskless; then
+            tui_capture_off; tui_end
+            warn "stage 3 did not move the system onto the card -- stopping here"
+            return 1
+        fi
     done
 
     # Put stdout back on the log before taking the screen down, so the summary
@@ -40635,6 +40700,13 @@ step "Verify the card, then flush and eject" \
     "files that appear to have copied successfully."
 
 phase "Verify and flush"
+if [ "$CFG_FLEET_AUTO" = 1 ]; then
+    sh "$HEADLESS_SH" "$MNT" --auto --board "$CFG_TARGET_BOARD" --macs "$CFG_TARGET_MACS" --level "$CFG_LEVEL" >&2 \
+        || { [ "$REFRESH" -eq 1 ] || die "the card is written, but could not be made to install itself. Do not use it."
+             warn "refreshed, but this card will not install itself: see above"; }
+elif [ "$CFG_HEADLESS" = 1 ]; then
+    sh "$HEADLESS_SH" "$MNT" --level "$CFG_LEVEL" >&2 || die "the card is written, but ssh could not be added to it."
+fi
 info "Verifying required boot files on the card..."
 MISSING=0
 case "$PLATFORM" in
