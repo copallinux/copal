@@ -188,7 +188,7 @@ start() {
     . $ETC/settings
     start-stop-daemon --start --pidfile $RUN/dnsmasq.pid --exec /usr/sbin/dnsmasq -- --conf-file=$ETC/dnsmasq.conf &&
     start-stop-daemon --start --background --make-pidfile --pidfile $RUN/http.pid --exec /usr/bin/darkhttpd -- \\
-        $SRV/http --addr "\$($BIN _ip)" --port "\$PORT" --log $HLOG --no-listing --no-server-id --chroot --uid nobody --gid nobody
+        $SRV/http --addr "\$($BIN _ip)" --port "\$PORT" --log $HLOG --no-listing --no-server-id --timeout 300 --chroot --uid nobody --gid nobody
     eend \$?
 }
 stop() {

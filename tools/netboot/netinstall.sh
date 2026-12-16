@@ -205,6 +205,14 @@ while [ ! -f "$RUN/private.tar" ]; do
 done
 
 # ------------------------------------------------------------------- write ---
+# Into memory first: a slow card can hold up a transfer for so long that the
+# server gives up, and this way nothing is erased before everything is here.
+state "FETCHING: answers $FROM.txt"
+PUB=/var/tmp/card.tar; mkdir -p /var/tmp; rm -f "$PUB"; n=0
+until wget -q -c -T 60 -O "$PUB" "$SERVER/card.tar" 2>> "$LOG" && tar -tf "$PUB" > /dev/null 2>> "$LOG"; do
+    n=$((n + 1)); [ "$n" -lt 10 ] || stop_here "FAILED: the public half did not arrive whole. Nothing was written"
+    sleep 5
+done
 # Asked again: the card may have been changed while it waited.
 was=$CARD:$HOW:$SECTORS
 may_erase || stop_here "REFUSED: $WHY. Nothing was written"
@@ -245,7 +253,8 @@ mounted rw || fail "the new boot partition cannot be mounted"
 : > "$MNT/copal-unfinished"; sync
 # start4.elf travels in copal-last/ and goes into place at the very end: until
 # then the Pi's bootloader finds nothing to start on this card.
-wget -T 60 -O - "$SERVER/card.tar" 2>> "$LOG" | tar -x -o -f - -C "$MNT" 2>> "$LOG" || fail "the public half did not arrive whole"
+tar -x -o -f "$PUB" -C "$MNT" 2>> "$LOG" || fail "the public half could not be written"
+rm -f "$PUB"
 tar -x -o -f "$RUN/private.tar" -C "$MNT" 2>> "$LOG" || fail "the private half could not be written"
 umount "$MNT" || fail "the card would not let go"
 sync; echo 3 > /proc/sys/vm/drop_caches
