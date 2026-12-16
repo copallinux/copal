@@ -23086,6 +23086,13 @@ stage_base_config() {
     # in, DHCP asked again, then on.
     require_network || warn "no network yet -- stage 1 finishes, but stage 2 and everything after it needs one"
 
+    # setup-alpine leaves the community repository commented out. At the
+    # console level nothing later turned it on: yarra, a Pi 4, skipped 43
+    # packages in stage 7 (zig, ocaml, just ..., 16 December 2026).
+    if ! grep -q '^http.*/community[[:space:]]*$' /etc/apk/repositories 2>/dev/null; then
+        sed -i 's|^#[[:space:]]*\(http.*/community\)[[:space:]]*$|\1|' /etc/apk/repositories
+        note "the community repository is on"
+    fi
     dedupe_repositories
 
     # hwdrivers back beside udev, before the commit. setup-devd udev takes it
