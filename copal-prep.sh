@@ -11600,7 +11600,8 @@ NPMG
             | sed 's/^/    /'
         as_user 'claude plugin list' 2>/dev/null | grep -q rust-analyzer-lsp \
             || note "not installed -- later, as $PI_USER: claude plugin install rust-analyzer-lsp@claude-plugins-official"
-        install_claude_in_chrome
+        # Chromium is a browser for a desktop: not at console, which has none.
+        [ "$(copal_profile)" = console ] || install_claude_in_chrome
     fi
     note "Sign in by running:  claude      (as $PI_USER, not as root)"
     note "Credentials land in ~/.claude, so run it as the account you use."
@@ -13593,6 +13594,13 @@ dev_install_terminals() {
     add_optional tmux screen
     note "tmux   the modern one: panes, detach, resize. 'copal-guide tmux'"
     note "screen the classic: on every unix you will ever log in to"
+
+    # The rest of this function is windows -- emulators, a CRT, drop-downs --
+    # and the console level has no display to open one on.
+    if [ "$(copal_profile)" = console ]; then
+        note "console level: no terminal emulators -- the TTY and ssh are the terminals here"
+        return 0
+    fi
 
     # A spread of emulators, installed rather than offered, because they are
     # small and the whole point is having a choice at the keyboard rather than a
