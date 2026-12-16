@@ -214,6 +214,8 @@ D=/dev/$CARD
 for m in $(awk -v d="$D" 'index($1, d) == 1 { print $2 }' /proc/mounts); do umount "$m" 2>/dev/null; done
 awk -v d="$D" 'index($1, d) == 1 { f = 1 } END { exit !f }' /proc/mounts && stop_here "REFUSED: the card is in use and would not let go. Nothing was written"
 fail() { umount "$MNT" 2>/dev/null; rm -f "$RUN/private.tar"; stop_here "FAILED: $*. The card will not start; take the power away and give it back to try again"; }
+# After every write mdev makes the node anew, and for a moment there is none.
+mounted() { _n=0; until mount -t vfat -o "$1" "${D}p1" "$MNT" 2>> "$LOG"; do _n=$((_n + 1)); [ "$_n" -lt 30 ] || return 1; sleep 1; done; }
 state "WRITING: answers $FROM.txt"
 # The approval goes into sector 8 before anything is erased, so that a power cut
 # at any later moment leaves a card this may begin again.
@@ -239,7 +241,7 @@ while [ "$good" -lt 4 ]; do
 done
 for m in $(awk -v d="$D" 'index($1, d) == 1 { print $2 }' /proc/mounts); do umount "$m" 2>/dev/null; done
 mkfs.vfat -n COPALBOOT "${D}p1" >> "$LOG" 2>&1 || fail "mkfs.vfat failed"
-mount -t vfat -o rw "${D}p1" "$MNT" || fail "the new boot partition cannot be mounted"
+mounted rw || fail "the new boot partition cannot be mounted"
 : > "$MNT/copal-unfinished"; sync
 # start4.elf travels in copal-last/ and goes into place at the very end: until
 # then the Pi's bootloader finds nothing to start on this card.
@@ -248,12 +250,12 @@ tar -x -o -f "$RUN/private.tar" -C "$MNT" 2>> "$LOG" || fail "the private half c
 umount "$MNT" || fail "the card would not let go"
 sync; echo 3 > /proc/sys/vm/drop_caches
 state "CHECKING"
-mount -t vfat -o ro "${D}p1" "$MNT" || fail "the card cannot be read back"
+mounted ro || fail "the card cannot be read back"
 # The sums came over ssh, so this also catches a public half that was tampered with.
 ( cd "$MNT" && sha256sum -c copal-card.sums ) > "$RUN/check" 2>&1 || { grep -v ': OK$' "$RUN/check" | head -5 >> "$LOG"; fail "files on the card are not what the Mac sent"; }
 umount "$MNT"
 dd if=/dev/zero of="$D" bs=512 seek=8 count=2 conv=notrunc,fsync 2>/dev/null || fail "the card cannot be written"
-mount -t vfat -o rw "${D}p1" "$MNT" || fail "the card cannot be mounted to finish it"
+mounted rw || fail "the card cannot be mounted to finish it"
 mv "$MNT"/copal-last/* "$MNT/" && rmdir "$MNT/copal-last" && rm -f "$MNT/copal-unfinished" "$MNT/copal-card.sums" || fail "the last files could not be put in place"
 umount "$MNT" || fail "the card would not let go"
 sync; rm -f "$RUN/private.tar"
