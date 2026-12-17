@@ -9,17 +9,17 @@ Nothing has to be set on the router, and no boot server is involved.
 - A Raspberry Pi 4
 - An SD card of 32 GB or more. **Everything on it will be erased**
 - A network cable from the Pi to the switch or router. Wi-Fi will not do
-- The Pi's hardware address (like `dc:a6:32:12:34:56`), if you know it
+- The Pi's hardware address, if you know it: six pairs of letters and numbers with colons
 
 ## 1. Write the card, on the Mac
 
 Put the card in the Mac. In Terminal, with your own name and address in place of these:
 
     cd ~/code/copal
-    CFG_HOSTNAME=danube make sd-pi4-auto MACS=dc:a6:32:12:34:56
+    CFG_HOSTNAME=danube make sd-pi4-auto MACS=YOUR-PIS-ADDRESS
 
 - `CFG_HOSTNAME` is the Pi's name. Leave it out and a river or lake is picked for you.
-- `MACS` locks the card to that one Pi. **If you don't know the address, leave `MACS=...` out:** the card then locks itself to the first Pi 4 it starts in.
+- `MACS` locks the card to that one Pi. **Put your own Pi's address there, not the words YOUR-PIS-ADDRESS.** **If you don't know the address, leave `MACS=...` out:** the card then locks itself to the first Pi 4 it starts in.
 
 It stops at each step and tells you what comes next:
 
