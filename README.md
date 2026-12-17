@@ -97,6 +97,51 @@ menus as they actually appear.
 
 ---
 
+## How to: the commands, in one place
+
+The commands asked for most, each ready to paste. The long version of the first is [docs/headless-card.md](docs/headless-card.md).
+
+**Install a Raspberry Pi 4 with no screen and no keyboard.** Put a card of 32 GB or more in the Mac (all of it is erased), then:
+
+    cd ~/code/copal
+    CFG_HOSTNAME=NAME make sd-pi4-auto MACS=auto
+
+`MACS=auto` locks the card to the first Pi 4 it starts in; put it straight into that one. Answer `disk4` (check the size), `disk4` again, `ERASE`, and Enter until **Done. Card ejected**. Then card, network cable, power.
+
+**Watch it install** (Ctrl-C stops the watching, not the install):
+
+    sh ~/code/copal/tools/copal-headless.sh --watch NAME
+
+**Sign in when it has finished:**
+
+    ssh user@NAME.lan
+
+**See which stage it is on:**
+
+    ssh user@NAME 'grep DONE /boot/copal-auto; tail -5 /boot/copal.log'
+
+No `copal-auto` file means the install has finished.
+
+**Packages it skipped**, which another try may add:
+
+    ssh user@NAME 'grep -a "skipped .* -- " /boot/copal.log | sort -u'
+    ssh -t user@NAME "doas apk add PACKAGE ..."
+
+**A card that skipped many packages** (the community collection was off; cards before 16 December 2026):
+
+    ssh -t user@NAME "doas sh -c 'sed -i \"s|^#[[:space:]]*\\(http.*/community\\)|\\1|\" /etc/apk/repositories && apk update'"
+    ssh -t user@NAME "doas sh /boot/copal-init.sh"      # then stages 7, 10 and 12
+
+**Shut a Pi down:**
+
+    ssh -t user@NAME "doas poweroff"
+
+**The network boot server on columbia** (another way to fill a card; see [docs/netboot.md](docs/netboot.md)):
+
+    ssh user@columbia copal-netboot status
+
+---
+
 ## Quick start — x86_64 in UTM, on full automatic
 
 The shortest route from nothing to a running desktop: no card, no Pi, and no
