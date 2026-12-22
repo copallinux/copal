@@ -14908,6 +14908,9 @@ CONF
 # the stock extractor has asked and been refused. Its media is looked for in
 # the post's own element only: the page goes on to show other posts, and a
 # link post was once given a stranger's video from further down.
+# It reads the thread past the first page, a "more comments" form at a
+# time, up to reddit:max_comments (ytq passes its COMMENTS cap); and a post
+# of text alone becomes a card of its title and text, as an X text post does.
 #
 # copal_twitter, copal_youtube_post: a post of photos -- X's, a Reddit image
 # or gallery, a YouTube community post -- was "No video could be found", and
@@ -15317,9 +15320,18 @@ PY
 # the post to the page. A signed-in run, a quarantined or private subreddit,
 # and every other error are the stock extractor's, unchanged.
 #
-# It also gives Reddit comments, which the stock extractor never had: those
-# the first page holds (the top of the thread, about 25, with their first
-# replies), as yt-dlp's usual comment dicts.
+# It also gives Reddit comments, which the stock extractor never had, as
+# yt-dlp's usual comment dicts. The first page holds the top of the thread,
+# about 25 with their first replies; the rest the page loads as it is read,
+# a "more comments" form at a time, and this asks for those in turn as the
+# page would -- the next top-level comments first, then the hidden replies --
+# until max_comments (the reddit:max_comments extractor argument, 200 if not
+# given) are in hand or none are left. comment_count stays the post's own
+# count, so "200 of 1,234" can be said, not "200 of 200".
+#
+# A post of text alone is kept as a card of its title and text (see
+# copal_slideshow.text_post), with the author's Reddit picture: the text
+# itself, exactly, is in the notes, and the discussion follows it.
 #
 # And a post of photos -- one image, or a gallery -- which yt-dlp never
 # kept, becomes a slideshow video of the photos at their stored size
@@ -15338,9 +15350,10 @@ from yt_dlp.utils import (
     truncate_string,
     unescapeHTML,
     url_or_none,
+    urlencode_postdata,
 )
 
-from .copal_slideshow import photo_post
+from .copal_slideshow import photo_post, text_post
 
 
 class CopalRedditPageIE(RedditIE, plugin_name='copal'):
@@ -15366,11 +15379,14 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
         if not post:
             raise ExtractorError('Reddit\'s page has no post in it; the page may have changed', expected=True)
         title = unescapeHTML(post.get('post-title') or '')
+        # The text's own element; around it the page has a "Read more"
+        # button, which is not the post's.
+        body = clean_html(get_element_by_id(f'{post.get("id") or "t3_" + post_id}-post-rtjson-content', page) or self._search_regex(
+            r'(?s)<div[^>]+slot="text-body"[^>]*>(.+?)</div>\s*</div>', page, 'text', default=None)) or None
         info = {
             'title': truncate_string(title, left=72),
             'alt_title': title or None,
-            'description': clean_html(self._search_regex(
-                r'(?s)<div[^>]+slot="text-body"[^>]*>(.+?)</div>\s*</div>', page, 'text', default=None)) or None,
+            'description': body,
             'timestamp': parse_iso8601(post.get('created-timestamp')),
             'uploader': post.get('author'),
             'channel_id': post.get('subreddit-name') or (post.get('subreddit-prefixed-name') or '').removeprefix('r/') or None,
@@ -15378,7 +15394,7 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
             'comment_count': int_or_none(post.get('comment-count')),
             'age_limit': 18 if 'nsfw' in post else 0,
             'webpage_url': f'https://www.reddit.com/{slug}/{title_part + "/" if title_part else ""}',
-            '__post_extractor': self.extract_comments(page),
+            '__post_extractor': self.extract_comments(page, post_id, int_or_none(post.get('comment-count'))),
         }
 
         # The post's media is looked for in the post's own element only: the
@@ -15395,6 +15411,8 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
             if href and 'reddit.com' not in href and 'v.redd.it' not in href:
                 # A link post: what it links to is someone else's video.
                 return {**info, 'id': post_id, 'display_id': post_id, '_type': 'url_transparent', 'url': href}
+            if title and post.get('post-type') in ('text', 'self', None):
+                return self._card(post, page, {**info, 'id': post_id, 'display_id': post_id}, title, body)
             self.raise_no_formats('No video in this post', expected=True, video_id=post_id)
             return {**info, 'id': post_id, 'display_id': post_id}
 
@@ -15405,11 +15423,13 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
         formats.extend(dash)
         self._merge_subtitles(dash_subs, target=subtitles)
         caption = url_or_none(unescapeHTML(player.get('caption-url') or ''))
-        vtt = caption and self._download_webpage(caption, post_id, 'Downloading the captions', fatal=False)
+        vtt = caption and self._download_webpage(caption, post_id, 'Downloading the captions', fatal=False, errnote=False)
+        # Every player names a caption file; a video Reddit has no captions
+        # for answers it with 403. Captions only when the file came.
         if vtt:
             subtitles = {'en': [{'data': self._one_cue_a_line(vtt), 'ext': 'vtt'}]}
-        elif caption and not subtitles:
-            subtitles = {'en': [{'url': caption, 'ext': 'vtt'}]}
+        elif caption:
+            self.to_screen(f'{post_id}: Reddit has no captions for this video')
         poster = url_or_none(unescapeHTML(player.get('poster') or ''))
         return {
             **info,
@@ -15425,6 +15445,25 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
             }] if poster else [],
             'duration': int_or_none(player.get('duration')),
         }
+
+    def _card(self, post, page, info, title, body):
+        """A post of text alone, as a card: the title, then the text."""
+        icons = [post.get('icon'), self._search_regex(
+            r'<img\s[^>]*src="([^"]+)"[^>]*shreddit-subreddit-icon__icon', page, 'subreddit icon', default=None)]
+        for icon in icons:
+            icon = url_or_none(unescapeHTML(icon or ''))
+            ext = icon and self._search_regex(r'\.(png|jpe?g|webp|gif)(?:[?#]|$)', icon, 'picture type', default=None)
+            if ext:
+                break
+        else:
+            self.raise_no_formats('A post of text, but no picture to draw its card around', expected=True,
+                                  video_id=info['id'])
+            return info
+        return text_post(self, info, {
+            'name': f"u/{info.get('uploader') or '[deleted]'}",
+            'timestamp': info.get('timestamp'),
+            'text': '\n\n'.join(filter(None, [title, body])),
+        }, {'url': icon, 'ext': 'jpg' if ext == 'jpeg' else ext})
 
     def _page(self, url, post_id):
         """The post's page, with Reddit's JavaScript challenge answered."""
@@ -15526,7 +15565,56 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
         m = re.search(rf'<{name}\s[^>]*>', page)
         return extract_attributes(m.group(0)) if m else None
 
-    def _get_comments(self, page):
+    def extract_comments(self, page, post_id, total=None):
+        """yt-dlp's, with comment_count left at the post's own count when
+        fewer than that were read."""
+        read = super().extract_comments(page, post_id)
+        if read is None:
+            return None
+
+        def extractor():
+            got = read()
+            if total and got.get('comments') is not None and total > len(got['comments']):
+                got['comment_count'] = total
+            return got
+        return extractor
+
+    # A "more comments" form on the page: the address it posts to, and its
+    # cursor. One with top-level=1 brings the next top-level comments; the
+    # others, the replies hidden under one comment.
+    _MORE_RE = (r'<faceplate-partial\s[^>]*src="(/svc/shreddit/more-comments/[^"]+)"[^>]*>\s*'
+                r'<input\s[^>]*name="cursor"[^>]*value="([^"]*)"')
+    # Each answer is a whole page (some 400 KB) of about five comments.
+    _MORE_PAGES = 60
+
+    def _get_comments(self, page, post_id):
+        limit = int_or_none(self._configuration_arg('max_comments', [None], ie_key='Reddit')[0]) or 200
+        seen, top, replies, asked = set(), [], [], 0
+        while True:
+            for src, cursor in re.findall(self._MORE_RE, page):
+                (top if 'top-level=1' in src else replies).append((unescapeHTML(src), unescapeHTML(cursor)))
+            for c in self._comments_in(page):
+                if c['id'] in seen:
+                    continue
+                if len(seen) >= limit:
+                    return
+                seen.add(c['id'])
+                yield c
+            if not (top or replies) or asked >= self._MORE_PAGES:
+                return
+            src, cursor = (top or replies).pop(0)
+            asked += 1
+            # The page's session cookie names the token its forms send.
+            csrf = self._get_cookies('https://www.reddit.com/').get('csrf_token')
+            page = self._download_webpage(
+                f'https://www.reddit.com{src}', post_id, f'Downloading more comments ({len(seen)} so far)',
+                data=urlencode_postdata({'cursor': cursor, 'csrf_token': csrf.value if csrf else ''}),
+                headers={'Content-Type': 'application/x-www-form-urlencoded'}, fatal=False)
+            if not page:
+                self.report_warning(f'{post_id}: Reddit gave no more comments; keeping the {len(seen)} read')
+                return
+
+    def _comments_in(self, page):
         for m in re.finditer(r'<shreddit-comment\s[^>]*>', page):
             c = extract_attributes(m.group(0))
             thing = c.get('thingid') or c.get('thingId')
