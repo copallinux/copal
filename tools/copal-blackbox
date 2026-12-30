@@ -33,7 +33,13 @@
 # copal-prep.sh, which writes it to /usr/local/bin/copal-blackbox.
 #
 # HOW TO READ AN ENDING
-#   "clean end" in events.log       it was shut down, or stopped by hand
+#   "clean end: shutdown"           the machine was turned off or restarted in
+#                                   the ordinary way: /etc/local.d's stop hook
+#                                   says so before any other service is stopped
+#   "clean end: stopped by hand"    copal-blackbox stop; what came after is
+#                                   not recorded
+#   waits=N                         programs that had to wait for memory since
+#                                   the last reading; many, often, is pressure
 #   STALL lines, avail near zero    out of memory: it thrashed, then locked
 #   steady lines, then nothing      not memory: the kernel, GPU or VM stopped
 
@@ -50,6 +56,7 @@ if [ "$(id -u)" = 0 ]; then BASE=/var/local/copal-blackbox
 else BASE="${XDG_STATE_HOME:-$HOME/.local/state}/copal-blackbox"; fi
 BASE="${BLACKBOX_DIR:-$BASE}"
 HOOK=/etc/local.d/copal-blackbox.start
+OFFHOOK=/etc/local.d/copal-blackbox.stop
 
 die()   { printf 'copal-blackbox: %s\n' "$*" >&2; exit 1; }
 have()  { command -v "$1" >/dev/null 2>&1; }
@@ -85,8 +92,11 @@ read_mem() {
 
 read_vm() {
     local k v
+    WAITS=0
     while read -r k v; do
         case "$k" in
+            # A program that had to stop and make room before it got memory.
+            allocstall_*|compact_stall) WAITS=$((WAITS+v)) ;;
             pswpin) SWIN=$v ;; pswpout) SWOUT=$v ;;
             pgmajfault) MAJ=$v ;; oom_kill) OOM=$v ;;
         esac
@@ -147,17 +157,54 @@ pack_old() {
 
 # shellcheck disable=SC2329,SC2317  # called by the traps below
 finish() {
+    local why=""
     trap - EXIT INT TERM HUP
+    # The word first, the copying after: at a shutdown the KILL follows the
+    # TERM with nothing between them, and a clean end not yet written down
+    # reads as a lock.
+    read -r why 2>/dev/null < "$BASE/why"
+    event "clean end: ${why:-told to stop ($1)}"
+    rm -f "$BASE/pid" "$BASE/why"
     [ -n "${KMSG:-}" ] && kill "$KMSG" 2>/dev/null
     copy_varlog
-    event "clean end ($1)"
-    rm -f "$BASE/pid"
     exit 0
+}
+
+# How a recording ended, in a few words. An archive is read without unpacking.
+ending() {  # <boot directory or archive>
+    local l
+    case "$1" in
+        *.zst) l=$(zstd -dcq "$1" | tar -xOf - "$(basename "$1" .tar.zst)/events.log" 2>/dev/null | tail -n 1) ;;
+        *.gz)  l=$(tar -xzOf "$1" "$(basename "$1" .tar.gz)/events.log" 2>/dev/null | tail -n 1) ;;
+        *)     l=$(tail -n 1 "$1/events.log" 2>/dev/null) ;;
+    esac
+    case "$l" in
+        # Straight after the date and time, or it is a line about another boot.
+        ????-??-??\ ??:??:??\ "clean end"*) printf 'clean%s' "${l#*clean end}" ;;
+        *) printf 'HARD STOP: no clean end was written' ;;
+    esac
+}
+
+# The newest recording that is not this boot's.
+previous() {
+    local id
+    read -r id < /proc/sys/kernel/random/boot_id
+    # shellcheck disable=SC2010  # the names are this script's own
+    ls -1dr "$BASE"/boot-* 2>/dev/null | grep -v -- "-${id%%-*}" | grep -v '\.new$' | head -1
+}
+
+# Ask the recorder to end, with the reason, and wait until it has.
+stop_it() {  # <pid> <reason>
+    local n=0
+    printf '%s\n' "$2" > "$BASE/why"
+    kill "$1" || return 1
+    while [ -d "/proc/$1" ] && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+    [ ! -d "/proc/$1" ]
 }
 
 run() {
     local p boot last=0 lastcopy=0 lasttop=0 lastlow=0 t gap load tmp log
-    local oin oout omaj ooom
+    local oin oout omaj ooom owait
     p=$(live_pid) && die "already recording, pid $p"
     mkdir -p "$BASE" || die "cannot write $BASE"
     chmod 700 "$BASE"          # /var/log has root-only files in it
@@ -168,6 +215,7 @@ run() {
     [ -n "$DIR" ] || { printf -v t '%(%Y%m%d-%H%M%S)T' -1; DIR=$BASE/boot-$t-${boot%%-*}; }
     mkdir -p "$DIR"
     echo $$ > "$BASE/pid"
+    rm -f "$BASE/why"
     # Not getconf, which a small Alpine may not have.
     PAGE_KB=$(awk '/^KernelPageSize:/ { print $2; exit }' /proc/self/smaps 2>/dev/null)
     PAGE_KB=${PAGE_KB:-4}
@@ -176,6 +224,11 @@ run() {
     trap 'finish TERM' TERM; trap 'finish HUP' HUP
 
     event "start: kernel $(uname -r), every ${EVERY}s, swap: $(awk 'NR>1{printf "%s %dM  ",$1,$3/1024}' /proc/swaps)"
+    p=$(previous)
+    if [ -n "$p" ]; then
+        p="the boot before this one, ${p##*/}: $(ending "$p")"
+        event "$p"; logger -t copal-blackbox "$p" 2>/dev/null
+    fi
     if [ "$(id -u)" = 0 ]; then
         # The OOM killer must not pick the witness.
         echo -1000 > /proc/self/oom_score_adj
@@ -184,7 +237,7 @@ run() {
         KMSG=$!
     fi
 
-    read_vm; oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+    read_vm; oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM owait=$WAITS
     while :; do
         printf -v t '%(%s)T' -1
         gap=$((t-last))
@@ -197,11 +250,11 @@ run() {
         tmp=$(stat -f -c '%a %b' /tmp);     tmp=$(( 100 - 100*${tmp% *}/${tmp#* } ))
         log=$(stat -f -c '%a %b' /var/log); log=$(( 100 - 100*${log% *}/${log#* } ))
         now
-        printf '%s avail=%dM swapfree=%d/%dM swapin=%d swapout=%d majflt=%d shmem=%dM slab=%dM dirty=%dM wb=%dM tmp=%d%% varlog=%d%% load=%s\n' \
-            "$NOW" "$AVAIL" "$SWF" "$SWT" $((SWIN-oin)) $((SWOUT-oout)) $((MAJ-omaj)) \
+        printf '%s avail=%dM swapfree=%d/%dM swapin=%d swapout=%d majflt=%d waits=%d shmem=%dM slab=%dM dirty=%dM wb=%dM tmp=%d%% varlog=%d%% load=%s\n' \
+            "$NOW" "$AVAIL" "$SWF" "$SWT" $((SWIN-oin)) $((SWOUT-oout)) $((MAJ-omaj)) $((WAITS-owait)) \
             "$SHMEM" "$SLAB" "$DIRTY" "$WB" "$tmp" "$log" "$load" >> "$DIR/samples.log"
         [ "$OOM" -gt "$ooom" ] && event "OOM kernel killed $((OOM-ooom)) process(es)"
-        oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+        oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM owait=$WAITS
 
         if [ $((AVAIL*100)) -lt $((TOTAL*LOW_PCT)) ]; then
             read_top; printf '%s top%s\n' "$NOW" "$TOP" >> "$DIR/samples.log"
@@ -229,9 +282,7 @@ run() {
 report() {
     local src="${1:-}" tmpd="" d
     if [ -z "$src" ]; then
-        read -r d < /proc/sys/kernel/random/boot_id
-        # shellcheck disable=SC2010  # the names are this script's own
-        src=$(ls -1dr "$BASE"/boot-* 2>/dev/null | grep -v -- "-${d%%-*}" | head -1)
+        src=$(previous)
         [ -n "$src" ] || die "no earlier boot recorded yet in $BASE"
     fi
     if [ -f "$src" ]; then
@@ -240,8 +291,7 @@ report() {
         d=$(ls -d "$tmpd"/boot-*)
     else d=$src; fi
     echo "BOOT     ${src##*/}"
-    if tail -n 1 "$d/events.log" | grep -q 'clean end'; then echo "ENDING   clean"
-    else echo "ENDING   HARD STOP -- no clean end; the last reading is the last sign of life"; fi
+    echo "ENDING   $(ending "$d")"
     echo "LOWEST   $(grep -o '^.* avail=[0-9]*M' "$d/samples.log" | sed 's/avail=//' | sort -k3 -n | head -1) available"
     echo; echo "EVENTS (last 20)";   tail -n 20 "$d/events.log"
     echo; echo "READINGS (last 25)"; tail -n 25 "$d/samples.log"
@@ -260,25 +310,40 @@ case "${1:-status}" in
         echo "recording to $BASE, pid $p" ;;
     stop)
         p=$(live_pid) || die "not recording in $BASE"
-        kill "$p" && echo "stopped $p" ;;
+        stop_it "$p" "stopped by hand" && echo "stopped $p" ;;
+    shutdown)   # from the stop hook, as the machine goes down
+        p=$(live_pid) || exit 0
+        stop_it "$p" "shutdown" ;;
     status)
         [ -r "$BASE" ] || [ ! -e "$BASE" ] || die "cannot read $BASE"
         if p=$(live_pid); then echo "recording to $BASE, pid $p"; else echo "not recording in $BASE"; fi
         [ "$(id -u)" = 0 ] || echo "(root's recordings: doas copal-blackbox status)"
-        [ -d "$BASE" ] && du -sh "$BASE"/boot-* 2>/dev/null ;;
+        if [ -d "$BASE" ]; then
+            for p in "$BASE"/boot-*; do
+                [ -e "$p" ] || continue
+                case "$p" in *-"$(cut -d- -f1 /proc/sys/kernel/random/boot_id)") l="this boot" ;; *) l=$(ending "$p") ;; esac
+                printf '%6s  %-42s %s\n' "$(du -sh "$p" | cut -f1)" "${p##*/}" "$l"
+            done
+        fi ;;
     report) report "${2:-}" ;;
     install)
         root install
         [ "$(readlink -f "$0")" = /usr/local/bin/copal-blackbox ] ||
             install -m 755 "$(readlink -f "$0")" /usr/local/bin/copal-blackbox || die "could not copy to /usr/local/bin"
         printf '#!/bin/sh\n# Written by copal-blackbox install.\n/usr/local/bin/copal-blackbox start\n' > "$HOOK"
-        chmod 755 "$HOOK"
+        # OpenRC stops 'local' before every other service, so this has the
+        # disk, the logs and the time it needs.
+        printf '#!/bin/sh\n# Written by copal-blackbox install.\n/usr/local/bin/copal-blackbox shutdown\n' > "$OFFHOOK"
+        chmod 755 "$HOOK" "$OFFHOOK"
         rc-update add local default >/dev/null 2>&1
+        # One already running may be an older copy: let the new one carry on
+        # in the same boot's directory.
+        p=$(live_pid) && stop_it "$p" "a new copy was installed"
         exec /usr/local/bin/copal-blackbox start ;;
     remove)
         root remove
-        p=$(live_pid) && kill "$p"
-        rm -f "$HOOK"
+        p=$(live_pid) && stop_it "$p" "stopped by hand"
+        rm -f "$HOOK" "$OFFHOOK"
         echo "it no longer starts at boot; the recordings are still in $BASE" ;;
     *) sed -n '/^#   doas copal-blackbox start/,/^#        copal-blackbox run/s/^# *//p' "$0"; exit 1 ;;
 esac
