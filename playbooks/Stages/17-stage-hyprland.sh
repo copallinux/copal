@@ -270,7 +270,7 @@ stage_hyprland() {
             fi
             mkdir -p "$_h/.config"
             cp -r "$_d" "$_tgt"
-            # WHAT COMES BACK ACROSS THE MOVE. Two kinds of file in the
+            # WHAT COMES BACK ACROSS THE MOVE. Three kinds of file in the
             # directory just moved aside are not the theme's to replace:
             #
             #   local.conf     the person's -- created once by this stage
@@ -286,12 +286,25 @@ stage_hyprland() {
             #                  made. Bringing the installer's own last copy
             #                  back keeps that note honest.
             #
-            # Both copied with -p, so the person's own edits and their dates
+            #   the bar's own settings
+            #                  -- settings.json, favoriteapps.json and
+            #                  widgets.json, which quickshell writes: the
+            #                  Control Panel's choices, the favourites and
+            #                  the widgets where they were put.
+            #
+            # All copied with -p, so the person's own edits and their dates
             # travel intact.
             if [ -d "${_b:-}" ]; then
                 if [ -f "$_b/local.conf" ]; then
                     cp -p "$_b/local.conf" "$_tgt/local.conf"
                     note "kept: $_tgt/local.conf (yours)"
+                fi
+                if [ "$_name" = quickshell ]; then
+                    for _rf in settings.json favoriteapps.json widgets.json; do
+                        [ -s "$_b/$_rf" ] || continue
+                        cp -p "$_b/$_rf" "$_tgt/$_rf"
+                        note "kept: $_tgt/$_rf (yours)"
+                    done
                 fi
                 awk -v d="$_tgt/" 'index($2, d) == 1 { print substr($2, length(d) + 1) }' \
                     "$WRITTEN_RECORD" 2>/dev/null | while read -r _rf; do
@@ -642,6 +655,10 @@ END { if (held != "") { print held; printf "%s", rest } }
     # Three small wrappers before the compositor config that binds them.
     # Each one prefers the tool the theme wants and falls back to the tool
     # Alpine has, so the binds never point at a binary that is not there.
+    # Super+B is 'copal-bar --toggle' in the config below, so the copal-bar that
+    # knows the word goes in with it.
+    hypr_write_bar_script
+
     say "Writing copal-launcher, copal-shot and copal-wallpaper"
     cat > /usr/local/bin/copal-launcher <<'ANTIQLAUNCH'
 #!/bin/sh
@@ -2172,13 +2189,10 @@ CURSORENV
     re-running stage 4) brings it back. The two cannot run at once -- one
     seat, one compositor -- which is why it is a switch and not a menu.
 
-    THE BAR IS WAYBAR, NOT QUICKSHELL. The Antiquity theme's bar, radial
-    taskbar, widgets and launcher are 99 QML files for quickshell, and no
-    Alpine repository packages quickshell -- so without a stand-in this
-    desktop is the wallpaper and your windows, with no clock, no workspace
-    indicator and no list of what is open. waybar fills that in, in the
-    theme's own helios palette, with a real window list on the left. The day
-    quickshell is packaged, copal-bar prefers it and nothing here changes.
+    THE BAR is the theme's own, quickshell, where this stage could build it:
+    the radial taskbar, the Control Panel and the widgets. Elsewhere it is
+    waybar in the theme's palette, with a real window list on the left.
+    copal-bar chooses, and 'copal quickshell' says which one this machine has.
 
         Super+b            hide and show the bar
         waybar -l debug    why the bar did not appear, if it did not
