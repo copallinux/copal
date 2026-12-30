@@ -877,6 +877,28 @@ sync-glfinish:
 	@printf '  ok      tools/copal-glfinish -> $(PREP)\n'
 	@$(MAKE) --no-print-directory lint
 
+## sync-blackbox: copy tools/copal-blackbox into 'copal blackbox' (install_frontdoor's heredoc).
+.PHONY: sync-blackbox
+sync-blackbox:
+	@python3 -c 'import sys;\
+	p=sys.argv[1];s=open(p).read();prog=open(sys.argv[2]).read();\
+	m="    cat > /usr/local/bin/copal-blackbox.new <<\x27COPALBLACKBOX\x27\n";\
+	i=s.index(m)+len(m);j=s.index("\nCOPALBLACKBOX\n",i);\
+	open(p,"w").write(s[:i]+prog.rstrip("\n")+s[j:])' $(PREP) tools/copal-blackbox
+	@printf '  ok      tools/copal-blackbox -> $(PREP)\n'
+	@$(MAKE) --no-print-directory lint
+
+## sync-quickshell: copy tools/copal-quickshell into 'copal quickshell' (install_frontdoor's heredoc).
+.PHONY: sync-quickshell
+sync-quickshell:
+	@python3 -c 'import sys;\
+	p=sys.argv[1];s=open(p).read();prog=open(sys.argv[2]).read();\
+	m="    cat > /usr/local/bin/copal-quickshell.new <<\x27COPALQUICKSHELL\x27\n";\
+	i=s.index(m)+len(m);j=s.index("COPALQUICKSHELL\n",i);\
+	open(p,"w").write(s[:i]+prog.rstrip("\n")+"\n"+s[j:])' $(PREP) tools/copal-quickshell
+	@printf '  ok      tools/copal-quickshell -> $(PREP)\n'
+	@$(MAKE) --no-print-directory lint
+
 ## sync-firmware: copy orrery's tools/fleet-firmware.sh into 'copal firmware'.
 .PHONY: sync-firmware
 sync-firmware:
@@ -1266,6 +1288,24 @@ lint: | $(BUILDDIR)
 	    || { printf '\033[31merror:\033[0m copal-glfinish has drifted from tools/copal-glfinish -- run: make sync-glfinish\n'; \
 	         diff -u tools/copal-glfinish $(BUILDDIR)/.glfinish.lint.sh | head -20; rm -f $(BUILDDIR)/.glfinish.lint.sh; exit 1; }
 	@rm -f $(BUILDDIR)/.glfinish.lint.sh
+	@sed -n "/^    cat > \/usr\/local\/bin\/copal-blackbox.new <<'COPALBLACKBOX'$$/,/^COPALBLACKBOX$$/p" $(PREP) \
+	    | sed '1d;$$d' > $(BUILDDIR)/.blackbox.lint.sh
+	@test -s $(BUILDDIR)/.blackbox.lint.sh && { ! command -v bash >/dev/null 2>&1 || bash -n $(BUILDDIR)/.blackbox.lint.sh; } \
+	    || { printf '\033[31merror:\033[0m could not extract copal-blackbox from $(PREP)\n'; exit 1; }
+	@cmp -s $(BUILDDIR)/.blackbox.lint.sh tools/copal-blackbox \
+	    && printf '  ok      copal-blackbox matches tools/copal-blackbox\n' \
+	    || { printf '\033[31merror:\033[0m copal-blackbox has drifted from tools/copal-blackbox -- run: make sync-blackbox\n'; \
+	         diff -u tools/copal-blackbox $(BUILDDIR)/.blackbox.lint.sh | head -20; rm -f $(BUILDDIR)/.blackbox.lint.sh; exit 1; }
+	@rm -f $(BUILDDIR)/.blackbox.lint.sh
+	@sed -n "/^    cat > \/usr\/local\/bin\/copal-quickshell.new <<'COPALQUICKSHELL'$$/,/^COPALQUICKSHELL$$/p" $(PREP) \
+	    | sed '1d;$$d' > $(BUILDDIR)/.quickshell.lint.sh
+	@test -s $(BUILDDIR)/.quickshell.lint.sh && sh -n $(BUILDDIR)/.quickshell.lint.sh \
+	    || { printf '\033[31merror:\033[0m could not extract copal-quickshell from $(PREP)\n'; exit 1; }
+	@cmp -s $(BUILDDIR)/.quickshell.lint.sh tools/copal-quickshell \
+	    && printf '  ok      copal-quickshell matches tools/copal-quickshell\n' \
+	    || { printf '\033[31merror:\033[0m copal-quickshell has drifted from tools/copal-quickshell -- run: make sync-quickshell\n'; \
+	         diff -u tools/copal-quickshell $(BUILDDIR)/.quickshell.lint.sh | head -20; rm -f $(BUILDDIR)/.quickshell.lint.sh; exit 1; }
+	@rm -f $(BUILDDIR)/.quickshell.lint.sh
 	@if [ -f $(ORRERY_SRC)/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
 	    ( cd $(ORRERY_SRC) && cargo run --quiet -- --profile-sshd ) \
 	        > $(BUILDDIR)/.profile.orrery.conf 2>/dev/null; \

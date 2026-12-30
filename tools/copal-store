@@ -2064,7 +2064,7 @@ CLONES="ascitty birdshot codexofconquest copal-tm gonex orrery radbeeper statics
 store_bundle() {
     case "$1" in
         full-monty) echo "darktable focuswriter pencil2d ardour9 k3b czkawka_gui fdupes jdupes rdfind xsane skanlite" ;;
-        starter) echo "openshot-qt fastfetch btop keepassxc endless-sky" ;;
+        starter) echo "openshot-qt fastfetch btop keepassxc" ;;
         *) return 1 ;;
     esac
 }

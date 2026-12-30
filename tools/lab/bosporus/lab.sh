@@ -13,6 +13,9 @@
 #                       terminal, a tty, or ssh): HPID, HLOG and hyprctl's
 #                       HYPRLAND_INSTANCE_SIGNATURE.
 
+# shellcheck shell=sh
+# shellcheck disable=SC2010,SC2012  # the names are Hyprland's own, and the newest is wanted
+# shellcheck disable=SC2125  # the ? is the answer of nobody, not a glob
 LAB=${LAB:-$HOME/copal-lab}
 LOGS=$LAB/logs
 

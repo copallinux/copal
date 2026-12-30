@@ -1,0 +1,271 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-quickshell -- the Antiquity theme's shell: its radial taskbar, widgets,
+# sidebar and settings window.
+#
+# Alpine packages no quickshell, in 3.24 or edge, so stage 17 installed the
+# theme's quickshell configs and ran waybar in its place. But quickshell
+# builds from its own release on what Alpine does ship -- Qt 6.11 here, where
+# it asks for 6.6 -- and on the bench guest (M1, UTM, virgl) 0.3.2 built in
+# under ten minutes on four cores and drew the theme's bar on the host's GPU.
+#
+# What it does: builds that release, checked against a pinned sha512, into
+# /opt/copal/quickshell, and puts 'qs' and 'quickshell' in /usr/local/bin.
+# copal-bar already prefers qs to waybar, so the next login has the theme's
+# shell; 'remove' takes it away again and the next login has waybar.
+#
+#   copal quickshell              what is installed, and whether this machine
+#                                 draws on a GPU
+#   doas copal quickshell build   build and install it (about 10 minutes)
+#   doas copal quickshell build --if-able
+#                                 the same, but quietly nothing on a machine
+#                                 that draws on the CPU or has under 2 GiB
+#                                 (what stage 17 runs)
+#   doas copal quickshell remove  delete it; waybar comes back at next login
+#
+# Kept in tools/copal-quickshell; `make sync-quickshell` copies it into
+# copal-prep.sh, which writes it to /usr/local/bin/copal-quickshell.
+
+set -u
+
+PREFIX=/opt/copal/quickshell
+BIN=/usr/local/bin
+WORK=/var/tmp/copal-quickshell
+LOG=/var/log/copal-quickshell-build.log
+
+# The release and its checksum, both from the tarball the bench build used
+# (1 December 2026). GitHub's mirror, because the upstream forge serves the
+# same tag; a different checksum means a different file, and nothing is built.
+QS_VERSION=0.3.2
+QS_SHA512=b7af28e2d974076aeb62ac27b9b79e8f7e2ef73741ae9c61aab61cadcfb991d32c6593221e24ceb6905303f071059d6205327fdc34012fd9c463917eec89ccb2
+QS_URL=https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v$QS_VERSION.tar.gz
+
+# CLI11, quickshell's command-line parser: header-only, and not packaged by
+# Alpine 3.24. Installed into the build tree only; nothing of it is kept.
+CLI11_VERSION=2.7.2
+CLI11_SHA512=437cd9d704c1b0de0516bdc8cb115befb2e7170417375a64845a2bc2385fa07948c4af724ec615d27fbc102dbe13a7117f33873d6776fe9b17f293d42fe64dd9
+CLI11_URL=https://github.com/CLIUtils/CLI11/archive/refs/tags/v$CLI11_VERSION.tar.gz
+
+# What cmake asked for on the bench, by Alpine package name: one virtual
+# package, deleted as one afterwards, so anything already installed stays.
+BUILD_DEPS="build-base cmake samurai pkgconf spirv-tools
+qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev
+qt6-qtdeclarative-private-dev qt6-qtwayland-dev qt6-qtsvg-dev
+qt6-qtshadertools-dev jemalloc-dev pipewire-dev libdrm-dev mesa-dev
+wayland-dev wayland-protocols libxcb-dev"
+# What the binary loads, and the QML modules the theme imports. Installed for
+# good (into world), before the build tools come off.
+RUNTIME_DEPS="qt6-qtbase qt6-qtbase-wayland qt6-qtdeclarative qt6-qtsvg
+qt6-qtwayland jemalloc pipewire-libs libdrm mesa-gbm"
+
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mcopal quickshell:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# A virtio GPU whose host offers VIRGL (feature bit 0 in sysfs's 0/1 string).
+virgl_offered() {
+    for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -r "$_d/features" ] && [ "$(cut -c1 "$_d/features" 2>/dev/null)" = 1 ] && return 0
+    done
+    return 1
+}
+
+# Whether the desktop here is drawn on a GPU. quickshell is a Qt Quick
+# program: its bar, blur and shadows are GPU work, and where the compositor
+# itself is on llvmpipe it would only add to the CPU's load. A display
+# driver with no 3D -- the firmware's framebuffer, QEMU's plain cards, the
+# BMC on a server board -- is not a GPU for this; a virtio one is when the
+# host offers VIRGL.
+gpu_drawn() {
+    for _c in /sys/class/drm/card[0-9]*; do
+        [ -e "$_c/device/driver" ] || continue
+        _drv=$(basename "$(readlink -f "$_c/device/driver")")
+        case "$_drv" in
+            virtio_gpu|virtio-pci) virgl_offered && return 0 ;;
+            simpledrm|simple-framebuffer|efifb|bochs|bochs-drm|cirrus|cirrus-qemu \
+            |qxl|vmwgfx|vboxvideo|ast|mgag200|hyperv_drm) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+mem_mib() { awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo; }
+
+installed_ok() { [ -x "$PREFIX/bin/quickshell" ]; }
+
+cmd_status() {
+    if installed_ok; then
+        printf 'installed    %s, %s\n' "$PREFIX" "$(cat "$PREFIX/VERSION" 2>/dev/null || echo 'version unknown')"
+    elif [ -d "$PREFIX" ]; then
+        printf 'installed    %s is incomplete -- doas copal quickshell build\n' "$PREFIX"
+    else
+        printf 'installed    no -- doas copal quickshell build\n'
+    fi
+    _q=$(command -v qs 2>/dev/null) || _q=
+    case "$_q" in
+        "")        printf 'qs           not on the PATH -- the bar is waybar\n' ;;
+        "$BIN/qs") printf 'qs           %s (this one) -- the bar is quickshell\n' "$_q" ;;
+        *)         printf 'qs           %s -- another quickshell; this one is not used\n' "$_q" ;;
+    esac
+    if gpu_drawn; then
+        printf 'GPU          the desktop is drawn on a GPU\n'
+    else
+        printf 'GPU          none with 3D -- the desktop is on the CPU; waybar is lighter\n'
+    fi
+    if pgrep -x quickshell >/dev/null 2>&1 || pgrep -x qs >/dev/null 2>&1; then
+        printf 'running      yes\n'
+    else
+        printf 'running      no\n'
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || die "run it as root: doas copal quickshell $1"
+}
+
+# The front door: 'qs' and 'quickshell' in /usr/local/bin, which is where
+# copal-bar and the theme's exec line look. A script rather than a link, for
+# one setting: copal-vm-gfx.sh exports QT_QUICK_BACKEND=software to every
+# login on a virtio guest, because Qt Quick's GL scene graph crashed
+# MuseScore on llvmpipe. Inherited here it would draw the theme's shell
+# without its effects on a GPU that has them, so it is cleared -- except on
+# a virtio guest whose host has stopped offering VIRGL, where the reason for
+# it is back.
+write_launcher() {
+    cat > "$BIN/qs.new" <<'LAUNCH'
+#!/bin/sh
+# qs -- written by copal quickshell; the build is in /opt/copal/quickshell.
+# Removed by 'doas copal quickshell remove'.
+_keep=0
+for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+    [ -r "$_d/features" ] && [ "$(cut -c1 "$_d/features" 2>/dev/null)" != 1 ] && _keep=1
+done
+[ "$_keep" = 1 ] || unset QT_QUICK_BACKEND
+exec /opt/copal/quickshell/bin/quickshell "$@"
+LAUNCH
+    chmod 0755 "$BIN/qs.new" && mv -f "$BIN/qs.new" "$BIN/qs"
+    ln -sfn qs "$BIN/quickshell"
+}
+
+cmd_build() {
+    _quiet=0
+    [ "${1:-}" = --if-able ] && _quiet=1
+    need_root build
+
+    if ! gpu_drawn; then
+        [ "$_quiet" = 1 ] && return 0
+        warn "this machine draws its desktop on the CPU; waybar is the lighter bar there."
+        note "Building anyway, as asked."
+    fi
+    if [ "$(mem_mib)" -lt 1900 ]; then
+        [ "$_quiet" = 1 ] && return 0
+        die "$(mem_mib) MiB of memory; compiling Qt Quick code wants 2 GiB at least"
+    fi
+    if installed_ok && grep -q "^quickshell $QS_VERSION " "$PREFIX/VERSION" 2>/dev/null; then
+        say "quickshell $QS_VERSION is already in $PREFIX"
+        [ -x "$BIN/qs" ] || write_launcher
+        return 0
+    fi
+
+    say "Building quickshell $QS_VERSION into $PREFIX"
+    note "about 10 minutes on four cores; the log is $LOG"
+
+    mkdir -p "$WORK" || die "cannot create $WORK"
+    _free=$(df -Pm "$WORK" | awk 'NR==2 {print $4}')
+    [ "${_free:-0}" -ge 2000 ] || die "$WORK has ${_free:-0} MB free; the build needs 2000"
+
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet $RUNTIME_DEPS \
+        || die "could not install what quickshell runs on (is the network up?)"
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet --virtual .copal-quickshell-build $BUILD_DEPS \
+        || die "could not install the build tools (is the network up?)"
+
+    # From here on, the build tools come off again whatever happens.
+    trap 'apk del --quiet .copal-quickshell-build >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+
+    _qt="$WORK/quickshell-$QS_VERSION.tar.gz"
+    _ct="$WORK/CLI11-$CLI11_VERSION.tar.gz"
+    wget -q -O "$_qt" "$QS_URL" || die "could not download $QS_URL"
+    wget -q -O "$_ct" "$CLI11_URL" || die "could not download $CLI11_URL"
+    printf '%s  %s\n' "$QS_SHA512" "$_qt" | sha512sum -c - >/dev/null 2>&1 \
+        || die "quickshell-$QS_VERSION.tar.gz does not match its pinned checksum -- not building it"
+    printf '%s  %s\n' "$CLI11_SHA512" "$_ct" | sha512sum -c - >/dev/null 2>&1 \
+        || die "CLI11-$CLI11_VERSION.tar.gz does not match its pinned checksum -- not building it"
+    { tar -xzf "$_qt" -C "$WORK" && tar -xzf "$_ct" -C "$WORK"; } || die "could not unpack the tarballs"
+
+    # One job per core less one, and no more than one per 1.5 GiB: a Qt
+    # Quick translation unit takes about a gigabyte to compile.
+    _jobs=$(nproc 2>/dev/null || echo 2)
+    [ "$_jobs" -gt 1 ] && _jobs=$((_jobs - 1))
+    _memjobs=$(( $(mem_mib) * 2 / 3072 ))
+    [ "$_memjobs" -lt 1 ] && _memjobs=1
+    [ "$_jobs" -gt "$_memjobs" ] && _jobs=$_memjobs
+
+    # Off: the crash handler (it fetches cpptrace from the network at build
+    # time), PAM (Copal's logins do not use it), Polkit and greetd (the theme
+    # uses neither). Everything the theme imports stays on.
+    _src="$WORK/quickshell-$QS_VERSION"
+    {
+        cmake -S "$WORK/CLI11-$CLI11_VERSION" -B "$WORK/build-cli11" -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$WORK/cli11" -DCLI11_BUILD_TESTS=OFF \
+            -DCLI11_BUILD_EXAMPLES=OFF -DCLI11_BUILD_DOCS=OFF \
+        && cmake --install "$WORK/build-cli11" \
+        && cmake -S "$_src" -B "$WORK/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$WORK/cli11" \
+            -DDISTRIBUTOR="Copal Linux (copal quickshell)" \
+            -DCRASH_HANDLER=OFF -DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF \
+            -DSERVICE_GREETD=OFF -DINSTALL_QML_PREFIX=lib/qt6/qml \
+        && nice -n 10 ninja -C "$WORK/build" -j "$_jobs" \
+        && DESTDIR="$WORK/dest" cmake --install "$WORK/build" --strip
+    } > "$LOG" 2>&1 || {
+        tail -n 25 "$LOG" >&2
+        die "the build failed; the whole log is $LOG"
+    }
+
+    _new="$WORK/dest$PREFIX"
+    [ -x "$_new/bin/quickshell" ] || die "the build installed no quickshell"
+    "$_new/bin/quickshell" --version >/dev/null 2>&1 || die "the new quickshell does not run (see $LOG)"
+    printf 'quickshell %s, built %s\n' "$QS_VERSION" "$(date '+%Y-%m-%d')" > "$_new/VERSION"
+
+    # Swap the whole directory in at once, as copal virgl does.
+    mkdir -p "${PREFIX%/*}"
+    rm -rf "$PREFIX.old"
+    [ -d "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
+    mv "$_new" "$PREFIX" || { [ -d "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"; die "could not install $PREFIX"; }
+    rm -rf "$PREFIX.old"
+    write_launcher
+
+    say "Installed $PREFIX ($(du -sh "$PREFIX" | cut -f1)); qs and quickshell in $BIN"
+    note "The next login's bar is the theme's own (copal-bar prefers qs to waybar)."
+    note "To have it now: pkill waybar; copal-bar &"
+}
+
+cmd_remove() {
+    need_root remove
+    _had=0
+    [ -d "$PREFIX" ] && { rm -rf "$PREFIX" "$PREFIX.old"; _had=1; }
+    # Only the launcher this wrote: a qs from anywhere else is not ours.
+    if grep -q 'written by copal quickshell' "$BIN/qs" 2>/dev/null; then
+        rm -f "$BIN/qs"; _had=1
+        [ -L "$BIN/quickshell" ] && [ "$(readlink "$BIN/quickshell")" = qs ] && rm -f "$BIN/quickshell"
+    fi
+    if [ "$_had" = 1 ]; then
+        say "Removed $PREFIX and its qs; the next login's bar is waybar"
+    else
+        say "No quickshell from copal here"
+    fi
+}
+
+case "${1:-}" in
+    ""|status)    cmd_status ;;
+    build)        shift; cmd_build "$@" ;;
+    remove)       cmd_remove ;;
+    -h|--help)    sed -n '5,29s/^# \{0,1\}//p' "$0" ;;
+    *)            printf 'copal quickshell: unknown verb "%s" (status, build, remove)\n' "$1" >&2; exit 2 ;;
+esac

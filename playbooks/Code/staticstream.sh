@@ -65,12 +65,13 @@
 # itself, /etc/yt-dlp.conf so a yt-dlp run by hand names files the same way,
 # yt-brave for the cookie retry, and the programs ytq calls out to --
 # wl-clipboard and xclip to read the clipboard, xdotool to ask X11 which
-# window has focus, libnotify to say a download is done.
+# window has focus, libnotify to say a download is done, aria2 to download a
+# .torrent link.
 staticstream_post() {
     command -v yt-dlp >/dev/null 2>&1 || return 0
     [ -x /usr/local/bin/yt-brave ] || install_ytbrave
     write_ytdlp_conf
-    add_optional wl-clipboard xclip xdotool libnotify
+    add_optional wl-clipboard xclip xdotool libnotify aria2
 
     # The Python ytq this function used to write, retired. It is removed only
     # when it is the file Copal wrote -- its header is unmistakable -- so a ytq

@@ -159,6 +159,18 @@ stage_hyprland() {
             || warn "the glfinish library did not build -- typing may show old frames; 'doas copal glfinish build' retries"
     fi
 
+    # The theme's own shell. Alpine packages no quickshell, but it builds from
+    # its release on Alpine's Qt (tools/copal-quickshell), and copal-bar runs it
+    # in place of waybar once 'qs' exists. Only where the desktop is drawn on a
+    # GPU -- after the virgl block above, which is what makes a guest one --
+    # and with 2 GiB to compile in; elsewhere waybar is the lighter bar, and
+    # this says nothing. Not fatal: a failed build leaves waybar.
+    if [ -x /usr/local/bin/copal-quickshell ]; then
+        say "The theme's shell (quickshell)"
+        sh /usr/local/bin/copal-quickshell build --if-able \
+            || warn "the quickshell build failed -- the bar stays waybar; 'doas copal quickshell build' retries"
+    fi
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark
@@ -314,6 +326,312 @@ stage_hyprland() {
     # on this machine. Writing it twice costs nothing; not having it costs
     # four dead keys.
     write_copal_clip
+
+    # F18 AS SUPER, for a Mac whose Caps Lock is remapped to F18 (see
+    # tools/copal-mac-capslock.sh, run on the Mac). libxkbcommon reads
+    # ~/.config/xkb before the system's tables, so one symbols file and a
+    # rules file that includes the system's and adds one option are all it
+    # takes; hyprland.conf's kb_options names the option. Harmless anywhere
+    # else: F18 is a key nothing here was using.
+    say "F18 as a second Super (~/.config/xkb)"
+    cat > "${COPAL_TMP:?}/xkbsym" <<'COPALXKBSYM'
+// Copal's keyboard additions, read by libxkbcommon from ~/.config/xkb.
+// Written by copal-init.sh (stage 17).
+
+// F18 as a second Super. A Mac remaps its Caps Lock to F18 (hidutil; see
+// docs/capslock-f18-lab-report.md), which ends the Mac's caps lock and
+// reaches this machine as a plain key that is pressed and released; here it
+// becomes Super, held like Super, with nothing locked anywhere.
+partial modifier_keys
+xkb_symbols "f18_super" {
+    replace key <FK18> { [ Super_L ] };
+    modifier_map Mod4 { <FK18> };
+};
+COPALXKBSYM
+    cat > "${COPAL_TMP:?}/xkbrules" <<'COPALXKBRULES'
+// Copal: the system's rules unchanged, then one option of its own. After the
+// include, so its F18 lands after the inet(evdev) line that names F18 too.
+// Written by copal-init.sh (stage 17).
+! include %S/evdev
+
+! option                =       symbols
+  copal:f18_super       =       +copal(f18_super)
+COPALXKBRULES
+    install_home_file .config/xkb/symbols/copal "${COPAL_TMP:?}/xkbsym"
+    install_home_file .config/xkb/rules/evdev "${COPAL_TMP:?}/xkbrules"
+    rm -f "${COPAL_TMP:?}/xkbsym" "${COPAL_TMP:?}/xkbrules"
+
+    # THE CONTROL PANEL'S CONTROLS. Antiquity's Control Panel (the sidebar's
+    # MainMenu.qml) has a volume slider, three buttons, and beside them an
+    # empty framed box. CopalPanel.qml fills it: tabs of Look, Input, Apps and
+    # Machine, each button a Copal command that works from a terminal too.
+    # The file is Copal's own, beside the theme's; the theme's MainMenu.qml
+    # gets one element inside that box, on the installed copy and only once,
+    # so the vendored tree stays as upstream wrote it (docs/THEME.md, §VI).
+    say "The Control Panel's controls (CopalPanel.qml)"
+    cat > "${COPAL_TMP:?}/copalpanel" <<'COPALPANEL'
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import ".."
+
+// CopalPanel.qml -- written by copal-init.sh (stage 17); not part of the
+// vendored theme, which stays as upstream wrote it. The Control Panel
+// (MainMenu.qml) drew an empty framed box beside its volume slider; stage 17
+// puts this in it. Four tabs of buttons, each running a Copal command that
+// also works from a terminal, so nothing here is the only way to do it.
+// Rewritten on every run of stage 17: put changes in the stage, not here.
+Item {
+    id: panel
+    // MainMenu passes its closeCallback, so a button closes the panel.
+    property var done: function () {}
+    property int tab: 0
+    property string statusText: "reading..."
+    readonly property var tabs: ["Look", "Input", "Apps", "Machine"]
+
+    // {label, cmd}: run detached. {label, term}: run in foot, which waits
+    // for Enter so the output can be read. {label, toggle}: flip one of the
+    // bar's own settings, which Config.qml saves to settings.json.
+    readonly property var actions: [
+        [
+            { label: "Light / dark", cmd: "copal-theme -q --toggle" },
+            { label: "Theme...", cmd: "copal-theme --pick" },
+            { label: "Wallpaper...", cmd: "copal-wallpaper --pick" },
+            { label: "Desktop widgets", cmd: "if [ -e \"$HOME/.config/copal/no-desktop-widgets\" ]; then copal-widgets --on; else copal-widgets --off; fi" },
+            { label: "Moving icons", toggle: "movingIcons" }
+        ],
+        [
+            { label: "Wheel direction", cmd: "copal-scroll --toggle" },
+            { label: "Bluetooth", cmd: "blueman-manager" },
+            { label: "Clipboard history", cmd: "copal-clip history" },
+            { label: "Screenshot", cmd: "sleep 0.5; copal-shot" }
+        ],
+        [
+            { label: "Copal Store", cmd: "copal-store" },
+            { label: "Games", cmd: "copal-store section Games" },
+            { label: "Guides", term: "copal-guide" },
+            { label: "Key list", cmd: "foot -e copal-guide antiquity-keys" }
+        ],
+        [
+            { label: "Update desktop", term: "cd \"$HOME/code/copal\" && make redeploy STAGES=17" },
+            { label: "Firmware", term: "copal firmware" }
+        ]
+    ]
+
+    function run(a) {
+        if (a.toggle !== undefined)
+            Config.settings[a.toggle] = !Config.settings[a.toggle];
+        else if (a.term !== undefined)
+            Quickshell.execDetached(["foot", "-e", "sh", "-c", a.term + "; printf '\\n  Press Enter to close. '; read _"]);
+        else
+            Quickshell.execDetached(["sh", "-c", a.cmd]);
+        panel.done();
+    }
+
+    // The Machine tab's lines, read each time the tab is opened.
+    Process {
+        id: status
+        command: ["sh", "-c",
+            "printf 'Host      %s\\n' \"$(hostname)\"; " +
+            "r=$(copal virgl 2>/dev/null | sed -n 's/^renderer *//p' | head -1); " +
+            "printf 'Drawing   %s\\n' \"${r:-the CPU, or a GPU copal virgl does not see}\"; " +
+            "if pgrep -x quickshell >/dev/null; then b=quickshell; else b=waybar; fi; printf 'Bar       %s\\n' \"$b\"; " +
+            "u=$(sed -n 's/^updated=//p' /etc/copal/version 2>/dev/null); printf 'Installer %s\\n' \"${u:-unknown}\""]
+        stdout: StdioCollector {
+            onStreamFinished: panel.statusText = this.text.trim()
+        }
+    }
+    onTabChanged: if (tab === 3) status.running = true
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 6
+        spacing: 6
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: panel.tabs
+                Rectangle {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 26
+                    radius: 4
+                    color: panel.tab === index ? Config.colors.highlight : "transparent"
+                    border.width: 1
+                    border.color: tabHover.hovered ? Config.colors.accent : Config.colors.highlight
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData
+                        font.family: fontQuilon.name
+                        font.pixelSize: 14
+                        font.weight: 600
+                        color: Config.colors.accent
+                    }
+                    HoverHandler {
+                        id: tabHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: panel.tab = index
+                    }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: panel.tab === 3
+            text: panel.statusText
+            font.family: "monospace"
+            font.pixelSize: 11
+            color: Config.colors.accent
+            elide: Text.ElideRight
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: 2
+            rowSpacing: 4
+            columnSpacing: 4
+            Repeater {
+                model: panel.actions[panel.tab]
+                Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.maximumHeight: 40
+                    implicitHeight: 32
+                    radius: 4
+                    color: Config.colors.base
+                    border.width: 1
+                    border.color: buttonHover.hovered ? Config.colors.accent : Config.colors.highlight
+                    Behavior on border.color {
+                        ColorAnimation {
+                            duration: 64
+                        }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - 8
+                        horizontalAlignment: Text.AlignHCenter
+                        text: modelData.toggle === undefined ? modelData.label : modelData.label + (Config.settings[modelData.toggle] ? ": on" : ": off")
+                        font.family: fontQuilon.name
+                        font.pixelSize: 13
+                        color: Config.colors.accent
+                        elide: Text.ElideRight
+                    }
+                    HoverHandler {
+                        id: buttonHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: panel.run(modelData)
+                    }
+                }
+            }
+        }
+    }
+}
+COPALPANEL
+    install_home_file .config/quickshell/sidebarPopups/CopalPanel.qml "${COPAL_TMP:?}/copalpanel"
+    rm -f "${COPAL_TMP:?}/copalpanel"
+    for _h in /root "$(user_home)"; do
+        _mm="$_h/.config/quickshell/sidebarPopups/MainMenu.qml"
+        [ -n "$_h" ] && [ -f "$_mm" ] || continue
+        grep -q 'CopalPanel {' "$_mm" && continue
+        awk '
+# After the first Layout.rightMargin: 0 (the empty box beside the volume
+# slider), at the border colour line of that box, put the panel inside it.
+/Layout\.rightMargin: 0/ && !done { armed = 1 }
+{ print }
+armed && /border\.color: Config\.colors\.highlight/ {
+    print "                        // copal: the Control Panel controls (CopalPanel.qml, stage 17)"
+    print "                        CopalPanel {"
+    print "                            anchors.fill: parent"
+    print "                            done: root.closeCallback"
+    print "                        }"
+    armed = 0; done = 1
+}
+' "$_mm" > "$_mm.tmp"
+        if grep -q 'CopalPanel {' "$_mm.tmp"; then
+            cat "$_mm.tmp" > "$_mm"
+        else
+            warn "$_mm: the empty box was not where it was -- the Control Panel is left as the theme drew it"
+        fi
+        rm -f "$_mm.tmp"
+    done
+
+    # THE MOVING ICONS, STILL UNLESS ASKED FOR. The theme rocks the sidebar's
+    # sun, moon and planets and the taskbar's icons without end. Each is a
+    # vector drawing of up to 4,500 lines, drawn again on every frame, and
+    # every frame has the compositor redraw too. On the bench guest (M1,
+    # virgl, 2 cores), idle, that was 43 % of a core for quickshell and 28 %
+    # for Hyprland; still, it is 0 % and 8 %. The setting is movingIcons in
+    # ~/.config/quickshell/settings.json, and the Control Panel's Look tab has
+    # a button for it. As above: the installed copies, not the vendored tree.
+    say "The bar's moving icons (off; Control Panel > Look turns them on)"
+    for _h in /root "$(user_home)"; do
+        _qs="$_h/.config/quickshell"
+        [ -n "$_h" ] && [ -f "$_qs/Config.qml" ] || continue
+        if ! grep -q 'property bool movingIcons' "$_qs/Config.qml"; then
+            awk '
+{ print }
+/property bool appLauncherBackground: true/ && !done {
+    print "                // Copal: the rocking icons (stage 17)."
+    print "                property bool movingIcons: false"
+    done = 1
+}
+' "$_qs/Config.qml" > "$_qs/Config.qml.tmp"
+            grep -q 'property bool movingIcons' "$_qs/Config.qml.tmp" \
+                && cat "$_qs/Config.qml.tmp" > "$_qs/Config.qml"
+            rm -f "$_qs/Config.qml.tmp"
+        fi
+        if ! grep -q 'property bool movingIcons' "$_qs/Config.qml"; then
+            warn "$_qs/Config.qml: the settings are not where they were -- the icons are left moving"
+            continue
+        fi
+        for _f in Sidebar.qml RadialTaskbar.qml; do
+            _q="$_qs/taskbar/$_f"
+            [ -f "$_q" ] || continue
+            grep -q 'movingIcons' "$_q" && continue
+            # Only an endless SequentialAnimation: its running line waits for
+            # the first target line, which names the rotation to put upright
+            # when the movement is turned off part way through a swing.
+            awk '
+/SequentialAnimation \{/ { inseq = 1 }
+inseq && /^ *running: (true|false) *$/ { held = $0; next }
+held != "" {
+    if ($0 ~ /loops: Animation\.Infinite/) endless = 1
+    rest = rest $0 "\n"
+    if ($0 ~ /^ *target: /) {
+        t = $0; sub(/^ *target: */, "", t); sub(/ *$/, "", t)
+        pad = held; sub(/running:.*/, "", pad)
+        if (endless) {
+            print pad "// copal: still unless movingIcons is set (stage 17)"
+            print pad "running: Config.settings.movingIcons"
+            print pad "onStopped: " t ".angle = 0"
+        } else print held
+        printf "%s", rest
+        held = ""; rest = ""; endless = 0; inseq = 0
+    }
+    next
+}
+{ print }
+END { if (held != "") { print held; printf "%s", rest } }
+' "$_q" > "$_q.tmp"
+            if grep -q 'movingIcons' "$_q.tmp"; then
+                cat "$_q.tmp" > "$_q"
+            else
+                warn "$_q: no endless animation found -- left as the theme drew it"
+            fi
+            rm -f "$_q.tmp"
+        done
+    done
 
     # ------------------------------------------------------------------
     # The transformations. Everything Arch-shaped or newer-than-Alpine in the
@@ -800,6 +1118,11 @@ exec-once = copal-clip watch
 # decides, so this line never has to change. Without it there is no bar,
 # no clock, no workspace indicator and no window list.
 exec-once = copal-bar
+# The Games window, once: an install that held the games back (stage 12, on a
+# machine without an 8 GB GPU) leaves ~/.config/copal/offer-games, and the
+# first login after it opens the Copal Store at its Games section and deletes
+# the file. Every later login skips this line in a stat.
+exec-once = sh -c 'f="$HOME/.config/copal/offer-games"; [ -e "$f" ] || exit 0; rm -f "$f"; sleep 4; command -v copal-store >/dev/null 2>&1 && exec copal-store section Games'
 # The Geiger monitor, if stage 10 installed radbeeper. 'radbeeper hotplug' sits
 # in the session and opens the monitor when a counter appears -- at login if one
 # is already plugged in, and on plug-in at any point after. It is deliberately
@@ -867,6 +1190,14 @@ env = HYPRCURSOR_SIZE,24
 
 input {
     kb_layout = us
+    # Caps Lock is a second Super, and locks nothing: hold it like Super, and
+    # every binding here works from it. Stage 4 has done this for X since it
+    # was written; this desktop's key list promised it and nothing set it,
+    # until 1 December 2026. F18 is a third: a Mac whose Caps Lock is remapped
+    # to F18 (tools/copal-mac-capslock.sh) has no caps lock of its own left,
+    # and the key arrives here pressed and released. copal:f18_super is
+    # Copal's own option, in ~/.config/xkb (docs/capslock-f18-lab-report.md).
+    kb_options = caps:super,copal:f18_super
     follow_mouse = 1
     sensitivity = 0
     # SCROLLING DIRECTION. Upstream's config says false here and so did this
@@ -1080,7 +1411,7 @@ bind = $mainMod, Tab, bringactivetotop,
 # system is how people lose muscle memory.
 bind = $mainMod, mouse_down, workspace, e+1
 bind = $mainMod, mouse_up,   workspace, e-1
-bind = $mainMod, B, exec, pkill -SIGUSR1 waybar
+bind = $mainMod, B, exec, copal-bar --toggle
 
 # THE UNIFIED CLIPBOARD -- the same four keys stage 4's i3 config binds, so
 # the two desktops do not disagree about copy and paste.
@@ -1102,7 +1433,9 @@ bind = $mainMod SHIFT, M, exec, $terminal -e sh -c 'command -v cmus >/dev/null &
 # The camera: birdshot, or $CAMERA. Same key as stage 4's i3 binding, and the
 # same resolver, so the two desktops cannot disagree about what it opens.
 bind = $mainMod SHIFT, B, exec, copal-camera
-bind = $mainMod SHIFT, N, exec, $terminal -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
+# The editor is on O, not N: Super+Shift+N is light/dark (copal-theme, below),
+# and until 1 December 2026 one press of it did both.
+bind = $mainMod SHIFT, O, exec, $terminal -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
 # The download queue, on the same chord as stage 4's i3 config: queue the URL
 # on the clipboard. It downloads by itself once ~/.config/ytq/auto exists.
 bind = $mainMod SHIFT, Y, exec, sh -c 'command -v ytq >/dev/null && exec ytq clip'
@@ -1256,7 +1589,8 @@ ANTIQHYPR
    Super + Z            the same menu, opened on the right-hand side
    Super + A            the Mint-style menu: favourites, categories, icons,
                         search. Right-click a program to make it a favourite.
-   Super + Shift + N    the editor (nvim)
+   Super + Shift + O    the editor (nvim)
+   Super + Shift + N    light or dark -- the whole desktop at once
    Super + Shift + M    music (cmus, or mpv on ~/Music)
    Super + Shift + Y    queue the clipboard's video URL (ytq)
    Super + Shift + A    the Static Stream Workspace (archive and queue)
@@ -1303,9 +1637,9 @@ ANTIQHYPR
    first five are shown whether or not anything is on them.
 
  THE BAR AND THE SCREEN
-   Super + B            hide / show the bar
+   Super + B            hide / show the bar (quickshell or waybar)
    Super + Shift + S    screenshot
-   Super + Shift + W    change the wallpaper
+   (the wallpaper picker is Super + Shift + W, above)
 
  ENDING THINGS
    Super + Shift + P    power down (asks first)
@@ -1318,8 +1652,18 @@ ANTIQHYPR
    machine ever sees the key: Cmd+W closes the VM window, Cmd+Q quits UTM,
    Cmd+Shift+Q logs out of macOS.
 
+   OR CAPTURE THE INPUT: UTM's mouse-capture button in the VM window's
+   toolbar. While captured, Cmd reaches this machine as Super, Cmd+Q, Cmd+W
+   and Cmd+Esc included (checked on the bench, 1 December 2026), and the
+   Mac's own shortcuts wait until capture is released. macOS may first ask
+   to let UTM use Accessibility.
+
    Press CAPS LOCK instead of Super. It is a second Super here and macOS
-   reserves nothing on it.
+   reserves nothing on it. Hold it like Super. So that the Mac does not lock
+   it on its own side, run this once ON THE MAC, from Copal's checkout:
+       sh tools/copal-mac-capslock.sh install
+   It makes Caps Lock F18 -- no caps light, no capitals -- and this machine
+   reads F18 as Super. 'remove' puts the Mac's Caps Lock back.
 
    Failing that, EVERY binding above has a second one, by two rules:
 
@@ -1333,8 +1677,11 @@ ANTIQHYPR
 
  WHERE THINGS ARE
    ~/.config/hypr/hyprland.conf    these bindings
-   ~/.config/waybar/config         what is on the bar
-   ~/.config/waybar/desktop.json   the clock and weather ON the wallpaper
+   ~/.config/quickshell/           the bar, the Control Panel and the
+                                   widgets, where quickshell runs
+                                   ('copal quickshell' says if it does)
+   ~/.config/waybar/config         the bar, where it does not
+   ~/.config/waybar/desktop.json   and the clock and weather ON the wallpaper
    ~/.config/wofi/style.css        the launcher and the menu
    copal-guide widgets             how to change the bar and the
                                    widgets on the wallpaper
@@ -1854,11 +2201,11 @@ CURSORENV
     Super+c/v    copy / paste       Super+Ctrl+v clipboard history
     Super+b      hide/show the bar
 
-    What is missing, honestly: quickshell -- the theme's radial taskbar and
-    widgets -- has no Alpine package yet. Its configs are in place and
-    copal-launcher already prefers it, so a future 'apk add quickshell' (or a
-    source build: docs/THEME.md) completes the theme with no re-run of this
-    stage. Until then wofi launches, mako notifies, the wallpaper hangs.
+    quickshell -- the theme's radial taskbar and widgets -- has no Alpine
+    package; this stage builds it into /opt/copal/quickshell where the desktop
+    is drawn on a GPU, and copal-bar runs it in place of waybar. Elsewhere the
+    bar is waybar: 'copal quickshell' says which, 'doas copal quickshell
+    build' builds it anyway, 'doas copal quickshell remove' undoes it.
 
     If the screen stays black: 'dmesg | grep -i drm' first -- a compositor
     with no DRM device is the usual cause in a VM without a virtio GPU.

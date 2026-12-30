@@ -435,7 +435,9 @@ bindsym $mod+Ctrl+t exec $term -title copal-panel -e sh -c 'command -v btop >/de
 # because between them they play everything on the machine.
 bindsym $mod+Shift+m exec $term -title copal-panel -e sh -c 'command -v cmus >/dev/null && exec cmus; exec mpv --no-video ~/Music'
 # The editor, on Omarchy's key.
-bindsym $mod+Shift+n exec $term -title nvim -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
+# The editor is on O: Super+Shift+N is light/dark (copal-theme, further down),
+# and until 1 December 2026 one press of it did both.
+bindsym $mod+Shift+o exec $term -title nvim -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
 # The download queue: the URL on the clipboard is queued ('ytq clip'). It
 # downloads by itself once ~/.config/ytq/auto exists; otherwise 'ytq run'.
 # ytq is built from ~/code/staticstream by copal-build, into ~/.local/bin;
@@ -3978,7 +3980,8 @@ COPALGPU
    Super + T            task manager (htop)
    Super + Shift + G    the guides -- how to actually use what is here,
                         starting with Gopher and Gemini
-   Super + Shift + N    the editor (nvim). Press SPACE in it and wait a
+   Super + Shift + N    light or dark -- the whole desktop at once
+   Super + Shift + O    the editor (nvim). Press SPACE in it and wait a
                         moment for its own key menu.
    Super + Shift + M    music -- cmus, or mpv on ~/Music if cmus is not
                         installed

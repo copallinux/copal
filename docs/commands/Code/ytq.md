@@ -12,10 +12,16 @@ audio merged. The queue is one file shared by every ytq at once, so
 `.txt` beside it: the full title, author, URL, dates, the description and
 the captions, so it can be cited later.
 
+A link to a `.torrent` is downloaded with aria2c, in a lane of its own: one
+torrent beside one video, neither waiting on the other. It gets a folder of its own, named as the torrent is, with
+the `.torrent` and a `.txt` in it: what it is, and every file with its
+archive.org link.
+
 ## Examples
     ytq                                  # the queue window; queues the clipboard's URL
     ytq clip                             # queue what is on the clipboard (Super+Shift+Y)
     ytq add https://youtu.be/dQw4w9WgXcQ # queue a URL from the shell
+    ytq add https://archive.org/download/rave-tapes-1992/rave-tapes-1992_archive.torrent
     ytq run                              # download everything queued, here
     ytq status                           # what is downloading, and what is left
     ytq list                             # every entry: queued, done, waiting, failed
@@ -38,6 +44,9 @@ cookies           retry the entries waiting on a sign-in (c)
 --run / --no-run  start a runner this once / never
 
 ## Notes
+- A torrent needs `aria2c` (`doas apk add aria2`). It resumes where it
+  stopped, uploads only while it is downloading, and OUTPUT does not apply
+  to it. Magnet links are not taken.
 - Nothing downloads until something runs the queue: `ytq run`, the
   window, or autostart (`~/.config/ytq/auto`). Without that file, clip and
   add only queue.

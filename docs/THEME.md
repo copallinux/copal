@@ -93,7 +93,7 @@ list (upstream README) was measured against pkgs.alpinelinux.org for
 | Upstream dependency | Alpine v3.24 | Consequence for the port |
 |---|---|---|
 | Hyprland > 0.55 (Lua config) | `hyprland` **0.54.3-r0** (community) | present, but **predates Lua configs** → the shipped `hyprland.lua` is never read; a `.conf` translation is generated (§V-C) |
-| Quickshell > 0.3.0 | **not packaged** (absent from edge, too) | the radial shell, widgets and launcher cannot be apk-installed; configs installed anyway, launcher falls back to wofi (§V-D) |
+| Quickshell > 0.3.0 | **not packaged** (absent from edge, too) | built from its 0.3.2 release by stage 17 where the desktop has a GPU (`copal quickshell`); waybar elsewhere (§V-D) |
 | hyprpaper | **not packaged** | `swaybg` (packaged) paints the wallpaper, behind `copal-wallpaper` |
 | hyprshot | **not packaged** | `grim` + `slurp` (packaged) behind `copal-shot` |
 | kitty | 0.47.0-r0 | **no longer the desktop's terminal.** Installed as an optional; `foot` replaces it on the spine (§III-1) because kitty is OpenGL-only and dies within a second on a compositor rendering in llvmpipe. Its config is still installed and still gets the font substitution (§V-E) |
@@ -305,14 +305,24 @@ the target has parsed it. Nothing else in the generated `.conf` produced a
 config error on that install, which is the evidence that the remaining rows
 of Table II are right.
 
-### D. Quickshell (the honest gap)
-Not packaged anywhere in Alpine (v3.24 or edge). The configs are installed
-regardless and every integration point already prefers it (`copal-launcher`,
-the guarded `exec-once`), so the theme *completes itself* the moment a `qs`
-binary appears — via a future package or a source build (Qt6 ≥ 6.6, CMake,
-QtQuick private headers; realistic on a Pi 5/PC with stage 7's toolchain,
-not on 512 MB). Until then: Antiquity's windows, terminal, notifications
-and wallpaper, wofi launching.
+### D. Quickshell (built, where there is a GPU)
+Not packaged anywhere in Alpine (v3.24 or edge), but it builds from its own
+release on Alpine's Qt: 6.11 in 3.24, where quickshell asks for 6.6. Since
+1 December 2026 stage 17 runs `copal quickshell build --if-able`
+(`tools/copal-quickshell`), which builds quickshell 0.3.2, pinned by sha512,
+into `/opt/copal/quickshell` and writes `qs` and `quickshell` into
+`/usr/local/bin`. On the bench guest (M1, UTM, virgl) that took under ten
+minutes on four cores. The configs were always installed, and `copal-bar`
+already preferred `qs` to waybar, so the next login has the theme's shell.
+
+Only where the desktop is drawn on a GPU and there is 2 GiB to compile in:
+quickshell's bar, blur and shadows are GPU work, and on llvmpipe -- or on a
+512 MB board -- waybar is the lighter bar, as before. The build turns off the
+crash handler (it would fetch cpptrace at build time), PAM, Polkit and greetd;
+CLI11, which Alpine does not package, is fetched pinned and used only in the
+build. The `qs` launcher clears `QT_QUICK_BACKEND=software`, which
+`copal-vm-gfx.sh` sets for MuseScore's sake, so the shell keeps its effects.
+`doas copal quickshell remove` puts waybar back at the next login.
 
 ### E. Fonts
 `kitty.conf` asks for Maple Mono (unpackaged). If `font-jetbrains-mono`
@@ -327,6 +337,14 @@ Regenerated with an empty (= all) monitor field and upstream's
 swaybg takes the image path from `copal-wallpaper` directly).
 
 ---
+
+**The moving icons (30 Dec 2026).** The theme rocks the sidebar's sun, moon
+and planets and the taskbar's icons without end, and each is a large vector
+drawing drawn again on every frame. Measured idle on the bench guest (M1,
+virgl, two cores): `quickshell` 43 % of a core and Hyprland 28 %; with the
+icons still, 0 % and 8 %. Stage 17 therefore ties the six animations to a new
+setting, `movingIcons`, off by default, in `~/.config/quickshell/settings.json`.
+Control Panel > Look > "Moving icons" turns it on and off at once.
 
 ## VI. The configuration files, and what each one does to the screen
 

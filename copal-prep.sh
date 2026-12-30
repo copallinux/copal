@@ -4153,6 +4153,52 @@ pkg_group_total() {  # <count> <seconds>
 # index first, quietly, so one Alpine has never carried costs a line of the
 # caller's choosing instead of a "failed" row and a warning on every run.
 # The day a repository carries it, this installs it like any other.
+# GAMES, AND WHEN. The catalogue's Games section is held back from an
+# unattended install and offered at the first desktop login instead, as the
+# Copal Store's Games window -- the place that has all of them, packaged and
+# built from source -- unless the machine has the GPU games are written for:
+# GAMES_AUTO_VRAM_MIB of video memory or more, where they are installed with
+# everything else. A card sold as 8 GB reports a little under 8192 MiB, hence
+# 7680. Below it, or where no driver says (a virtual machine, an integrated
+# GPU sharing system memory, a board), a full install is a working system
+# first, and the games are one window away.
+GAMES_AUTO_VRAM_MIB=7680
+
+# The largest video memory any GPU here reports, in MiB; 0 when none does.
+# amdgpu publishes it in sysfs; NVIDIA's own driver answers nvidia-smi;
+# nouveau, i915, xe, virtio and the Pi's v3d publish no such figure, and an
+# integrated GPU has none of its own to report.
+gpu_vram_mib() {
+    _gv=0
+    for _f in /sys/class/drm/card[0-9]*/device/mem_info_vram_total; do
+        [ -r "$_f" ] || continue
+        _m=$(( $(cat "$_f" 2>/dev/null || echo 0) / 1048576 ))
+        [ "$_m" -gt "$_gv" ] && _gv=$_m
+    done
+    if command -v nvidia-smi >/dev/null 2>&1; then
+        for _m in $(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null); do
+            case "$_m" in *[!0-9]*|'') continue ;; esac
+            [ "$_m" -gt "$_gv" ] && _gv=$_m
+        done
+    fi
+    echo "$_gv"
+}
+games_now() { [ "$(gpu_vram_mib)" -ge "$GAMES_AUTO_VRAM_MIB" ]; }
+
+# The other half of holding games back: a marker in the admin user's
+# ~/.config/copal that the desktop's first login reads, opens the Store's
+# Games window for, and deletes. Once, so a login is never nagged twice.
+games_offer_at_login() {
+    _gh=$(user_home)
+    [ -n "$_gh" ] && [ -d "$_gh" ] || return 0
+    mkdir -p "$_gh/.config/copal"
+    printf 'Written by copal-init.sh: the first desktop login opens the Copal Store at
+its Games section, then deletes this file.
+' > "$_gh/.config/copal/offer-games"
+    chown -R "$(stat -c '%u:%g' "$_gh")" "$_gh/.config/copal" 2>/dev/null || true
+    note "games: held back; the first desktop login opens the Store's Games window"
+}
+
 add_if_packaged() {  # <package>
     apk search -x "$1" 2>/dev/null | grep -q . || return 1
     try_add "$1"
@@ -9528,10 +9574,12 @@ COPALWIDGETS
 # copal-bar -- start whichever shell this machine actually has.
 #
 # Linux Antiquity's bar, taskbar, widgets and launcher are quickshell QML.
-# quickshell is not packaged for Alpine, so waybar stands in. This script is
-# the one place that knows which, and it prefers quickshell -- put a
-# quickshell binary on this machine and the next login uses the real thing
-# with nothing here changed.
+# Alpine does not package quickshell; 'copal quickshell' builds it where the
+# desktop has a GPU, and waybar stands in everywhere else. This script is the
+# one place that knows which, and it prefers quickshell.
+#
+#   copal-bar            start the bar (what the session runs)
+#   copal-bar --toggle   hide or show it (Super+B)
 set -eu
 
 # The desktop widgets, before either shell starts. This only writes
@@ -9539,6 +9587,16 @@ set -eu
 # reads and which upstream ships empty -- so it costs nothing on a machine
 # with no quickshell and means the widgets are already placed on the machine
 # that gets one. See copal-widgets.
+# --toggle, for Super+B: hide or show whichever bar is up. waybar hides
+# itself on SIGUSR1 (both of its copies, as the bind always did); quickshell
+# has no such signal, so it is stopped, and started again by the same toggle.
+if [ "${1:-}" = --toggle ]; then
+    if pgrep -x quickshell >/dev/null 2>&1; then pkill -x quickshell; exit 0; fi
+    if pgrep -x waybar >/dev/null 2>&1; then pkill -USR1 -x waybar; exit 0; fi
+    # Nothing up: start the bar, the way the session does.
+    exec "$0"
+fi
+
 command -v copal-widgets >/dev/null 2>&1 && copal-widgets --seed >/dev/null 2>&1 || true
 
 # quickshell draws its own desktop widgets, so these two exec before the
@@ -14916,8 +14974,8 @@ CONF
 # or gallery, a YouTube community post -- was "No video could be found", and
 # nothing was kept. copal_slideshow makes the photos a slideshow MP4 (5 s a
 # photo, a GIF played through, a chapter each), so the post is named, tagged,
-# noted and archived as a video is. X's photos come from its syndication
-# endpoint, YouTube's from the post's page; neither needs an account.
+# noted and archived as a video is. X's photos come from the post's own
+# GraphQL answer, YouTube's from the post's page; neither needs an account.
 #
 # Each file is rewritten on every run; one there that Copal did not write is
 # left alone.
@@ -15632,6 +15690,184 @@ class CopalRedditPageIE(RedditIE, plugin_name='copal'):
                 'text': clean_html(body) if body else '',
             }
 PY
+    _ytdlp_plugin copal_hackernews <<'PY'
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson
+#
+# A Hacker News item, kept: the story as a card, its discussion as comments.
+#
+# yt-dlp has no Hacker News extractor: news.ycombinator.com/item?id=N was
+# handed to the generic one, which found no video, and nothing was kept.
+# This reads the item's own page -- the one a browser shows, so the comments
+# come in HN's own order, each under the one it answers, as many as the page
+# holds (a very long thread runs on to &p=2 and after, and those are read
+# too) -- and gives:
+#
+#   the story as a card (copal_slideshow.text_post): its title, the site it
+#   links to, the text of an Ask or Show HN, and under it the points, the
+#   comment count and the address it links to. The link itself is not
+#   followed: an article is not a video, and a video it links to can be
+#   queued by its own address.
+#
+#   every comment on the page as yt-dlp's usual comment dicts -- id, parent,
+#   author, time, text with its links written out in full (the page shortens
+#   them) -- for --write-comments and ytq's discussion. HN gives the whole
+#   thread in one page, so it is all read: hackernews:max_comments caps it
+#   when given. A comment HN shows as [flagged] or [deleted] is kept as
+#   that, so the replies under it keep their place.
+#
+# HN shows no pictures of people; the card is drawn around HN's own icon.
+
+import datetime
+import html
+import re
+
+from yt_dlp.extractor.common import InfoExtractor
+from yt_dlp.utils import ExtractorError, clean_html, int_or_none, truncate_string, unescapeHTML
+
+from .copal_slideshow import text_post
+
+
+class CopalHackerNewsIE(InfoExtractor):
+    IE_NAME = 'hackernews'
+    IE_DESC = 'Hacker News items: the story as a card, the discussion as comments (Copal)'
+    _VALID_URL = r'https?://news\.ycombinator\.com/item\?(?:[^#]*&)?id=(?P<id>\d+)'
+    # A thread HN cannot show on one page goes on at &p=2 and after.
+    _MAX_PAGES = 20
+
+    def _real_extract(self, url):
+        item_id = self._match_id(url)
+        page = self._download_webpage(f'https://news.ycombinator.com/item?id={item_id}', item_id, 'Downloading the item\'s page')
+        head = self._search_regex(r'(?s)<table[^>]+class="fatitem"[^>]*>(.+?)</table>', page, 'the item', default=None)
+        if not head:
+            raise ExtractorError('Hacker News\'s page has no item in it: it may not exist, or the page has changed', expected=True)
+        if 'class="athing submission"' not in head:
+            raise ExtractorError(f'{item_id} is a comment, not a story: queue the story it is under', expected=True)
+        # A moderator's mark -- [dupe], [flagged], [dead] -- comes before the
+        # link, inside the same span.
+        mark = self._search_regex(r'<span class="titleline">\s*(\[\w+\])', head, 'mark', default=None)
+        link = self._search_regex(r'<span class="titleline">[^<]*<a href="([^"]+)"', head, 'link', default=None)
+        title = clean_html(self._search_regex(r'<span class="titleline">[^<]*<a [^>]*>(.+?)</a>', head, 'title', default='')) or None
+        site = self._search_regex(r'<span class="sitestr">([^<]+)</span>', head, 'site', default=None)
+        link = unescapeHTML(link) if link else None
+        if link and not re.match(r'https?://', link):
+            link = None   # item?id=N: an Ask or Show HN, its text below
+        points = int_or_none(self._search_regex(r'<span class="score"[^>]*>(\d+) points?</span>', head, 'points', default=None))
+        author = self._search_regex(r'by <a href="user\?id=([^"&]+)"', head, 'author', default=None)
+        when = self._time(self._search_regex(r'<span class="age" title="([^"]+)"', head, 'time', default=None))
+        count = int_or_none(self._search_regex(r'>(\d+)&nbsp;comments?</a>', head, 'comment count', default=None)) or 0
+        body = self._text(self._search_regex(r'(?s)<div class="toptext">(.*?)</div>', head, 'text', default='')) or None
+        description = '\n\n'.join(filter(None, [
+            title, link, body,
+            f'{points or 0} points by {author or "?"}, {count} comments on Hacker News: https://news.ycombinator.com/item?id={item_id}'
+            + (f' (marked {mark} by HN)' if mark else ''),
+        ]))
+        info = {
+            'id': item_id,
+            'display_id': item_id,
+            'title': truncate_string(title or f'Hacker News {item_id}', left=72),
+            'alt_title': title,
+            'description': description,
+            'uploader': author,
+            'uploader_id': author,
+            'uploader_url': f'https://news.ycombinator.com/user?id={author}' if author else None,
+            'timestamp': when,
+            'like_count': points,
+            'comment_count': count,
+            'channel': 'Hacker News',
+            'webpage_url': f'https://news.ycombinator.com/item?id={item_id}',
+            '__post_extractor': self.extract_comments(page, item_id),
+        }
+        aside = ' · '.join(filter(None, [f'{points} points' if points is not None else None, f'{count} comments', mark]))
+        if link:
+            # An address has no space to wrap at: on the card, shortened to
+            # what fits a line; the notes have it whole.
+            shown = re.sub(r'^https?://(?:www\.)?', '', link)
+            aside = f'{aside}\n{shown if len(shown) <= 44 else shown[:43] + "…"}'
+        return text_post(self, info, {
+            'name': author or 'Hacker News',
+            'handle': None,
+            'timestamp': when,
+            'text': '\n\n'.join(filter(None, [f'{title} ({site})' if title and site else title, body])),
+            'aside': aside,
+        }, {'url': 'https://news.ycombinator.com/favicon.ico', 'ext': 'png'})
+
+    @staticmethod
+    def _time(title):
+        """HN's age title: "2026-12-28T09:09:05", UTC, sometimes with the
+        epoch after it."""
+        if not title:
+            return None
+        try:
+            stamp = datetime.datetime.strptime(title.split()[0], '%Y-%m-%dT%H:%M:%S')
+        except ValueError:
+            return None
+        return int(stamp.replace(tzinfo=datetime.timezone.utc).timestamp())
+
+    @staticmethod
+    def _text(fragment):
+        """A comment's or a story's HTML as text: a paragraph a blank line,
+        a link as its whole address (HN shows a long one cut short), code
+        kept as written."""
+        if not fragment:
+            return ''
+        t = re.sub(r'<a\s[^>]*href="([^"]*)"[^>]*>.*?</a>', lambda m: html.unescape(m.group(1)), fragment, flags=re.S)
+        t = re.sub(r'(?s)<pre><code>(.*?)</code></pre>', lambda m: '\n' + m.group(1).rstrip() + '\n', t)
+        t = re.sub(r'\s*<p>\s*', '\n\n', t)
+        t = re.sub(r'<[^>]+>', '', t)
+        return html.unescape(t).strip()
+
+    def _get_comments(self, page, item_id):
+        limit = int_or_none(self._configuration_arg('max_comments', [None])[0])
+        seen, n = set(), 0
+        for p in range(1, self._MAX_PAGES + 1):
+            # Each comment's parent is the nearest one above it that is less
+            # indented: the page draws the tree in order, a level an indent.
+            above = []
+            for c in self._comments_in(page):
+                while above and above[-1][0] >= c['depth']:
+                    above.pop()
+                parent = above[-1][1] if above else 'root'
+                above.append((c['depth'], c['id']))
+                if c['id'] in seen:
+                    continue
+                if limit is not None and n >= limit:
+                    return
+                seen.add(c['id'])
+                n += 1
+                yield {k: v for k, v in c.items() if k != 'depth'} | {'parent': parent}
+            more = self._search_regex(r'<a href="(item\?id=\d+&amp;p=\d+)"[^>]*class="morelink"', page, 'next page', default=None)
+            if not more:
+                return
+            page = self._download_webpage(
+                f'https://news.ycombinator.com/{unescapeHTML(more)}', item_id,
+                f'Downloading the discussion\'s page {p + 1} ({n} comments so far)', fatal=False)
+            if not page:
+                self.report_warning(f'{item_id}: Hacker News gave no more of the discussion; keeping the {n} read')
+                return
+
+    def _comments_in(self, page):
+        rows = re.split(r'<tr class="athing comtr[^"]*" id="', page)[1:]
+        for row in rows:
+            cid = row[:row.find('"')]
+            if not cid.isdigit():
+                continue
+            depth = int_or_none(self._search_regex(r'<td class="ind" indent="(\d+)"', row, 'indent', default=None)) or 0
+            text = self._search_regex(r'(?s)<div class="commtext[^"]*">(.*?)</div>\s*<div class="reply">', row, 'text', default=None)
+            if text is None:
+                gone = self._search_regex(r'\[(flagged|dead|deleted)\]', row, 'state', default='deleted')
+                text = f'[{gone}]'
+            else:
+                text = self._text(text)
+            yield {
+                'id': cid,
+                'depth': depth,
+                'author': self._search_regex(r'<a href="user\?id=([^"&]+)"', row, 'author', default=None),
+                'author_id': self._search_regex(r'<a href="user\?id=([^"&]+)"', row, 'author', default=None),
+                'timestamp': self._time(self._search_regex(r'<span class="age" title="([^"]+)"', row, 'time', default=None)),
+                'text': text,
+            }
+PY
     _ytdlp_plugin copal_twitter <<'PY'
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Paul Richeson
@@ -15642,8 +15878,11 @@ PY
 # could be found in this tweet", and a photo's own address (.../photo/2) in
 # "Media #2 is not a video". This replaces TwitterIE in place (plugin_name):
 # the stock extractor runs first, as before, and only those two answers send
-# the post to X's syndication endpoint -- the one embedded posts are drawn
-# from, which needs no account -- for its photos, largest size, and its text.
+# the post here. Its photos, largest size, and its text come from the GraphQL
+# answer the stock extractor has just read (a guest's, no account needed).
+# X's syndication endpoint -- the one embedded posts are drawn from -- is
+# asked only when that answer never came; since December 2026 it refuses
+# every post with 403, and the error says so rather than look like a sign-in.
 # A post with neither photo nor video -- text alone -- is kept as a card of
 # its text (copal_slideshow.text_post). A post with a video, and every other
 # error, is the stock extractor's.
@@ -15666,13 +15905,14 @@ PY
 import re
 
 from yt_dlp.extractor.twitter import TwitterIE
+from yt_dlp.networking.exceptions import HTTPError
 from yt_dlp.utils import (
     ExtractorError,
     int_or_none,
-    parse_iso8601,
     traverse_obj,
     truncate_string,
     unescapeHTML,
+    unified_timestamp,
     url_or_none,
 )
 
@@ -15692,6 +15932,12 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
             status.setdefault('entities', {})['urls'] = [
                 *traverse_obj(status, ('entities', 'urls', ..., {dict})),
                 *traverse_obj(note, ('entity_set', 'urls', ..., {dict}))]
+        # The quoted post comes as its legacy alone; its author is beside it.
+        quoted = traverse_obj(result, ('quoted_status_result', 'result', {dict})) or {}
+        quoted = traverse_obj(quoted, ('tweet', {dict})) or quoted
+        who = traverse_obj(quoted, ('core', 'user_results', 'result', 'legacy', {dict}))
+        if who and isinstance(status.get('quoted_status'), dict):
+            status['quoted_status'].setdefault('user', who)
         self._copal_status = status
         return status
 
@@ -15704,12 +15950,17 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
                 raise
         twid, index = self._match_valid_url(url).group('id', 'index')
         self.to_screen(f'{twid}: no video in this post; reading its photos')
-        status = self._download_json(
-            'https://cdn.syndication.twimg.com/tweet-result', twid, 'Downloading the post from the syndication endpoint',
-            headers={'User-Agent': 'Googlebot'}, query={'id': twid, 'token': self._generate_syndication_token(twid)})
+        if traverse_obj(self._copal_status, ('id_str', {str})) == twid:
+            # The stock extractor got as far as the post itself: its GraphQL
+            # answer has the photos, the whole text and the author.
+            status = self._copal_status
+        else:
+            status = self._syndication(twid)
         photos = [
             self._photo(m) for m in traverse_obj(status, (
-                ('mediaDetails', ('quoted_tweet', 'mediaDetails')), lambda _, m: m['type'] == 'photo', {dict}))
+                (('extended_entities', 'media'), 'mediaDetails',
+                 ('quoted_status', 'extended_entities', 'media'), ('quoted_tweet', 'mediaDetails')),
+                lambda _, m: m['type'] == 'photo', {dict}))
         ]
         photos = [p for p in photos if p]
         if index:
@@ -15718,18 +15969,14 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
         user = status.get('user') or {}
         uploader, handle = user.get('name'), user.get('screen_name')
         text = self._text(status)
-        # GraphQL's text, when the stock extractor got that far, is the whole
-        # of a long post; the syndication endpoint's stops at 280 characters.
-        if traverse_obj(self._copal_status, ('id_str', {str})) == twid:
-            text = self._text(self._copal_status) or text
         description = text
         parent = status.get('parent') or {}
         aside = None
         if status.get('in_reply_to_screen_name'):
             said = self._text(parent)
             aside = f'Replying to @{status["in_reply_to_screen_name"]}' + (f', who wrote:\n{said}' if said else '')
-        elif status.get('quoted_tweet'):
-            quoted = status['quoted_tweet']
+        elif status.get('quoted_tweet') or status.get('quoted_status'):
+            quoted = status.get('quoted_tweet') or status['quoted_status']
             who = traverse_obj(quoted, ('user', 'screen_name', {str}))
             aside = f'Quoting @{who}' + (f', who wrote:\n{self._text(quoted)}' if who else f':\n{self._text(quoted)}')
         if aside:
@@ -15744,16 +15991,16 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
             'uploader': uploader,
             'uploader_id': handle,
             'uploader_url': f'https://x.com/{handle}' if handle else None,
-            'timestamp': parse_iso8601(status.get('created_at')),
+            # ISO 8601 from the syndication endpoint, "Mon Dec 28 10:34:00
+            # +0000 2026" from GraphQL.
+            'timestamp': unified_timestamp(status.get('created_at')),
             'like_count': int_or_none(status.get('favorite_count')),
-            'comment_count': int_or_none(status.get('conversation_count')),
+            'comment_count': int_or_none(status.get('reply_count') or status.get('conversation_count')),
             'tags': traverse_obj(status, ('entities', 'hashtags', ..., 'text')) or None,
             'age_limit': 18 if status.get('possibly_sensitive') else 0,
             'webpage_url': f'https://x.com/{handle or "i/web"}/status/{twid}',
         }
-        replies = (traverse_obj(self._copal_status, ('reply_count', {int_or_none}))
-                   if traverse_obj(self._copal_status, ('id_str', {str})) == twid
-                   else int_or_none(status.get('conversation_count')))
+        replies = int_or_none(status.get('reply_count') or status.get('conversation_count'))
         info = self._with_thread(info, text, replies)
         if photos:
             return photo_post(self, info, photos)
@@ -15766,6 +16013,22 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
         return text_post(self, info, {
             'name': uploader, 'handle': handle, 'timestamp': info['timestamp'], 'text': text, 'aside': aside,
         }, {'url': f'{m.group(1)}_400x400.{m.group(2)}', 'ext': m.group(2)})
+
+    def _syndication(self, twid):
+        """The post from X's syndication endpoint, which embedded posts are
+        drawn from: only when the stock extractor never reached the post's
+        GraphQL answer. Since December 2026 it refuses every post with 403;
+        said so plainly, since the 403 is not a sign-in X wants."""
+        try:
+            return self._download_json(
+                'https://cdn.syndication.twimg.com/tweet-result', twid, 'Downloading the post from the syndication endpoint',
+                headers={'User-Agent': 'Googlebot'}, query={'id': twid, 'token': self._generate_syndication_token(twid)})
+        except ExtractorError as e:
+            if isinstance(e.cause, HTTPError) and e.cause.status == 403:
+                raise ExtractorError(
+                    'X\'s embed endpoint refused the post (HTTP status 403), and X\'s own answer did not reach the post',
+                    expected=True)
+            raise
 
     def _with_thread(self, info, text=None, replies=None):
         """info, as it was; and a word on the screen when the post says it
@@ -15948,8 +16211,18 @@ def main(argv):
             print()
         print('No X sign-in in Brave yet. copal-x shows it once there is.')
         return 1
+    if verb == 'check':
+        # For ytq: one line, and the answer in the exit status -- 0 signed
+        # in, 1 not -- so it can retry an X post with Brave's cookies at once
+        # rather than open a sign-in page that is not needed.
+        end = session()
+        if end is None:
+            print('not signed in')
+            return 1
+        print(f'signed in {_until(end)}')
+        return 0
     if verb != 'status':
-        print('usage: copal-x [status | signin]', file=sys.stderr)
+        print('usage: copal-x [status | check | signin]', file=sys.stderr)
         return 2
     end = session()
     if end is None:
@@ -16887,12 +17160,13 @@ RADBEEPERUDEV
 # itself, /etc/yt-dlp.conf so a yt-dlp run by hand names files the same way,
 # yt-brave for the cookie retry, and the programs ytq calls out to --
 # wl-clipboard and xclip to read the clipboard, xdotool to ask X11 which
-# window has focus, libnotify to say a download is done.
+# window has focus, libnotify to say a download is done, aria2 to download a
+# .torrent link.
 staticstream_post() {
     command -v yt-dlp >/dev/null 2>&1 || return 0
     [ -x /usr/local/bin/yt-brave ] || install_ytbrave
     write_ytdlp_conf
-    add_optional wl-clipboard xclip xdotool libnotify
+    add_optional wl-clipboard xclip xdotool libnotify aria2
 
     # The Python ytq this function used to write, retired. It is removed only
     # when it is the file Copal wrote -- its header is unmistakable -- so a ytq
@@ -23790,6 +24064,7 @@ stage_base_config() {
     # there; it runs after modloop and loads a driver for every device in
     # /sys, and beside a working udev it only repeats what udev-trigger does.
     if [ -e /etc/init.d/hwdrivers ] && [ ! -e /etc/runlevels/sysinit/hwdrivers ]; then
+        # shellcheck disable=SC2015  # the || is for either half failing
         rc-update add hwdrivers sysinit >/dev/null 2>&1 \
             && note "hwdrivers kept in sysinit beside udev -- drivers load even when udev cannot" \
             || warn "could not add hwdrivers to sysinit"
@@ -25235,7 +25510,9 @@ bindsym $mod+Ctrl+t exec $term -title copal-panel -e sh -c 'command -v btop >/de
 # because between them they play everything on the machine.
 bindsym $mod+Shift+m exec $term -title copal-panel -e sh -c 'command -v cmus >/dev/null && exec cmus; exec mpv --no-video ~/Music'
 # The editor, on Omarchy's key.
-bindsym $mod+Shift+n exec $term -title nvim -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
+# The editor is on O: Super+Shift+N is light/dark (copal-theme, further down),
+# and until 1 December 2026 one press of it did both.
+bindsym $mod+Shift+o exec $term -title nvim -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
 # The download queue: the URL on the clipboard is queued ('ytq clip'). It
 # downloads by itself once ~/.config/ytq/auto exists; otherwise 'ytq run'.
 # ytq is built from ~/code/staticstream by copal-build, into ~/.local/bin;
@@ -28778,7 +29055,8 @@ COPALGPU
    Super + T            task manager (htop)
    Super + Shift + G    the guides -- how to actually use what is here,
                         starting with Gopher and Gemini
-   Super + Shift + N    the editor (nvim). Press SPACE in it and wait a
+   Super + Shift + N    light or dark -- the whole desktop at once
+   Super + Shift + O    the editor (nvim). Press SPACE in it and wait a
                         moment for its own key menu.
    Super + Shift + M    music -- cmus, or mpv on ~/Music if cmus is not
                         installed
@@ -31461,7 +31739,10 @@ MSG
                            Krita, Blender, FreeCAD, KiCad, LibreOffice,
                            Calibre, TeX Live, Chromium, Brave, FileZilla
                            and Remmina. Install those by section.
-                           Thunderbird IS included -- see below
+                           Thunderbird IS included -- see below.
+                           Games only with a GPU of 8 GB or more; otherwise
+                           the first desktop login opens the Store's Games
+                           window to choose them from
       s   By section    -- pick one section at a time
       l   List          -- show the catalogue and what is already installed
       q   Back to the main menu
@@ -31516,8 +31797,21 @@ MSG
                  _excl="$_excl|$(echo $_wh | tr ' ' '|')"
                  note "$(copal_profile) install: skipping $_wh -- withheld at this level"
              fi
+             # THE GAMES, only on a GPU made for them (games_now: 8 GB of
+             # video memory). Anywhere else they wait for the desktop, whose
+             # first login opens the Store's Games window -- all of them,
+             # source builds too, one click each -- rather than putting
+             # thirty-odd games on a machine before anyone has used it.
+             _gskip='^$'
+             if games_now; then
+                 note "GPU with $(gpu_vram_mib) MiB of video memory: the Games section is installed too"
+             else
+                 _gskip='^Games[|]'
+                 games_offer_at_login
+             fi
              _want=$(catalogue_available \
                      | grep -vE "\|($_excl)\|" \
+                     | grep -vE "$_gskip" \
                      | cut -d'|' -f3 | tr '\n' ' ')
              # THUNDERBIRD IS IN THIS SET, and it is the one heavyweight that
              # is. It was withheld with the others, which put a full install
@@ -32114,6 +32408,18 @@ stage_hyprland() {
             || warn "the glfinish library did not build -- typing may show old frames; 'doas copal glfinish build' retries"
     fi
 
+    # The theme's own shell. Alpine packages no quickshell, but it builds from
+    # its release on Alpine's Qt (tools/copal-quickshell), and copal-bar runs it
+    # in place of waybar once 'qs' exists. Only where the desktop is drawn on a
+    # GPU -- after the virgl block above, which is what makes a guest one --
+    # and with 2 GiB to compile in; elsewhere waybar is the lighter bar, and
+    # this says nothing. Not fatal: a failed build leaves waybar.
+    if [ -x /usr/local/bin/copal-quickshell ]; then
+        say "The theme's shell (quickshell)"
+        sh /usr/local/bin/copal-quickshell build --if-able \
+            || warn "the quickshell build failed -- the bar stays waybar; 'doas copal quickshell build' retries"
+    fi
+
     # Everything else the theme names, each surviving its own absence.
     # xwayland keeps stage 4's and stage 12's X programs runnable inside the
     # compositor -- without it every X application on the machine goes dark
@@ -32269,6 +32575,312 @@ stage_hyprland() {
     # on this machine. Writing it twice costs nothing; not having it costs
     # four dead keys.
     write_copal_clip
+
+    # F18 AS SUPER, for a Mac whose Caps Lock is remapped to F18 (see
+    # tools/copal-mac-capslock.sh, run on the Mac). libxkbcommon reads
+    # ~/.config/xkb before the system's tables, so one symbols file and a
+    # rules file that includes the system's and adds one option are all it
+    # takes; hyprland.conf's kb_options names the option. Harmless anywhere
+    # else: F18 is a key nothing here was using.
+    say "F18 as a second Super (~/.config/xkb)"
+    cat > "${COPAL_TMP:?}/xkbsym" <<'COPALXKBSYM'
+// Copal's keyboard additions, read by libxkbcommon from ~/.config/xkb.
+// Written by copal-init.sh (stage 17).
+
+// F18 as a second Super. A Mac remaps its Caps Lock to F18 (hidutil; see
+// docs/capslock-f18-lab-report.md), which ends the Mac's caps lock and
+// reaches this machine as a plain key that is pressed and released; here it
+// becomes Super, held like Super, with nothing locked anywhere.
+partial modifier_keys
+xkb_symbols "f18_super" {
+    replace key <FK18> { [ Super_L ] };
+    modifier_map Mod4 { <FK18> };
+};
+COPALXKBSYM
+    cat > "${COPAL_TMP:?}/xkbrules" <<'COPALXKBRULES'
+// Copal: the system's rules unchanged, then one option of its own. After the
+// include, so its F18 lands after the inet(evdev) line that names F18 too.
+// Written by copal-init.sh (stage 17).
+! include %S/evdev
+
+! option                =       symbols
+  copal:f18_super       =       +copal(f18_super)
+COPALXKBRULES
+    install_home_file .config/xkb/symbols/copal "${COPAL_TMP:?}/xkbsym"
+    install_home_file .config/xkb/rules/evdev "${COPAL_TMP:?}/xkbrules"
+    rm -f "${COPAL_TMP:?}/xkbsym" "${COPAL_TMP:?}/xkbrules"
+
+    # THE CONTROL PANEL'S CONTROLS. Antiquity's Control Panel (the sidebar's
+    # MainMenu.qml) has a volume slider, three buttons, and beside them an
+    # empty framed box. CopalPanel.qml fills it: tabs of Look, Input, Apps and
+    # Machine, each button a Copal command that works from a terminal too.
+    # The file is Copal's own, beside the theme's; the theme's MainMenu.qml
+    # gets one element inside that box, on the installed copy and only once,
+    # so the vendored tree stays as upstream wrote it (docs/THEME.md, §VI).
+    say "The Control Panel's controls (CopalPanel.qml)"
+    cat > "${COPAL_TMP:?}/copalpanel" <<'COPALPANEL'
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import ".."
+
+// CopalPanel.qml -- written by copal-init.sh (stage 17); not part of the
+// vendored theme, which stays as upstream wrote it. The Control Panel
+// (MainMenu.qml) drew an empty framed box beside its volume slider; stage 17
+// puts this in it. Four tabs of buttons, each running a Copal command that
+// also works from a terminal, so nothing here is the only way to do it.
+// Rewritten on every run of stage 17: put changes in the stage, not here.
+Item {
+    id: panel
+    // MainMenu passes its closeCallback, so a button closes the panel.
+    property var done: function () {}
+    property int tab: 0
+    property string statusText: "reading..."
+    readonly property var tabs: ["Look", "Input", "Apps", "Machine"]
+
+    // {label, cmd}: run detached. {label, term}: run in foot, which waits
+    // for Enter so the output can be read. {label, toggle}: flip one of the
+    // bar's own settings, which Config.qml saves to settings.json.
+    readonly property var actions: [
+        [
+            { label: "Light / dark", cmd: "copal-theme -q --toggle" },
+            { label: "Theme...", cmd: "copal-theme --pick" },
+            { label: "Wallpaper...", cmd: "copal-wallpaper --pick" },
+            { label: "Desktop widgets", cmd: "if [ -e \"$HOME/.config/copal/no-desktop-widgets\" ]; then copal-widgets --on; else copal-widgets --off; fi" },
+            { label: "Moving icons", toggle: "movingIcons" }
+        ],
+        [
+            { label: "Wheel direction", cmd: "copal-scroll --toggle" },
+            { label: "Bluetooth", cmd: "blueman-manager" },
+            { label: "Clipboard history", cmd: "copal-clip history" },
+            { label: "Screenshot", cmd: "sleep 0.5; copal-shot" }
+        ],
+        [
+            { label: "Copal Store", cmd: "copal-store" },
+            { label: "Games", cmd: "copal-store section Games" },
+            { label: "Guides", term: "copal-guide" },
+            { label: "Key list", cmd: "foot -e copal-guide antiquity-keys" }
+        ],
+        [
+            { label: "Update desktop", term: "cd \"$HOME/code/copal\" && make redeploy STAGES=17" },
+            { label: "Firmware", term: "copal firmware" }
+        ]
+    ]
+
+    function run(a) {
+        if (a.toggle !== undefined)
+            Config.settings[a.toggle] = !Config.settings[a.toggle];
+        else if (a.term !== undefined)
+            Quickshell.execDetached(["foot", "-e", "sh", "-c", a.term + "; printf '\\n  Press Enter to close. '; read _"]);
+        else
+            Quickshell.execDetached(["sh", "-c", a.cmd]);
+        panel.done();
+    }
+
+    // The Machine tab's lines, read each time the tab is opened.
+    Process {
+        id: status
+        command: ["sh", "-c",
+            "printf 'Host      %s\\n' \"$(hostname)\"; " +
+            "r=$(copal virgl 2>/dev/null | sed -n 's/^renderer *//p' | head -1); " +
+            "printf 'Drawing   %s\\n' \"${r:-the CPU, or a GPU copal virgl does not see}\"; " +
+            "if pgrep -x quickshell >/dev/null; then b=quickshell; else b=waybar; fi; printf 'Bar       %s\\n' \"$b\"; " +
+            "u=$(sed -n 's/^updated=//p' /etc/copal/version 2>/dev/null); printf 'Installer %s\\n' \"${u:-unknown}\""]
+        stdout: StdioCollector {
+            onStreamFinished: panel.statusText = this.text.trim()
+        }
+    }
+    onTabChanged: if (tab === 3) status.running = true
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 6
+        spacing: 6
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: panel.tabs
+                Rectangle {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 26
+                    radius: 4
+                    color: panel.tab === index ? Config.colors.highlight : "transparent"
+                    border.width: 1
+                    border.color: tabHover.hovered ? Config.colors.accent : Config.colors.highlight
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData
+                        font.family: fontQuilon.name
+                        font.pixelSize: 14
+                        font.weight: 600
+                        color: Config.colors.accent
+                    }
+                    HoverHandler {
+                        id: tabHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: panel.tab = index
+                    }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: panel.tab === 3
+            text: panel.statusText
+            font.family: "monospace"
+            font.pixelSize: 11
+            color: Config.colors.accent
+            elide: Text.ElideRight
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: 2
+            rowSpacing: 4
+            columnSpacing: 4
+            Repeater {
+                model: panel.actions[panel.tab]
+                Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.maximumHeight: 40
+                    implicitHeight: 32
+                    radius: 4
+                    color: Config.colors.base
+                    border.width: 1
+                    border.color: buttonHover.hovered ? Config.colors.accent : Config.colors.highlight
+                    Behavior on border.color {
+                        ColorAnimation {
+                            duration: 64
+                        }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - 8
+                        horizontalAlignment: Text.AlignHCenter
+                        text: modelData.toggle === undefined ? modelData.label : modelData.label + (Config.settings[modelData.toggle] ? ": on" : ": off")
+                        font.family: fontQuilon.name
+                        font.pixelSize: 13
+                        color: Config.colors.accent
+                        elide: Text.ElideRight
+                    }
+                    HoverHandler {
+                        id: buttonHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: panel.run(modelData)
+                    }
+                }
+            }
+        }
+    }
+}
+COPALPANEL
+    install_home_file .config/quickshell/sidebarPopups/CopalPanel.qml "${COPAL_TMP:?}/copalpanel"
+    rm -f "${COPAL_TMP:?}/copalpanel"
+    for _h in /root "$(user_home)"; do
+        _mm="$_h/.config/quickshell/sidebarPopups/MainMenu.qml"
+        [ -n "$_h" ] && [ -f "$_mm" ] || continue
+        grep -q 'CopalPanel {' "$_mm" && continue
+        awk '
+# After the first Layout.rightMargin: 0 (the empty box beside the volume
+# slider), at the border colour line of that box, put the panel inside it.
+/Layout\.rightMargin: 0/ && !done { armed = 1 }
+{ print }
+armed && /border\.color: Config\.colors\.highlight/ {
+    print "                        // copal: the Control Panel controls (CopalPanel.qml, stage 17)"
+    print "                        CopalPanel {"
+    print "                            anchors.fill: parent"
+    print "                            done: root.closeCallback"
+    print "                        }"
+    armed = 0; done = 1
+}
+' "$_mm" > "$_mm.tmp"
+        if grep -q 'CopalPanel {' "$_mm.tmp"; then
+            cat "$_mm.tmp" > "$_mm"
+        else
+            warn "$_mm: the empty box was not where it was -- the Control Panel is left as the theme drew it"
+        fi
+        rm -f "$_mm.tmp"
+    done
+
+    # THE MOVING ICONS, STILL UNLESS ASKED FOR. The theme rocks the sidebar's
+    # sun, moon and planets and the taskbar's icons without end. Each is a
+    # vector drawing of up to 4,500 lines, drawn again on every frame, and
+    # every frame has the compositor redraw too. On the bench guest (M1,
+    # virgl, 2 cores), idle, that was 43 % of a core for quickshell and 28 %
+    # for Hyprland; still, it is 0 % and 8 %. The setting is movingIcons in
+    # ~/.config/quickshell/settings.json, and the Control Panel's Look tab has
+    # a button for it. As above: the installed copies, not the vendored tree.
+    say "The bar's moving icons (off; Control Panel > Look turns them on)"
+    for _h in /root "$(user_home)"; do
+        _qs="$_h/.config/quickshell"
+        [ -n "$_h" ] && [ -f "$_qs/Config.qml" ] || continue
+        if ! grep -q 'property bool movingIcons' "$_qs/Config.qml"; then
+            awk '
+{ print }
+/property bool appLauncherBackground: true/ && !done {
+    print "                // Copal: the rocking icons (stage 17)."
+    print "                property bool movingIcons: false"
+    done = 1
+}
+' "$_qs/Config.qml" > "$_qs/Config.qml.tmp"
+            grep -q 'property bool movingIcons' "$_qs/Config.qml.tmp" \
+                && cat "$_qs/Config.qml.tmp" > "$_qs/Config.qml"
+            rm -f "$_qs/Config.qml.tmp"
+        fi
+        if ! grep -q 'property bool movingIcons' "$_qs/Config.qml"; then
+            warn "$_qs/Config.qml: the settings are not where they were -- the icons are left moving"
+            continue
+        fi
+        for _f in Sidebar.qml RadialTaskbar.qml; do
+            _q="$_qs/taskbar/$_f"
+            [ -f "$_q" ] || continue
+            grep -q 'movingIcons' "$_q" && continue
+            # Only an endless SequentialAnimation: its running line waits for
+            # the first target line, which names the rotation to put upright
+            # when the movement is turned off part way through a swing.
+            awk '
+/SequentialAnimation \{/ { inseq = 1 }
+inseq && /^ *running: (true|false) *$/ { held = $0; next }
+held != "" {
+    if ($0 ~ /loops: Animation\.Infinite/) endless = 1
+    rest = rest $0 "\n"
+    if ($0 ~ /^ *target: /) {
+        t = $0; sub(/^ *target: */, "", t); sub(/ *$/, "", t)
+        pad = held; sub(/running:.*/, "", pad)
+        if (endless) {
+            print pad "// copal: still unless movingIcons is set (stage 17)"
+            print pad "running: Config.settings.movingIcons"
+            print pad "onStopped: " t ".angle = 0"
+        } else print held
+        printf "%s", rest
+        held = ""; rest = ""; endless = 0; inseq = 0
+    }
+    next
+}
+{ print }
+END { if (held != "") { print held; printf "%s", rest } }
+' "$_q" > "$_q.tmp"
+            if grep -q 'movingIcons' "$_q.tmp"; then
+                cat "$_q.tmp" > "$_q"
+            else
+                warn "$_q: no endless animation found -- left as the theme drew it"
+            fi
+            rm -f "$_q.tmp"
+        done
+    done
 
     # ------------------------------------------------------------------
     # The transformations. Everything Arch-shaped or newer-than-Alpine in the
@@ -32755,6 +33367,11 @@ exec-once = copal-clip watch
 # decides, so this line never has to change. Without it there is no bar,
 # no clock, no workspace indicator and no window list.
 exec-once = copal-bar
+# The Games window, once: an install that held the games back (stage 12, on a
+# machine without an 8 GB GPU) leaves ~/.config/copal/offer-games, and the
+# first login after it opens the Copal Store at its Games section and deletes
+# the file. Every later login skips this line in a stat.
+exec-once = sh -c 'f="$HOME/.config/copal/offer-games"; [ -e "$f" ] || exit 0; rm -f "$f"; sleep 4; command -v copal-store >/dev/null 2>&1 && exec copal-store section Games'
 # The Geiger monitor, if stage 10 installed radbeeper. 'radbeeper hotplug' sits
 # in the session and opens the monitor when a counter appears -- at login if one
 # is already plugged in, and on plug-in at any point after. It is deliberately
@@ -32822,6 +33439,14 @@ env = HYPRCURSOR_SIZE,24
 
 input {
     kb_layout = us
+    # Caps Lock is a second Super, and locks nothing: hold it like Super, and
+    # every binding here works from it. Stage 4 has done this for X since it
+    # was written; this desktop's key list promised it and nothing set it,
+    # until 1 December 2026. F18 is a third: a Mac whose Caps Lock is remapped
+    # to F18 (tools/copal-mac-capslock.sh) has no caps lock of its own left,
+    # and the key arrives here pressed and released. copal:f18_super is
+    # Copal's own option, in ~/.config/xkb (docs/capslock-f18-lab-report.md).
+    kb_options = caps:super,copal:f18_super
     follow_mouse = 1
     sensitivity = 0
     # SCROLLING DIRECTION. Upstream's config says false here and so did this
@@ -33035,7 +33660,7 @@ bind = $mainMod, Tab, bringactivetotop,
 # system is how people lose muscle memory.
 bind = $mainMod, mouse_down, workspace, e+1
 bind = $mainMod, mouse_up,   workspace, e-1
-bind = $mainMod, B, exec, pkill -SIGUSR1 waybar
+bind = $mainMod, B, exec, copal-bar --toggle
 
 # THE UNIFIED CLIPBOARD -- the same four keys stage 4's i3 config binds, so
 # the two desktops do not disagree about copy and paste.
@@ -33057,7 +33682,9 @@ bind = $mainMod SHIFT, M, exec, $terminal -e sh -c 'command -v cmus >/dev/null &
 # The camera: birdshot, or $CAMERA. Same key as stage 4's i3 binding, and the
 # same resolver, so the two desktops cannot disagree about what it opens.
 bind = $mainMod SHIFT, B, exec, copal-camera
-bind = $mainMod SHIFT, N, exec, $terminal -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
+# The editor is on O, not N: Super+Shift+N is light/dark (copal-theme, below),
+# and until 1 December 2026 one press of it did both.
+bind = $mainMod SHIFT, O, exec, $terminal -e sh -c 'command -v nvim >/dev/null && exec nvim; exec vi'
 # The download queue, on the same chord as stage 4's i3 config: queue the URL
 # on the clipboard. It downloads by itself once ~/.config/ytq/auto exists.
 bind = $mainMod SHIFT, Y, exec, sh -c 'command -v ytq >/dev/null && exec ytq clip'
@@ -33211,7 +33838,8 @@ ANTIQHYPR
    Super + Z            the same menu, opened on the right-hand side
    Super + A            the Mint-style menu: favourites, categories, icons,
                         search. Right-click a program to make it a favourite.
-   Super + Shift + N    the editor (nvim)
+   Super + Shift + O    the editor (nvim)
+   Super + Shift + N    light or dark -- the whole desktop at once
    Super + Shift + M    music (cmus, or mpv on ~/Music)
    Super + Shift + Y    queue the clipboard's video URL (ytq)
    Super + Shift + A    the Static Stream Workspace (archive and queue)
@@ -33258,9 +33886,9 @@ ANTIQHYPR
    first five are shown whether or not anything is on them.
 
  THE BAR AND THE SCREEN
-   Super + B            hide / show the bar
+   Super + B            hide / show the bar (quickshell or waybar)
    Super + Shift + S    screenshot
-   Super + Shift + W    change the wallpaper
+   (the wallpaper picker is Super + Shift + W, above)
 
  ENDING THINGS
    Super + Shift + P    power down (asks first)
@@ -33273,8 +33901,18 @@ ANTIQHYPR
    machine ever sees the key: Cmd+W closes the VM window, Cmd+Q quits UTM,
    Cmd+Shift+Q logs out of macOS.
 
+   OR CAPTURE THE INPUT: UTM's mouse-capture button in the VM window's
+   toolbar. While captured, Cmd reaches this machine as Super, Cmd+Q, Cmd+W
+   and Cmd+Esc included (checked on the bench, 1 December 2026), and the
+   Mac's own shortcuts wait until capture is released. macOS may first ask
+   to let UTM use Accessibility.
+
    Press CAPS LOCK instead of Super. It is a second Super here and macOS
-   reserves nothing on it.
+   reserves nothing on it. Hold it like Super. So that the Mac does not lock
+   it on its own side, run this once ON THE MAC, from Copal's checkout:
+       sh tools/copal-mac-capslock.sh install
+   It makes Caps Lock F18 -- no caps light, no capitals -- and this machine
+   reads F18 as Super. 'remove' puts the Mac's Caps Lock back.
 
    Failing that, EVERY binding above has a second one, by two rules:
 
@@ -33288,8 +33926,11 @@ ANTIQHYPR
 
  WHERE THINGS ARE
    ~/.config/hypr/hyprland.conf    these bindings
-   ~/.config/waybar/config         what is on the bar
-   ~/.config/waybar/desktop.json   the clock and weather ON the wallpaper
+   ~/.config/quickshell/           the bar, the Control Panel and the
+                                   widgets, where quickshell runs
+                                   ('copal quickshell' says if it does)
+   ~/.config/waybar/config         the bar, where it does not
+   ~/.config/waybar/desktop.json   and the clock and weather ON the wallpaper
    ~/.config/wofi/style.css        the launcher and the menu
    copal-guide widgets             how to change the bar and the
                                    widgets on the wallpaper
@@ -33809,11 +34450,11 @@ CURSORENV
     Super+c/v    copy / paste       Super+Ctrl+v clipboard history
     Super+b      hide/show the bar
 
-    What is missing, honestly: quickshell -- the theme's radial taskbar and
-    widgets -- has no Alpine package yet. Its configs are in place and
-    copal-launcher already prefers it, so a future 'apk add quickshell' (or a
-    source build: docs/THEME.md) completes the theme with no re-run of this
-    stage. Until then wofi launches, mako notifies, the wallpaper hangs.
+    quickshell -- the theme's radial taskbar and widgets -- has no Alpine
+    package; this stage builds it into /opt/copal/quickshell where the desktop
+    is drawn on a GPU, and copal-bar runs it in place of waybar. Elsewhere the
+    bar is waybar: 'copal quickshell' says which, 'doas copal quickshell
+    build' builds it anyway, 'doas copal quickshell remove' undoes it.
 
     If the screen stays black: 'dmesg | grep -i drm' first -- a compositor
     with no DRM device is the usual cause in a VM without a virtio GPU.
@@ -35899,7 +36540,7 @@ CLONES="ascitty birdshot codexofconquest copal-tm gonex orrery radbeeper statics
 store_bundle() {
     case "$1" in
         full-monty) echo "darktable focuswriter pencil2d ardour9 k3b czkawka_gui fdupes jdupes rdfind xsane skanlite" ;;
-        starter) echo "openshot-qt fastfetch btop keepassxc endless-sky" ;;
+        starter) echo "openshot-qt fastfetch btop keepassxc" ;;
         *) return 1 ;;
     esac
 }
@@ -38977,6 +39618,17 @@ copal -- Copal Alpine Linux, on the machine itself.
                         does not: the screen ping-pongs). 'doas copal
                         glfinish build' makes the library copal-session
                         loads (stage 17 does this where it matters)
+  copal quickshell      the theme's own shell -- radial taskbar, widgets --
+                        in place of waybar. 'doas copal quickshell build'
+                        builds it into /opt/copal/quickshell (stage 17 does
+                        this by itself where the desktop is drawn on a GPU);
+                        'doas copal quickshell remove' brings waybar back
+  copal blackbox        a flight recorder for a machine that locks up: memory,
+                        swap, the biggest programs, the kernel's messages and
+                        /var/log, synced to the disk every 5 seconds. 'doas
+                        copal blackbox install' records from now on and from
+                        every boot, 'doas copal blackbox report' says how the
+                        last boot ended, 'doas copal blackbox remove' stops it
   copal fleet VERB ...  the fleet console, run from the checkout in ~/code/copal
                         (COPAL_CHECKOUT for another); 'copal fleet' alone lists
                         its verbs
@@ -39253,6 +39905,10 @@ case "${1:-}" in
     firmware)     shift; exec sh /usr/local/bin/copal-firmware "$@" ;;
     virgl)        shift; exec sh /usr/local/bin/copal-virgl "$@" ;;
     glfinish)     shift; exec sh /usr/local/bin/copal-glfinish "$@" ;;
+    quickshell)   shift; exec sh /usr/local/bin/copal-quickshell "$@" ;;
+    blackbox)     shift
+                  command -v bash >/dev/null 2>&1 || die "blackbox needs bash: doas apk add bash"
+                  exec bash /usr/local/bin/copal-blackbox "$@" ;;
     -U|--update)  shift; update_args 0 "$@" ;;
     --check)      shift; update_args 1 "$@" ;;
     --version|-V) cmd_version ;;
@@ -40057,6 +40713,578 @@ esac
 COPALGLFINISH
     chmod 0755 /usr/local/bin/copal-glfinish.new
     mv -f /usr/local/bin/copal-glfinish.new /usr/local/bin/copal-glfinish
+
+    # 'copal blackbox': readings and logs synced to the disk every few seconds,
+    # for a machine that locks up -- /var/log is a tmpfs, so a lock takes the
+    # evidence with it. Only put here; nothing records until it is asked to.
+    # Kept in tools/copal-blackbox; `make sync-blackbox` copies it here.
+    cat > /usr/local/bin/copal-blackbox.new <<'COPALBLACKBOX'
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-blackbox -- a flight recorder for a machine that locks up.
+#
+# /var/log is a tmpfs and / is mounted commit=600, so a hard lock takes the
+# last ten minutes of evidence with it. This writes one line of readings every
+# few seconds to the disk and syncs each one, so the last line on the disk is
+# the last moment the machine was working.
+#
+#   doas copal-blackbox start    record in the background until shutdown
+#   doas copal-blackbox stop     stop it, with a clean ending in the log
+#                                (both work without doas, and record less)
+#        copal-blackbox status   is it recording, and what it has kept
+#        copal-blackbox report   how the previous boot (or: report <dir>) ended
+#   doas copal-blackbox install  start it at every boot (/etc/local.d)
+#   doas copal-blackbox remove   undo install; the recordings are kept
+#        copal-blackbox run      record in this terminal, Ctrl-C to stop
+#
+# Without root it still records the readings, under ~/.local/state, but not
+# the kernel's messages or the root-only files in /var/log.
+#
+# Each boot has a directory: samples.log, events.log, kernel.log and
+# varlog/ (an rsync of /var/log, only what changed). At the next start every
+# finished boot is packed into one .tar.zst or .tar.gz, and the oldest are
+# deleted once the archives pass KEEP_MB.
+#
+# It is off until 'install'. The sync every few seconds is nothing to a disk
+# but is steady wear on an SD card: 'remove' it once the lock is explained.
+#
+# Kept in tools/copal-blackbox; `make sync-blackbox` copies it into
+# copal-prep.sh, which writes it to /usr/local/bin/copal-blackbox.
+#
+# HOW TO READ AN ENDING
+#   "clean end" in events.log       it was shut down, or stopped by hand
+#   STALL lines, avail near zero    out of memory: it thrashed, then locked
+#   steady lines, then nothing      not memory: the kernel, GPU or VM stopped
+
+set -u
+export LC_ALL=C
+
+EVERY="${BLACKBOX_EVERY:-5}"         # seconds between readings
+LOW_PCT="${BLACKBOX_LOW_PCT:-10}"    # MemAvailable under this % is an event
+KEEP_MB="${BLACKBOX_KEEP_MB:-200}"   # ceiling on the packed old boots
+RSYNC_EVERY=60                       # seconds between copies of /var/log
+TOP_EVERY=30                         # seconds between lists of the biggest
+
+if [ "$(id -u)" = 0 ]; then BASE=/var/local/copal-blackbox
+else BASE="${XDG_STATE_HOME:-$HOME/.local/state}/copal-blackbox"; fi
+BASE="${BLACKBOX_DIR:-$BASE}"
+HOOK=/etc/local.d/copal-blackbox.start
+
+die()   { printf 'copal-blackbox: %s\n' "$*" >&2; exit 1; }
+have()  { command -v "$1" >/dev/null 2>&1; }
+root()  { [ "$(id -u)" = 0 ] || die "$1 needs root: doas copal-blackbox $1"; }
+now()   { printf -v NOW '%(%F %T)T' -1; }
+
+event() { now; printf '%s %s\n' "$NOW" "$*" >> "$DIR/events.log"; sync -d "$DIR/events.log"; }
+
+# The pid of a live recorder, or nothing. The command line is checked too, as
+# a pid file left by a crash can name some other program after the reboot.
+live_pid() {
+    local p
+    read -r p 2>/dev/null < "$BASE/pid" || return 1
+    [ -r "/proc/$p/cmdline" ] || return 1
+    tr '\0' ' ' < "/proc/$p/cmdline" | grep -q 'copal-blackbox.* run' || return 1
+    printf '%s' "$p"
+}
+
+# ---- the readings; builtins and /proc only, so a starved machine can still
+# take one without having to load a program first ----
+
+read_mem() {
+    local k v _
+    while read -r k v _; do
+        case "$k" in
+            MemTotal:) TOTAL=$((v/1024)) ;;   MemAvailable:) AVAIL=$((v/1024)) ;;
+            SwapTotal:) SWT=$((v/1024)) ;;    SwapFree:) SWF=$((v/1024)) ;;
+            Shmem:) SHMEM=$((v/1024)) ;;      Dirty:) DIRTY=$((v/1024)) ;;
+            Writeback:) WB=$((v/1024)) ;;     SUnreclaim:) SLAB=$((v/1024)) ;;
+        esac
+    done < /proc/meminfo
+}
+
+read_vm() {
+    local k v
+    while read -r k v; do
+        case "$k" in
+            pswpin) SWIN=$v ;; pswpout) SWOUT=$v ;;
+            pgmajfault) MAJ=$v ;; oom_kill) OOM=$v ;;
+        esac
+    done < /proc/vmstat
+}
+
+# The biggest programs by memory in use, summed by name: Brave is thirty
+# processes, and no one of them looks large.
+read_top() {
+    local d name pages out="" n best
+    local -A sum=()
+    for d in /proc/[0-9]*; do
+        { read -r name < "$d/comm" && read -r _ pages _ < "$d/statm"; } 2>/dev/null || continue
+        [ "${pages:-0}" -gt 0 ] && sum["$name"]=$(( ${sum["$name"]:-0} + pages*PAGE_KB ))
+    done
+    for _ in 1 2 3 4 5 6; do
+        best=""
+        for n in "${!sum[@]}"; do
+            [ -z "$best" ] || [ "${sum[$n]}" -gt "${sum[$best]}" ] && best=$n
+        done
+        [ -n "$best" ] || break
+        out+=" ${best// /_}=$(( ${sum[$best]}/1024 ))M"
+        unset "sum[$best]"
+    done
+    TOP=$out
+}
+
+copy_varlog() {
+    [ "$(id -u)" = 0 ] || return 0
+    if have rsync; then rsync -a --delete /var/log/ "$DIR/varlog/" 2>/dev/null
+    else mkdir -p "$DIR/varlog"; cp -pR /var/log/. "$DIR/varlog/" 2>/dev/null; fi
+    sync -f "$DIR"
+}
+
+# ---- old boots ----
+
+pack_old() {
+    local d a total f
+    for d in "$BASE"/boot-*/; do
+        d=${d%/}
+        [ -d "$d" ] && [ "$d" != "$DIR" ] || continue
+        if have zstd; then a=$d.tar.zst; tar -C "$BASE" -cf - "${d##*/}" | zstd -q -12 -f -o "$a.new"
+        else a=$d.tar.gz; tar -C "$BASE" -cf - "${d##*/}" | gzip -9 > "$a.new"; fi
+        # Both halves of the pipe have to have worked before the original goes.
+        case "${PIPESTATUS[*]}" in
+            "0 0") mv "$a.new" "$a" && sync -f "$a" && rm -rf "$d" ;;
+            *) rm -f "$a.new" ;;
+        esac
+    done
+    total=0
+    while read -r f; do
+        total=$(( total + $(stat -c %s "$f") ))
+        [ "$total" -gt $((KEEP_MB*1048576)) ] && rm -f "$f"
+    done < <(ls -1r "$BASE"/boot-*.tar.* 2>/dev/null)
+}
+
+# ---- the recorder ----
+
+# shellcheck disable=SC2329,SC2317  # called by the traps below
+finish() {
+    trap - EXIT INT TERM HUP
+    [ -n "${KMSG:-}" ] && kill "$KMSG" 2>/dev/null
+    copy_varlog
+    event "clean end ($1)"
+    rm -f "$BASE/pid"
+    exit 0
+}
+
+run() {
+    local p boot last=0 lastcopy=0 lasttop=0 lastlow=0 t gap load tmp log
+    local oin oout omaj ooom
+    p=$(live_pid) && die "already recording, pid $p"
+    mkdir -p "$BASE" || die "cannot write $BASE"
+    chmod 700 "$BASE"          # /var/log has root-only files in it
+    read -r boot < /proc/sys/kernel/random/boot_id
+    # One directory a boot: a restart in the same boot carries on in it.
+    # shellcheck disable=SC2012  # the names are this script's own
+    DIR=$(ls -d "$BASE"/boot-*-"${boot%%-*}" 2>/dev/null | head -1)
+    [ -n "$DIR" ] || { printf -v t '%(%Y%m%d-%H%M%S)T' -1; DIR=$BASE/boot-$t-${boot%%-*}; }
+    mkdir -p "$DIR"
+    echo $$ > "$BASE/pid"
+    # Not getconf, which a small Alpine may not have.
+    PAGE_KB=$(awk '/^KernelPageSize:/ { print $2; exit }' /proc/self/smaps 2>/dev/null)
+    PAGE_KB=${PAGE_KB:-4}
+
+    trap 'finish EXIT' EXIT; trap 'finish INT' INT
+    trap 'finish TERM' TERM; trap 'finish HUP' HUP
+
+    event "start: kernel $(uname -r), every ${EVERY}s, swap: $(awk 'NR>1{printf "%s %dM  ",$1,$3/1024}' /proc/swaps)"
+    if [ "$(id -u)" = 0 ]; then
+        # The OOM killer must not pick the witness.
+        echo -1000 > /proc/self/oom_score_adj
+        renice -n -10 -p $$ >/dev/null 2>&1
+        cat /dev/kmsg >> "$DIR/kernel.log" 2>/dev/null &
+        KMSG=$!
+    fi
+
+    read_vm; oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+    while :; do
+        printf -v t '%(%s)T' -1
+        gap=$((t-last))
+        # A reading that should have come after EVERY seconds and took far
+        # longer means nothing could run: the thrash before a lock.
+        [ "$last" -gt 0 ] && [ "$gap" -gt $((EVERY*3)) ] && event "STALL no reading for ${gap}s (or the host paused the VM)"
+        last=$t
+        read_mem; read_vm; read -r load _ < /proc/loadavg
+        # f_bavail/f_blocks by stat: no wait on /mnt/share, which df would touch.
+        tmp=$(stat -f -c '%a %b' /tmp);     tmp=$(( 100 - 100*${tmp% *}/${tmp#* } ))
+        log=$(stat -f -c '%a %b' /var/log); log=$(( 100 - 100*${log% *}/${log#* } ))
+        now
+        printf '%s avail=%dM swapfree=%d/%dM swapin=%d swapout=%d majflt=%d shmem=%dM slab=%dM dirty=%dM wb=%dM tmp=%d%% varlog=%d%% load=%s\n' \
+            "$NOW" "$AVAIL" "$SWF" "$SWT" $((SWIN-oin)) $((SWOUT-oout)) $((MAJ-omaj)) \
+            "$SHMEM" "$SLAB" "$DIRTY" "$WB" "$tmp" "$log" "$load" >> "$DIR/samples.log"
+        [ "$OOM" -gt "$ooom" ] && event "OOM kernel killed $((OOM-ooom)) process(es)"
+        oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+
+        if [ $((AVAIL*100)) -lt $((TOTAL*LOW_PCT)) ]; then
+            read_top; printf '%s top%s\n' "$NOW" "$TOP" >> "$DIR/samples.log"
+            if [ $((t-lastlow)) -ge 60 ]; then
+                lastlow=$t
+                event "LOW ${AVAIL}M available, swap ${SWF}M free, top$TOP"
+                # Memory totals and blocked tasks, into the kernel's own log.
+                [ "$(id -u)" = 0 ] && { echo m > /proc/sysrq-trigger; echo w > /proc/sysrq-trigger; } 2>/dev/null
+            fi
+        elif [ $((t-lasttop)) -ge "$TOP_EVERY" ]; then
+            lasttop=$t; read_top; printf '%s top%s\n' "$NOW" "$TOP" >> "$DIR/samples.log"
+        fi
+        if [ -f "$DIR/kernel.log" ]; then sync -d "$DIR/samples.log" "$DIR/kernel.log"
+        else sync -d "$DIR/samples.log"; fi
+
+        if [ "$lastcopy" = 0 ]; then lastcopy=$t; copy_varlog; pack_old
+        elif [ $((t-lastcopy)) -ge "$RSYNC_EVERY" ]; then lastcopy=$t; copy_varlog; fi
+        # wait, not a plain sleep, so a trap runs at once.
+        sleep "$EVERY" & wait $!
+    done
+}
+
+# ---- the reader ----
+
+report() {
+    local src="${1:-}" tmpd="" d
+    if [ -z "$src" ]; then
+        read -r d < /proc/sys/kernel/random/boot_id
+        # shellcheck disable=SC2010  # the names are this script's own
+        src=$(ls -1dr "$BASE"/boot-* 2>/dev/null | grep -v -- "-${d%%-*}" | head -1)
+        [ -n "$src" ] || die "no earlier boot recorded yet in $BASE"
+    fi
+    if [ -f "$src" ]; then
+        tmpd=$(mktemp -d)
+        case "$src" in *.zst) zstd -dcq "$src" | tar -C "$tmpd" -xf - ;; *) tar -C "$tmpd" -xzf "$src" ;; esac
+        d=$(ls -d "$tmpd"/boot-*)
+    else d=$src; fi
+    echo "BOOT     ${src##*/}"
+    if tail -n 1 "$d/events.log" | grep -q 'clean end'; then echo "ENDING   clean"
+    else echo "ENDING   HARD STOP -- no clean end; the last reading is the last sign of life"; fi
+    echo "LOWEST   $(grep -o '^.* avail=[0-9]*M' "$d/samples.log" | sed 's/avail=//' | sort -k3 -n | head -1) available"
+    echo; echo "EVENTS (last 20)";   tail -n 20 "$d/events.log"
+    echo; echo "READINGS (last 25)"; tail -n 25 "$d/samples.log"
+    if [ -s "$d/kernel.log" ]; then echo; echo "KERNEL (last 25)"; tail -n 25 "$d/kernel.log"; fi
+    [ -n "$tmpd" ] && rm -rf "$tmpd"
+    return 0
+}
+
+case "${1:-status}" in
+    run) run ;;
+    start)
+        p=$(live_pid) && { echo "already recording, pid $p"; exit 0; }
+        setsid "$(readlink -f "$0")" run </dev/null >/dev/null 2>&1 &
+        sleep 2
+        p=$(live_pid) || die "did not start; try: doas copal-blackbox run"
+        echo "recording to $BASE, pid $p" ;;
+    stop)
+        p=$(live_pid) || die "not recording in $BASE"
+        kill "$p" && echo "stopped $p" ;;
+    status)
+        [ -r "$BASE" ] || [ ! -e "$BASE" ] || die "cannot read $BASE"
+        if p=$(live_pid); then echo "recording to $BASE, pid $p"; else echo "not recording in $BASE"; fi
+        [ "$(id -u)" = 0 ] || echo "(root's recordings: doas copal-blackbox status)"
+        [ -d "$BASE" ] && du -sh "$BASE"/boot-* 2>/dev/null ;;
+    report) report "${2:-}" ;;
+    install)
+        root install
+        [ "$(readlink -f "$0")" = /usr/local/bin/copal-blackbox ] ||
+            install -m 755 "$(readlink -f "$0")" /usr/local/bin/copal-blackbox || die "could not copy to /usr/local/bin"
+        printf '#!/bin/sh\n# Written by copal-blackbox install.\n/usr/local/bin/copal-blackbox start\n' > "$HOOK"
+        chmod 755 "$HOOK"
+        rc-update add local default >/dev/null 2>&1
+        exec /usr/local/bin/copal-blackbox start ;;
+    remove)
+        root remove
+        p=$(live_pid) && kill "$p"
+        rm -f "$HOOK"
+        echo "it no longer starts at boot; the recordings are still in $BASE" ;;
+    *) sed -n '/^#   doas copal-blackbox start/,/^#        copal-blackbox run/s/^# *//p' "$0"; exit 1 ;;
+esac
+COPALBLACKBOX
+    chmod 0755 /usr/local/bin/copal-blackbox.new
+    mv -f /usr/local/bin/copal-blackbox.new /usr/local/bin/copal-blackbox
+
+    # 'copal quickshell': the Antiquity theme's shell, built from its release
+    # into /opt/copal/quickshell, where a machine draws on a GPU.
+    # Kept in tools/copal-quickshell; `make sync-quickshell` copies it here.
+    cat > /usr/local/bin/copal-quickshell.new <<'COPALQUICKSHELL'
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-quickshell -- the Antiquity theme's shell: its radial taskbar, widgets,
+# sidebar and settings window.
+#
+# Alpine packages no quickshell, in 3.24 or edge, so stage 17 installed the
+# theme's quickshell configs and ran waybar in its place. But quickshell
+# builds from its own release on what Alpine does ship -- Qt 6.11 here, where
+# it asks for 6.6 -- and on the bench guest (M1, UTM, virgl) 0.3.2 built in
+# under ten minutes on four cores and drew the theme's bar on the host's GPU.
+#
+# What it does: builds that release, checked against a pinned sha512, into
+# /opt/copal/quickshell, and puts 'qs' and 'quickshell' in /usr/local/bin.
+# copal-bar already prefers qs to waybar, so the next login has the theme's
+# shell; 'remove' takes it away again and the next login has waybar.
+#
+#   copal quickshell              what is installed, and whether this machine
+#                                 draws on a GPU
+#   doas copal quickshell build   build and install it (about 10 minutes)
+#   doas copal quickshell build --if-able
+#                                 the same, but quietly nothing on a machine
+#                                 that draws on the CPU or has under 2 GiB
+#                                 (what stage 17 runs)
+#   doas copal quickshell remove  delete it; waybar comes back at next login
+#
+# Kept in tools/copal-quickshell; `make sync-quickshell` copies it into
+# copal-prep.sh, which writes it to /usr/local/bin/copal-quickshell.
+
+set -u
+
+PREFIX=/opt/copal/quickshell
+BIN=/usr/local/bin
+WORK=/var/tmp/copal-quickshell
+LOG=/var/log/copal-quickshell-build.log
+
+# The release and its checksum, both from the tarball the bench build used
+# (1 December 2026). GitHub's mirror, because the upstream forge serves the
+# same tag; a different checksum means a different file, and nothing is built.
+QS_VERSION=0.3.2
+QS_SHA512=b7af28e2d974076aeb62ac27b9b79e8f7e2ef73741ae9c61aab61cadcfb991d32c6593221e24ceb6905303f071059d6205327fdc34012fd9c463917eec89ccb2
+QS_URL=https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v$QS_VERSION.tar.gz
+
+# CLI11, quickshell's command-line parser: header-only, and not packaged by
+# Alpine 3.24. Installed into the build tree only; nothing of it is kept.
+CLI11_VERSION=2.7.2
+CLI11_SHA512=437cd9d704c1b0de0516bdc8cb115befb2e7170417375a64845a2bc2385fa07948c4af724ec615d27fbc102dbe13a7117f33873d6776fe9b17f293d42fe64dd9
+CLI11_URL=https://github.com/CLIUtils/CLI11/archive/refs/tags/v$CLI11_VERSION.tar.gz
+
+# What cmake asked for on the bench, by Alpine package name: one virtual
+# package, deleted as one afterwards, so anything already installed stays.
+BUILD_DEPS="build-base cmake samurai pkgconf spirv-tools
+qt6-qtbase-dev qt6-qtbase-private-dev qt6-qtdeclarative-dev
+qt6-qtdeclarative-private-dev qt6-qtwayland-dev qt6-qtsvg-dev
+qt6-qtshadertools-dev jemalloc-dev pipewire-dev libdrm-dev mesa-dev
+wayland-dev wayland-protocols libxcb-dev"
+# What the binary loads, and the QML modules the theme imports. Installed for
+# good (into world), before the build tools come off.
+RUNTIME_DEPS="qt6-qtbase qt6-qtbase-wayland qt6-qtdeclarative qt6-qtsvg
+qt6-qtwayland jemalloc pipewire-libs libdrm mesa-gbm"
+
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31mcopal quickshell:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# A virtio GPU whose host offers VIRGL (feature bit 0 in sysfs's 0/1 string).
+virgl_offered() {
+    for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+        [ -r "$_d/features" ] && [ "$(cut -c1 "$_d/features" 2>/dev/null)" = 1 ] && return 0
+    done
+    return 1
+}
+
+# Whether the desktop here is drawn on a GPU. quickshell is a Qt Quick
+# program: its bar, blur and shadows are GPU work, and where the compositor
+# itself is on llvmpipe it would only add to the CPU's load. A display
+# driver with no 3D -- the firmware's framebuffer, QEMU's plain cards, the
+# BMC on a server board -- is not a GPU for this; a virtio one is when the
+# host offers VIRGL.
+gpu_drawn() {
+    for _c in /sys/class/drm/card[0-9]*; do
+        [ -e "$_c/device/driver" ] || continue
+        _drv=$(basename "$(readlink -f "$_c/device/driver")")
+        case "$_drv" in
+            virtio_gpu|virtio-pci) virgl_offered && return 0 ;;
+            simpledrm|simple-framebuffer|efifb|bochs|bochs-drm|cirrus|cirrus-qemu \
+            |qxl|vmwgfx|vboxvideo|ast|mgag200|hyperv_drm) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+mem_mib() { awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo; }
+
+installed_ok() { [ -x "$PREFIX/bin/quickshell" ]; }
+
+cmd_status() {
+    if installed_ok; then
+        printf 'installed    %s, %s\n' "$PREFIX" "$(cat "$PREFIX/VERSION" 2>/dev/null || echo 'version unknown')"
+    elif [ -d "$PREFIX" ]; then
+        printf 'installed    %s is incomplete -- doas copal quickshell build\n' "$PREFIX"
+    else
+        printf 'installed    no -- doas copal quickshell build\n'
+    fi
+    _q=$(command -v qs 2>/dev/null) || _q=
+    case "$_q" in
+        "")        printf 'qs           not on the PATH -- the bar is waybar\n' ;;
+        "$BIN/qs") printf 'qs           %s (this one) -- the bar is quickshell\n' "$_q" ;;
+        *)         printf 'qs           %s -- another quickshell; this one is not used\n' "$_q" ;;
+    esac
+    if gpu_drawn; then
+        printf 'GPU          the desktop is drawn on a GPU\n'
+    else
+        printf 'GPU          none with 3D -- the desktop is on the CPU; waybar is lighter\n'
+    fi
+    if pgrep -x quickshell >/dev/null 2>&1 || pgrep -x qs >/dev/null 2>&1; then
+        printf 'running      yes\n'
+    else
+        printf 'running      no\n'
+    fi
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] || die "run it as root: doas copal quickshell $1"
+}
+
+# The front door: 'qs' and 'quickshell' in /usr/local/bin, which is where
+# copal-bar and the theme's exec line look. A script rather than a link, for
+# one setting: copal-vm-gfx.sh exports QT_QUICK_BACKEND=software to every
+# login on a virtio guest, because Qt Quick's GL scene graph crashed
+# MuseScore on llvmpipe. Inherited here it would draw the theme's shell
+# without its effects on a GPU that has them, so it is cleared -- except on
+# a virtio guest whose host has stopped offering VIRGL, where the reason for
+# it is back.
+write_launcher() {
+    cat > "$BIN/qs.new" <<'LAUNCH'
+#!/bin/sh
+# qs -- written by copal quickshell; the build is in /opt/copal/quickshell.
+# Removed by 'doas copal quickshell remove'.
+_keep=0
+for _d in /sys/bus/virtio/drivers/virtio_gpu/virtio*; do
+    [ -r "$_d/features" ] && [ "$(cut -c1 "$_d/features" 2>/dev/null)" != 1 ] && _keep=1
+done
+[ "$_keep" = 1 ] || unset QT_QUICK_BACKEND
+exec /opt/copal/quickshell/bin/quickshell "$@"
+LAUNCH
+    chmod 0755 "$BIN/qs.new" && mv -f "$BIN/qs.new" "$BIN/qs"
+    ln -sfn qs "$BIN/quickshell"
+}
+
+cmd_build() {
+    _quiet=0
+    [ "${1:-}" = --if-able ] && _quiet=1
+    need_root build
+
+    if ! gpu_drawn; then
+        [ "$_quiet" = 1 ] && return 0
+        warn "this machine draws its desktop on the CPU; waybar is the lighter bar there."
+        note "Building anyway, as asked."
+    fi
+    if [ "$(mem_mib)" -lt 1900 ]; then
+        [ "$_quiet" = 1 ] && return 0
+        die "$(mem_mib) MiB of memory; compiling Qt Quick code wants 2 GiB at least"
+    fi
+    if installed_ok && grep -q "^quickshell $QS_VERSION " "$PREFIX/VERSION" 2>/dev/null; then
+        say "quickshell $QS_VERSION is already in $PREFIX"
+        [ -x "$BIN/qs" ] || write_launcher
+        return 0
+    fi
+
+    say "Building quickshell $QS_VERSION into $PREFIX"
+    note "about 10 minutes on four cores; the log is $LOG"
+
+    mkdir -p "$WORK" || die "cannot create $WORK"
+    _free=$(df -Pm "$WORK" | awk 'NR==2 {print $4}')
+    [ "${_free:-0}" -ge 2000 ] || die "$WORK has ${_free:-0} MB free; the build needs 2000"
+
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet $RUNTIME_DEPS \
+        || die "could not install what quickshell runs on (is the network up?)"
+    # shellcheck disable=SC2086  # one word per package, on purpose
+    apk add --quiet --virtual .copal-quickshell-build $BUILD_DEPS \
+        || die "could not install the build tools (is the network up?)"
+
+    # From here on, the build tools come off again whatever happens.
+    trap 'apk del --quiet .copal-quickshell-build >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+
+    _qt="$WORK/quickshell-$QS_VERSION.tar.gz"
+    _ct="$WORK/CLI11-$CLI11_VERSION.tar.gz"
+    wget -q -O "$_qt" "$QS_URL" || die "could not download $QS_URL"
+    wget -q -O "$_ct" "$CLI11_URL" || die "could not download $CLI11_URL"
+    printf '%s  %s\n' "$QS_SHA512" "$_qt" | sha512sum -c - >/dev/null 2>&1 \
+        || die "quickshell-$QS_VERSION.tar.gz does not match its pinned checksum -- not building it"
+    printf '%s  %s\n' "$CLI11_SHA512" "$_ct" | sha512sum -c - >/dev/null 2>&1 \
+        || die "CLI11-$CLI11_VERSION.tar.gz does not match its pinned checksum -- not building it"
+    { tar -xzf "$_qt" -C "$WORK" && tar -xzf "$_ct" -C "$WORK"; } || die "could not unpack the tarballs"
+
+    # One job per core less one, and no more than one per 1.5 GiB: a Qt
+    # Quick translation unit takes about a gigabyte to compile.
+    _jobs=$(nproc 2>/dev/null || echo 2)
+    [ "$_jobs" -gt 1 ] && _jobs=$((_jobs - 1))
+    _memjobs=$(( $(mem_mib) * 2 / 3072 ))
+    [ "$_memjobs" -lt 1 ] && _memjobs=1
+    [ "$_jobs" -gt "$_memjobs" ] && _jobs=$_memjobs
+
+    # Off: the crash handler (it fetches cpptrace from the network at build
+    # time), PAM (Copal's logins do not use it), Polkit and greetd (the theme
+    # uses neither). Everything the theme imports stays on.
+    _src="$WORK/quickshell-$QS_VERSION"
+    {
+        cmake -S "$WORK/CLI11-$CLI11_VERSION" -B "$WORK/build-cli11" -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$WORK/cli11" -DCLI11_BUILD_TESTS=OFF \
+            -DCLI11_BUILD_EXAMPLES=OFF -DCLI11_BUILD_DOCS=OFF \
+        && cmake --install "$WORK/build-cli11" \
+        && cmake -S "$_src" -B "$WORK/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_PREFIX_PATH="$WORK/cli11" \
+            -DDISTRIBUTOR="Copal Linux (copal quickshell)" \
+            -DCRASH_HANDLER=OFF -DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF \
+            -DSERVICE_GREETD=OFF -DINSTALL_QML_PREFIX=lib/qt6/qml \
+        && nice -n 10 ninja -C "$WORK/build" -j "$_jobs" \
+        && DESTDIR="$WORK/dest" cmake --install "$WORK/build" --strip
+    } > "$LOG" 2>&1 || {
+        tail -n 25 "$LOG" >&2
+        die "the build failed; the whole log is $LOG"
+    }
+
+    _new="$WORK/dest$PREFIX"
+    [ -x "$_new/bin/quickshell" ] || die "the build installed no quickshell"
+    "$_new/bin/quickshell" --version >/dev/null 2>&1 || die "the new quickshell does not run (see $LOG)"
+    printf 'quickshell %s, built %s\n' "$QS_VERSION" "$(date '+%Y-%m-%d')" > "$_new/VERSION"
+
+    # Swap the whole directory in at once, as copal virgl does.
+    mkdir -p "${PREFIX%/*}"
+    rm -rf "$PREFIX.old"
+    [ -d "$PREFIX" ] && mv "$PREFIX" "$PREFIX.old"
+    mv "$_new" "$PREFIX" || { [ -d "$PREFIX.old" ] && mv "$PREFIX.old" "$PREFIX"; die "could not install $PREFIX"; }
+    rm -rf "$PREFIX.old"
+    write_launcher
+
+    say "Installed $PREFIX ($(du -sh "$PREFIX" | cut -f1)); qs and quickshell in $BIN"
+    note "The next login's bar is the theme's own (copal-bar prefers qs to waybar)."
+    note "To have it now: pkill waybar; copal-bar &"
+}
+
+cmd_remove() {
+    need_root remove
+    _had=0
+    [ -d "$PREFIX" ] && { rm -rf "$PREFIX" "$PREFIX.old"; _had=1; }
+    # Only the launcher this wrote: a qs from anywhere else is not ours.
+    if grep -q 'written by copal quickshell' "$BIN/qs" 2>/dev/null; then
+        rm -f "$BIN/qs"; _had=1
+        [ -L "$BIN/quickshell" ] && [ "$(readlink "$BIN/quickshell")" = qs ] && rm -f "$BIN/quickshell"
+    fi
+    if [ "$_had" = 1 ]; then
+        say "Removed $PREFIX and its qs; the next login's bar is waybar"
+    else
+        say "No quickshell from copal here"
+    fi
+}
+
+case "${1:-}" in
+    ""|status)    cmd_status ;;
+    build)        shift; cmd_build "$@" ;;
+    remove)       cmd_remove ;;
+    -h|--help)    sed -n '5,29s/^# \{0,1\}//p' "$0" ;;
+    *)            printf 'copal quickshell: unknown verb "%s" (status, build, remove)\n' "$1" >&2; exit 2 ;;
+esac
+COPALQUICKSHELL
+    chmod 0755 /usr/local/bin/copal-quickshell.new
+    mv -f /usr/local/bin/copal-quickshell.new /usr/local/bin/copal-quickshell
 
     # The keys an update is checked against, if the card brought them. From
     # the card and from nowhere else: it is where this script came from, and

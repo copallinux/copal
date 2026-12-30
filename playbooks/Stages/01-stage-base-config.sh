@@ -106,6 +106,7 @@ stage_base_config() {
     # there; it runs after modloop and loads a driver for every device in
     # /sys, and beside a working udev it only repeats what udev-trigger does.
     if [ -e /etc/init.d/hwdrivers ] && [ ! -e /etc/runlevels/sysinit/hwdrivers ]; then
+        # shellcheck disable=SC2015  # the || is for either half failing
         rc-update add hwdrivers sysinit >/dev/null 2>&1 \
             && note "hwdrivers kept in sysinit beside udev -- drivers load even when udev cannot" \
             || warn "could not add hwdrivers to sysinit"

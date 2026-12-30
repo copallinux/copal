@@ -18,6 +18,8 @@
 #      forward, held, and BACKWARD.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+# shellcheck disable=SC1091  # lab.sh is found by $LAB, at run time
+set -u   # not -e: a probe that fails is a result, and the script goes on
 . "${LAB:-$HOME/copal-lab}/lab.sh"
 lab_tee "$0" "$@"
 if [ "$(id -u)" != 0 ]; then

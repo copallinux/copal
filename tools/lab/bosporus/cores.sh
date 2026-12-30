@@ -10,6 +10,7 @@
 # readers count in full: a load from PCI stalls the core that issued it.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Paul Richeson.
+set -u   # not -e: a probe that fails is a result, and the script goes on
 secs=${1:-10} every=${2:-5}
 hz=$(getconf CLK_TCK 2>/dev/null || echo 100)
 n=$(nproc)

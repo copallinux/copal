@@ -1,7 +1,8 @@
 # The starter set: what stage 18 installs on every level with a desktop.
 # One program id per line, as 'copal-store list' shows it.
+# No games: those are the Games window's, which the first desktop login opens
+# when stage 12 held them back (Endless Sky was here until 1 December 2026).
 openshot-qt
 fastfetch
 btop
 keepassxc
-endless-sky

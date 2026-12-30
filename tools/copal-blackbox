@@ -1,0 +1,284 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+#
+# copal-blackbox -- a flight recorder for a machine that locks up.
+#
+# /var/log is a tmpfs and / is mounted commit=600, so a hard lock takes the
+# last ten minutes of evidence with it. This writes one line of readings every
+# few seconds to the disk and syncs each one, so the last line on the disk is
+# the last moment the machine was working.
+#
+#   doas copal-blackbox start    record in the background until shutdown
+#   doas copal-blackbox stop     stop it, with a clean ending in the log
+#                                (both work without doas, and record less)
+#        copal-blackbox status   is it recording, and what it has kept
+#        copal-blackbox report   how the previous boot (or: report <dir>) ended
+#   doas copal-blackbox install  start it at every boot (/etc/local.d)
+#   doas copal-blackbox remove   undo install; the recordings are kept
+#        copal-blackbox run      record in this terminal, Ctrl-C to stop
+#
+# Without root it still records the readings, under ~/.local/state, but not
+# the kernel's messages or the root-only files in /var/log.
+#
+# Each boot has a directory: samples.log, events.log, kernel.log and
+# varlog/ (an rsync of /var/log, only what changed). At the next start every
+# finished boot is packed into one .tar.zst or .tar.gz, and the oldest are
+# deleted once the archives pass KEEP_MB.
+#
+# It is off until 'install'. The sync every few seconds is nothing to a disk
+# but is steady wear on an SD card: 'remove' it once the lock is explained.
+#
+# Kept in tools/copal-blackbox; `make sync-blackbox` copies it into
+# copal-prep.sh, which writes it to /usr/local/bin/copal-blackbox.
+#
+# HOW TO READ AN ENDING
+#   "clean end" in events.log       it was shut down, or stopped by hand
+#   STALL lines, avail near zero    out of memory: it thrashed, then locked
+#   steady lines, then nothing      not memory: the kernel, GPU or VM stopped
+
+set -u
+export LC_ALL=C
+
+EVERY="${BLACKBOX_EVERY:-5}"         # seconds between readings
+LOW_PCT="${BLACKBOX_LOW_PCT:-10}"    # MemAvailable under this % is an event
+KEEP_MB="${BLACKBOX_KEEP_MB:-200}"   # ceiling on the packed old boots
+RSYNC_EVERY=60                       # seconds between copies of /var/log
+TOP_EVERY=30                         # seconds between lists of the biggest
+
+if [ "$(id -u)" = 0 ]; then BASE=/var/local/copal-blackbox
+else BASE="${XDG_STATE_HOME:-$HOME/.local/state}/copal-blackbox"; fi
+BASE="${BLACKBOX_DIR:-$BASE}"
+HOOK=/etc/local.d/copal-blackbox.start
+
+die()   { printf 'copal-blackbox: %s\n' "$*" >&2; exit 1; }
+have()  { command -v "$1" >/dev/null 2>&1; }
+root()  { [ "$(id -u)" = 0 ] || die "$1 needs root: doas copal-blackbox $1"; }
+now()   { printf -v NOW '%(%F %T)T' -1; }
+
+event() { now; printf '%s %s\n' "$NOW" "$*" >> "$DIR/events.log"; sync -d "$DIR/events.log"; }
+
+# The pid of a live recorder, or nothing. The command line is checked too, as
+# a pid file left by a crash can name some other program after the reboot.
+live_pid() {
+    local p
+    read -r p 2>/dev/null < "$BASE/pid" || return 1
+    [ -r "/proc/$p/cmdline" ] || return 1
+    tr '\0' ' ' < "/proc/$p/cmdline" | grep -q 'copal-blackbox.* run' || return 1
+    printf '%s' "$p"
+}
+
+# ---- the readings; builtins and /proc only, so a starved machine can still
+# take one without having to load a program first ----
+
+read_mem() {
+    local k v _
+    while read -r k v _; do
+        case "$k" in
+            MemTotal:) TOTAL=$((v/1024)) ;;   MemAvailable:) AVAIL=$((v/1024)) ;;
+            SwapTotal:) SWT=$((v/1024)) ;;    SwapFree:) SWF=$((v/1024)) ;;
+            Shmem:) SHMEM=$((v/1024)) ;;      Dirty:) DIRTY=$((v/1024)) ;;
+            Writeback:) WB=$((v/1024)) ;;     SUnreclaim:) SLAB=$((v/1024)) ;;
+        esac
+    done < /proc/meminfo
+}
+
+read_vm() {
+    local k v
+    while read -r k v; do
+        case "$k" in
+            pswpin) SWIN=$v ;; pswpout) SWOUT=$v ;;
+            pgmajfault) MAJ=$v ;; oom_kill) OOM=$v ;;
+        esac
+    done < /proc/vmstat
+}
+
+# The biggest programs by memory in use, summed by name: Brave is thirty
+# processes, and no one of them looks large.
+read_top() {
+    local d name pages out="" n best
+    local -A sum=()
+    for d in /proc/[0-9]*; do
+        { read -r name < "$d/comm" && read -r _ pages _ < "$d/statm"; } 2>/dev/null || continue
+        [ "${pages:-0}" -gt 0 ] && sum["$name"]=$(( ${sum["$name"]:-0} + pages*PAGE_KB ))
+    done
+    for _ in 1 2 3 4 5 6; do
+        best=""
+        for n in "${!sum[@]}"; do
+            [ -z "$best" ] || [ "${sum[$n]}" -gt "${sum[$best]}" ] && best=$n
+        done
+        [ -n "$best" ] || break
+        out+=" ${best// /_}=$(( ${sum[$best]}/1024 ))M"
+        unset "sum[$best]"
+    done
+    TOP=$out
+}
+
+copy_varlog() {
+    [ "$(id -u)" = 0 ] || return 0
+    if have rsync; then rsync -a --delete /var/log/ "$DIR/varlog/" 2>/dev/null
+    else mkdir -p "$DIR/varlog"; cp -pR /var/log/. "$DIR/varlog/" 2>/dev/null; fi
+    sync -f "$DIR"
+}
+
+# ---- old boots ----
+
+pack_old() {
+    local d a total f
+    for d in "$BASE"/boot-*/; do
+        d=${d%/}
+        [ -d "$d" ] && [ "$d" != "$DIR" ] || continue
+        if have zstd; then a=$d.tar.zst; tar -C "$BASE" -cf - "${d##*/}" | zstd -q -12 -f -o "$a.new"
+        else a=$d.tar.gz; tar -C "$BASE" -cf - "${d##*/}" | gzip -9 > "$a.new"; fi
+        # Both halves of the pipe have to have worked before the original goes.
+        case "${PIPESTATUS[*]}" in
+            "0 0") mv "$a.new" "$a" && sync -f "$a" && rm -rf "$d" ;;
+            *) rm -f "$a.new" ;;
+        esac
+    done
+    total=0
+    while read -r f; do
+        total=$(( total + $(stat -c %s "$f") ))
+        [ "$total" -gt $((KEEP_MB*1048576)) ] && rm -f "$f"
+    done < <(ls -1r "$BASE"/boot-*.tar.* 2>/dev/null)
+}
+
+# ---- the recorder ----
+
+# shellcheck disable=SC2329,SC2317  # called by the traps below
+finish() {
+    trap - EXIT INT TERM HUP
+    [ -n "${KMSG:-}" ] && kill "$KMSG" 2>/dev/null
+    copy_varlog
+    event "clean end ($1)"
+    rm -f "$BASE/pid"
+    exit 0
+}
+
+run() {
+    local p boot last=0 lastcopy=0 lasttop=0 lastlow=0 t gap load tmp log
+    local oin oout omaj ooom
+    p=$(live_pid) && die "already recording, pid $p"
+    mkdir -p "$BASE" || die "cannot write $BASE"
+    chmod 700 "$BASE"          # /var/log has root-only files in it
+    read -r boot < /proc/sys/kernel/random/boot_id
+    # One directory a boot: a restart in the same boot carries on in it.
+    # shellcheck disable=SC2012  # the names are this script's own
+    DIR=$(ls -d "$BASE"/boot-*-"${boot%%-*}" 2>/dev/null | head -1)
+    [ -n "$DIR" ] || { printf -v t '%(%Y%m%d-%H%M%S)T' -1; DIR=$BASE/boot-$t-${boot%%-*}; }
+    mkdir -p "$DIR"
+    echo $$ > "$BASE/pid"
+    # Not getconf, which a small Alpine may not have.
+    PAGE_KB=$(awk '/^KernelPageSize:/ { print $2; exit }' /proc/self/smaps 2>/dev/null)
+    PAGE_KB=${PAGE_KB:-4}
+
+    trap 'finish EXIT' EXIT; trap 'finish INT' INT
+    trap 'finish TERM' TERM; trap 'finish HUP' HUP
+
+    event "start: kernel $(uname -r), every ${EVERY}s, swap: $(awk 'NR>1{printf "%s %dM  ",$1,$3/1024}' /proc/swaps)"
+    if [ "$(id -u)" = 0 ]; then
+        # The OOM killer must not pick the witness.
+        echo -1000 > /proc/self/oom_score_adj
+        renice -n -10 -p $$ >/dev/null 2>&1
+        cat /dev/kmsg >> "$DIR/kernel.log" 2>/dev/null &
+        KMSG=$!
+    fi
+
+    read_vm; oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+    while :; do
+        printf -v t '%(%s)T' -1
+        gap=$((t-last))
+        # A reading that should have come after EVERY seconds and took far
+        # longer means nothing could run: the thrash before a lock.
+        [ "$last" -gt 0 ] && [ "$gap" -gt $((EVERY*3)) ] && event "STALL no reading for ${gap}s (or the host paused the VM)"
+        last=$t
+        read_mem; read_vm; read -r load _ < /proc/loadavg
+        # f_bavail/f_blocks by stat: no wait on /mnt/share, which df would touch.
+        tmp=$(stat -f -c '%a %b' /tmp);     tmp=$(( 100 - 100*${tmp% *}/${tmp#* } ))
+        log=$(stat -f -c '%a %b' /var/log); log=$(( 100 - 100*${log% *}/${log#* } ))
+        now
+        printf '%s avail=%dM swapfree=%d/%dM swapin=%d swapout=%d majflt=%d shmem=%dM slab=%dM dirty=%dM wb=%dM tmp=%d%% varlog=%d%% load=%s\n' \
+            "$NOW" "$AVAIL" "$SWF" "$SWT" $((SWIN-oin)) $((SWOUT-oout)) $((MAJ-omaj)) \
+            "$SHMEM" "$SLAB" "$DIRTY" "$WB" "$tmp" "$log" "$load" >> "$DIR/samples.log"
+        [ "$OOM" -gt "$ooom" ] && event "OOM kernel killed $((OOM-ooom)) process(es)"
+        oin=$SWIN oout=$SWOUT omaj=$MAJ ooom=$OOM
+
+        if [ $((AVAIL*100)) -lt $((TOTAL*LOW_PCT)) ]; then
+            read_top; printf '%s top%s\n' "$NOW" "$TOP" >> "$DIR/samples.log"
+            if [ $((t-lastlow)) -ge 60 ]; then
+                lastlow=$t
+                event "LOW ${AVAIL}M available, swap ${SWF}M free, top$TOP"
+                # Memory totals and blocked tasks, into the kernel's own log.
+                [ "$(id -u)" = 0 ] && { echo m > /proc/sysrq-trigger; echo w > /proc/sysrq-trigger; } 2>/dev/null
+            fi
+        elif [ $((t-lasttop)) -ge "$TOP_EVERY" ]; then
+            lasttop=$t; read_top; printf '%s top%s\n' "$NOW" "$TOP" >> "$DIR/samples.log"
+        fi
+        if [ -f "$DIR/kernel.log" ]; then sync -d "$DIR/samples.log" "$DIR/kernel.log"
+        else sync -d "$DIR/samples.log"; fi
+
+        if [ "$lastcopy" = 0 ]; then lastcopy=$t; copy_varlog; pack_old
+        elif [ $((t-lastcopy)) -ge "$RSYNC_EVERY" ]; then lastcopy=$t; copy_varlog; fi
+        # wait, not a plain sleep, so a trap runs at once.
+        sleep "$EVERY" & wait $!
+    done
+}
+
+# ---- the reader ----
+
+report() {
+    local src="${1:-}" tmpd="" d
+    if [ -z "$src" ]; then
+        read -r d < /proc/sys/kernel/random/boot_id
+        # shellcheck disable=SC2010  # the names are this script's own
+        src=$(ls -1dr "$BASE"/boot-* 2>/dev/null | grep -v -- "-${d%%-*}" | head -1)
+        [ -n "$src" ] || die "no earlier boot recorded yet in $BASE"
+    fi
+    if [ -f "$src" ]; then
+        tmpd=$(mktemp -d)
+        case "$src" in *.zst) zstd -dcq "$src" | tar -C "$tmpd" -xf - ;; *) tar -C "$tmpd" -xzf "$src" ;; esac
+        d=$(ls -d "$tmpd"/boot-*)
+    else d=$src; fi
+    echo "BOOT     ${src##*/}"
+    if tail -n 1 "$d/events.log" | grep -q 'clean end'; then echo "ENDING   clean"
+    else echo "ENDING   HARD STOP -- no clean end; the last reading is the last sign of life"; fi
+    echo "LOWEST   $(grep -o '^.* avail=[0-9]*M' "$d/samples.log" | sed 's/avail=//' | sort -k3 -n | head -1) available"
+    echo; echo "EVENTS (last 20)";   tail -n 20 "$d/events.log"
+    echo; echo "READINGS (last 25)"; tail -n 25 "$d/samples.log"
+    if [ -s "$d/kernel.log" ]; then echo; echo "KERNEL (last 25)"; tail -n 25 "$d/kernel.log"; fi
+    [ -n "$tmpd" ] && rm -rf "$tmpd"
+    return 0
+}
+
+case "${1:-status}" in
+    run) run ;;
+    start)
+        p=$(live_pid) && { echo "already recording, pid $p"; exit 0; }
+        setsid "$(readlink -f "$0")" run </dev/null >/dev/null 2>&1 &
+        sleep 2
+        p=$(live_pid) || die "did not start; try: doas copal-blackbox run"
+        echo "recording to $BASE, pid $p" ;;
+    stop)
+        p=$(live_pid) || die "not recording in $BASE"
+        kill "$p" && echo "stopped $p" ;;
+    status)
+        [ -r "$BASE" ] || [ ! -e "$BASE" ] || die "cannot read $BASE"
+        if p=$(live_pid); then echo "recording to $BASE, pid $p"; else echo "not recording in $BASE"; fi
+        [ "$(id -u)" = 0 ] || echo "(root's recordings: doas copal-blackbox status)"
+        [ -d "$BASE" ] && du -sh "$BASE"/boot-* 2>/dev/null ;;
+    report) report "${2:-}" ;;
+    install)
+        root install
+        [ "$(readlink -f "$0")" = /usr/local/bin/copal-blackbox ] ||
+            install -m 755 "$(readlink -f "$0")" /usr/local/bin/copal-blackbox || die "could not copy to /usr/local/bin"
+        printf '#!/bin/sh\n# Written by copal-blackbox install.\n/usr/local/bin/copal-blackbox start\n' > "$HOOK"
+        chmod 755 "$HOOK"
+        rc-update add local default >/dev/null 2>&1
+        exec /usr/local/bin/copal-blackbox start ;;
+    remove)
+        root remove
+        p=$(live_pid) && kill "$p"
+        rm -f "$HOOK"
+        echo "it no longer starts at boot; the recordings are still in $BASE" ;;
+    *) sed -n '/^#   doas copal-blackbox start/,/^#        copal-blackbox run/s/^# *//p' "$0"; exit 1 ;;
+esac

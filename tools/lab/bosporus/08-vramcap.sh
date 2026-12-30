@@ -57,6 +57,11 @@
 # ENCODER_THREADS (4) sets how many cores the live encode may use.
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Paul Richeson -- part of Copal Linux.
+# shellcheck disable=SC1090,SC1091  # lab.sh and a recording's .info are found at run time
+# shellcheck disable=SC2154  # the .info sets w, rows, step, frames, fps and the rest
+# shellcheck disable=SC1007,SC2209  # "a= b=" empties both; team=test is the word
+# shellcheck disable=SC2012  # ls is what a person reads here
+set -u   # not -e: a probe that fails is a result, and the script goes on
 . "${LAB:-$HOME/copal-lab}/lab.sh"
 lab_tee "$0" "$@"
 if [ "$(id -u)" != 0 ]; then
@@ -259,7 +264,7 @@ print(m["name"], m["width"], m["height"], "%.0f" % m["refreshRate"], "%g" % m.ge
     read -r mname sw sh mhz msc rl rt rr rb <<EOF
 $(mon)
 EOF
-    restore=screen_back back_rule=
+    back_rule=
     # MODE: another mode the monitor offers. SCALE: Hyprland's scale for the
     # monitor; below 1 the desktop is laid out on more room than the screen
     # has (0.5: 2048x1536 on a 1024x768 screen) and drawn smaller, so an app

@@ -1284,7 +1284,8 @@ and degrades to a plain colour if ImageMagick or feh is missing.
 | **Super + Z** | The app menu (jgmenu), built from what is installed |
 | **Right-click on the desktop** | The same app menu, opened where you clicked |
 | **Super + Shift + C** | The Copal Center — every program, run or install |
-| **Super + Shift + N** | The editor (nvim) |
+| **Super + Shift + O** | The editor (nvim) |
+| **Super + Shift + N** | Light or dark, the whole desktop at once |
 | **Super + Shift + M** | Music (cmus, or mpv on `~/Music`) |
 | **Super + Ctrl + A** | Volume (alsamixer) |
 | **Super + Ctrl + T** | What the machine is doing (btop, or htop) |

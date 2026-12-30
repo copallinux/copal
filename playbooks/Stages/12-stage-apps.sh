@@ -106,7 +106,10 @@ MSG
                            Krita, Blender, FreeCAD, KiCad, LibreOffice,
                            Calibre, TeX Live, Chromium, Brave, FileZilla
                            and Remmina. Install those by section.
-                           Thunderbird IS included -- see below
+                           Thunderbird IS included -- see below.
+                           Games only with a GPU of 8 GB or more; otherwise
+                           the first desktop login opens the Store's Games
+                           window to choose them from
       s   By section    -- pick one section at a time
       l   List          -- show the catalogue and what is already installed
       q   Back to the main menu
@@ -161,8 +164,21 @@ MSG
                  _excl="$_excl|$(echo $_wh | tr ' ' '|')"
                  note "$(copal_profile) install: skipping $_wh -- withheld at this level"
              fi
+             # THE GAMES, only on a GPU made for them (games_now: 8 GB of
+             # video memory). Anywhere else they wait for the desktop, whose
+             # first login opens the Store's Games window -- all of them,
+             # source builds too, one click each -- rather than putting
+             # thirty-odd games on a machine before anyone has used it.
+             _gskip='^$'
+             if games_now; then
+                 note "GPU with $(gpu_vram_mib) MiB of video memory: the Games section is installed too"
+             else
+                 _gskip='^Games[|]'
+                 games_offer_at_login
+             fi
              _want=$(catalogue_available \
                      | grep -vE "\|($_excl)\|" \
+                     | grep -vE "$_gskip" \
                      | cut -d'|' -f3 | tr '\n' ' ')
              # THUNDERBIRD IS IN THIS SET, and it is the one heavyweight that
              # is. It was withheld with the others, which put a full install
