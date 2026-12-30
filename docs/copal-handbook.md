@@ -1074,6 +1074,7 @@ the order `1 2 3 8 5 6 4 17 7 10 12 14 18 9 16 13`:
 | Level | Stages |
 |---|---|
 | server | 1, 2, 3, 8, 5, 6, 16, 13 |
+| console | server's, and 7, 10, 12: the fleet member, text only. No display; stage 12 installs only the catalogue's terminal programs and command-line tools (mode `t` and `h`, 182 of 328 rows) |
 | medium | server's, and 4, 7, 10, 12, 14, 18, 9 |
 | full | medium's, and 17: the full monty |
 

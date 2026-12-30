@@ -1,0 +1,1392 @@
+{
+ "name": "copal-menu",
+ "category": "copal",
+ "series_title": "The Menu That Took Five Seconds",
+ "one_line": "How one slow menu on Copal's Antiquity desktop hid three more faults behind it, and how a cache, a fixed height, a Hyprland submap and a new asker fixed all four.",
+ "prereqs": [
+  "copal-lab",
+  "copal-visual-debugging"
+ ],
+ "keywords": [
+  "wofi",
+  "Hyprland submap",
+  "menu cache",
+  "shell forks",
+  "exit status and signals",
+  "Xwayland",
+  "busybox poweroff",
+  "Alpine Linux"
+ ],
+ "tldr": "The menu was slow because its list was rebuilt on every press, 4.27 s on the guest, and three more faults hid behind that one: wofi's --lines option froze the picker past about a hundred rows, wofi's custom keys never close it, and Shut down hung in Xwayland. All four are fixed in copal-prep.sh stage 17, and the menu now opens from a cache in about 0.2 s.",
+ "question": "Why did Super+Space take several seconds to show a one-pane menu whose arrow keys did nothing, and what made it fast and gave it back its two panes?",
+ "summary": "On the Antiquity desktop of a Copal guest (Alpine 3.24 aarch64 under UTM, Hyprland 0.54.3, wofi 1.5.3), Super+Space took several seconds to show a menu, and the menu had one pane, not two: Left and Right did nothing. The pieces were timed apart, wofi was filmed and probed, the row count and sizing flags were bisected, and wofi's source was read. Four faults were found. The old script built the list from scratch on every press, 4.27 s, forking twice per catalog row over a 327-row catalog walked about eight times; the new build takes 0.46 s and runs in the background when the cache is stale. With --lines and more than about a hundred rows, wofi 1.5.3 shows a stretched, empty frame that ignores every key: stuck at 150 and 499 rows, responsive at 60; a fixed pixel height cures it. wofi's custom keys only set an exit code and never close the picker, so a Hyprland submap now switches the panes: Left and Right send USR1 and USR2 to wofi, seen as statuses 138 and 140. And Shut down ran i3-nagbar through Xwayland, which hung; copal-halt now asks with wofi on Wayland. From the cache, Super+Space puts wofi on screen in 0.15 to 0.20 s.",
+ "passes": [
+  {
+   "text": "When you press two keys, a list of all the computer's programs should pop up, like a menu in a restaurant. Ours took a long time, because every time, it wrote the whole list again from the start. Now it keeps a copy of the list, and the menu pops up almost at once. Behind that first problem, three more were hiding. When the list was long, the menu froze and would not listen to any key. The arrow keys were meant to turn the menu's page, but the menu could not hear them, so now the desktop hears the arrows for it and turns the page. And the button that turns the computer off asked its question in a window that never showed up. Every fix was needed; no one fix was enough.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Press, wait, and a menu at last",
+     "caption": "The big picture: the menu made its whole list again on every press; now it keeps a copy and opens at once.",
+     "panels": [
+      {
+       "icon": "person",
+       "label": "Press two keys"
+      },
+      {
+       "icon": "clock",
+       "label": "Wait, and wait"
+      },
+      {
+       "icon": "list",
+       "label": "Whole list made again"
+      },
+      {
+       "icon": "box",
+       "label": "Now: keep a copy"
+      },
+      {
+       "icon": "check",
+       "label": "Menu at once"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Four faults, one behind another",
+     "caption": "A second picture: four faults, each hidden behind the one before; fixing one showed the next, and all four were needed.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "A slow list"
+      },
+      {
+       "icon": "snow",
+       "label": "A frozen picker"
+      },
+      {
+       "icon": "cross",
+       "label": "Arrows not heard"
+      },
+      {
+       "icon": "power",
+       "label": "Shut down hangs"
+      },
+      {
+       "icon": "check",
+       "label": "Four fixes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Super+Space runs copal-menu, a script that makes a list of the installed programs and hands it to wofi, the picker that draws a search box and the rows. Four faults hid behind one another. The script built the list from scratch on every press, 4.27 seconds on this guest; now it keeps the list in a cache file, shows it at once, and rebuilds it in the background when anything it was built from has changed, or once a day. Given the --lines option and more than about a hundred rows, wofi froze as a stretched, empty frame that ignored every key; a fixed height in pixels avoids it. wofi's own extra keys never close it, so the arrows could not switch panes; now Hyprland, the compositor, catches Left and Right while the menu is up and tells copal-menu which pane to show. And Shut down picked an X11 nag bar that never appeared; copal-halt now asks with wofi.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses copal-menu, and for what",
+     "caption": "UML use cases, the outside: the user opens, searches and switches panes; Hyprland carries the arrows; copal-install rebuilds the list.",
+     "system": "copal-menu, stage 17",
+     "actors": [
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "left"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland's submap",
+       "side": "right"
+      },
+      {
+       "id": "install",
+       "label": "copal-install",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "open",
+       "label": "Open with Super+Space"
+      },
+      {
+       "id": "search",
+       "label": "Search the applications"
+      },
+      {
+       "id": "session",
+       "label": "Log out, shut down"
+      },
+      {
+       "id": "switch",
+       "label": "Switch panes"
+      },
+      {
+       "id": "rebuild",
+       "label": "Rebuild the list"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "open"
+      ],
+      [
+       "user",
+       "search"
+      ],
+      [
+       "user",
+       "switch"
+      ],
+      [
+       "user",
+       "session"
+      ],
+      [
+       "hypr",
+       "switch"
+      ],
+      [
+       "install",
+       "rebuild"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "One press of Super+Space, now",
+     "caption": "UML activity, one level in: one press now, from the key to the picker, with a stale cache as the one decision.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Super+Space",
+       "kind": "start"
+      },
+      {
+       "id": "run",
+       "label": "copal-menu starts",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Cache stale?",
+       "kind": "decision"
+      },
+      {
+       "id": "bg",
+       "label": "Rebuild in background",
+       "sub": "nice 10, mkdir lock",
+       "kind": "action"
+      },
+      {
+       "id": "show",
+       "label": "Show the cached list",
+       "sub": "script part 0.004 s",
+       "kind": "action"
+      },
+      {
+       "id": "sm",
+       "label": "Enter submap = menu",
+       "kind": "action"
+      },
+      {
+       "id": "wofi",
+       "label": "wofi, fixed height",
+       "sub": "--height, no --lines",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "picker on screen",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "run"
+      },
+      {
+       "from": "run",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "bg",
+       "label": "stale"
+      },
+      {
+       "from": "d",
+       "to": "show",
+       "label": "fresh"
+      },
+      {
+       "from": "bg",
+       "to": "show",
+       "label": "shown at once"
+      },
+      {
+       "from": "show",
+       "to": "sm"
+      },
+      {
+       "from": "sm",
+       "to": "wofi"
+      },
+      {
+       "from": "wofi",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "copal-menu reads one cached list per session type, in ~/.cache/copal. The old build forked twice per catalog row, echo piped to tr, and walked the catalog about eight times: F ≈ 2 × R × k, where F is the number of forks, R the catalog's rows, 327, and k the walks, about 8, so F ≈ 5,232; the build took 4.27 s. The new build walks it once, 0.46 s, and an open costs the script 0.004 s. The cache is stale when T > C or N − C > 1 day, where C is the cache's modification time, T the newest among its sources and N now. wofi stores c = 10 + i for custom key i and does not exit, so the submap sends it USR1 or USR2, and the shell reports s = 128 + n, with s the status and n the signal's number: 138 and 140 switch panes; 143 is TERM.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The menu's parts, and what each hands on",
+     "caption": "UML components, two levels in: Hyprland, copal-menu, its cache, wofi, copal-install and copal-halt, and what each hands the next.",
+     "system": "the Antiquity desktop",
+     "parts": [
+      {
+       "id": "hypr",
+       "label": "Hyprland",
+       "sub": "submap = menu"
+      },
+      {
+       "id": "cache",
+       "label": "the cache",
+       "sub": "~/.cache/copal"
+      },
+      {
+       "id": "install",
+       "label": "copal-install",
+       "sub": "after an install"
+      },
+      {
+       "id": "menu",
+       "label": "copal-menu",
+       "sub": "stage 17"
+      },
+      {
+       "id": "wofi",
+       "label": "wofi 1.5.3",
+       "sub": "fixed height"
+      },
+      {
+       "id": "halt",
+       "label": "copal-halt",
+       "sub": "asks with wofi"
+      }
+     ],
+     "links": [
+      {
+       "from": "hypr",
+       "to": "menu",
+       "label": "Super+Space"
+      },
+      {
+       "from": "cache",
+       "to": "menu",
+       "label": "the list"
+      },
+      {
+       "from": "install",
+       "to": "menu",
+       "label": "--rebuild-all"
+      },
+      {
+       "from": "menu",
+       "to": "wofi",
+       "label": "rows"
+      },
+      {
+       "from": "hypr",
+       "to": "wofi",
+       "label": "USR1, USR2"
+      },
+      {
+       "from": "wofi",
+       "to": "menu",
+       "label": "138, 140"
+      },
+      {
+       "from": "menu",
+       "to": "halt",
+       "label": "Shut down"
+      }
+     ],
+     "formulas": [
+      [
+       "F ≈ 2 × R × k ≈ 5,232",
+       "old build's forks: R = 327 rows, k ≈ 8 walks"
+      ],
+      [
+       "s = 128 + n",
+       "the status when signal n ends wofi"
+      ],
+      [
+       "c = 10 + i",
+       "wofi's code for custom key i; it does not exit"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Right arrow: from the key to the system pane",
+     "caption": "UML sequence, the innermost level: a press, the submap, the Right arrow as USR2, status 140, the system pane, and the reset.",
+     "lifelines": [
+      {
+       "id": "user",
+       "label": "the user"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland"
+      },
+      {
+       "id": "menu",
+       "label": "copal-menu"
+      },
+      {
+       "id": "wofi",
+       "label": "wofi"
+      }
+     ],
+     "messages": [
+      {
+       "from": "user",
+       "to": "hypr",
+       "label": "Super+Space"
+      },
+      {
+       "from": "hypr",
+       "to": "menu",
+       "label": "run"
+      },
+      {
+       "from": "menu",
+       "to": "hypr",
+       "label": "submap menu"
+      },
+      {
+       "from": "menu",
+       "to": "wofi",
+       "label": "applications pane"
+      },
+      {
+       "from": "user",
+       "to": "hypr",
+       "label": "Right"
+      },
+      {
+       "from": "hypr",
+       "to": "wofi",
+       "label": "pkill -USR2"
+      },
+      {
+       "from": "wofi",
+       "to": "menu",
+       "label": "status 140",
+       "reply": true
+      },
+      {
+       "from": "menu",
+       "to": "wofi",
+       "label": "system pane"
+      },
+      {
+       "from": "menu",
+       "to": "hypr",
+       "label": "on exit: submap reset"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Each piece of an open was timed separately on the guest (Alpine 3.24 aarch64 under UTM, llvmpipe, 1280×800): the list build with its picker removed, wofi alone with a one-line list, and wofi with the real 499-row list. wofi was filmed with grim, a screenshot every half second, and probed with a key at fixed delays, reading its exit status; the row count and the sizing flags were bisected until the stall was pinned to --lines. Every candidate key was tried from the search box. The finished menu was driven with signals under an sh -x trace, with a listener on Hyprland's event socket, and each pane was screenshotted; magick measured whether a region had been painted.",
+  "table": {
+   "head": [
+    "Step",
+    "Time"
+   ],
+   "rows": [
+    [
+     "Building the list, old script",
+     "4.27 s"
+    ],
+    [
+     "wofi appearing, one-line list",
+     "0.16 s"
+    ],
+    [
+     "wofi painting the 499-row list (from a healthy start)",
+     "0.9 s"
+    ],
+    [
+     "Building the list, new script",
+     "0.46 s"
+    ],
+    [
+     "Opening from the cache, script part",
+     "0.004 s"
+    ],
+    [
+     "Super+Space to wofi on screen, new menu",
+     "0.15–0.20 s"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Where the time went, old and new",
+    "caption": "Test data: the old build took 4.27 seconds each press; from the cache, the new menu is on screen in 0.15 to 0.20 seconds.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "List build, old",
+      "value": 4.27,
+      "note": "on every press"
+     },
+     {
+      "label": "wofi, 499 rows",
+      "value": 0.9,
+      "note": "from a healthy start"
+     },
+     {
+      "label": "List build, new",
+      "value": 0.46,
+      "note": "when stale"
+     },
+     {
+      "label": "wofi, one-line list",
+      "value": 0.16
+     },
+     {
+      "label": "New menu, key to wofi",
+      "value": 0.2,
+      "note": "0.15–0.20 s"
+     },
+     {
+      "label": "Script part, from cache",
+      "value": 0.004
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Rows given to wofi with --lines 18",
+    "caption": "Test data: with the lines option at 18, wofi answered at 60 rows and stuck at 150 and 499, past roughly a hundred.",
+    "unit": "rows",
+    "bars": [
+     {
+      "label": "60 rows",
+      "value": 60,
+      "note": "responsive"
+     },
+     {
+      "label": "150 rows",
+      "value": 150,
+      "note": "stuck"
+     },
+     {
+      "label": "499 rows",
+      "value": 499,
+      "note": "stuck"
+     }
+    ],
+    "note": "The stall begins past roughly a hundred rows."
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the measured times in the table above, Section IV.A's table, and Fig. T2 a replay of the row counts tried with --lines 18 in Section IV.B's table, with the report's own threshold of roughly a hundred rows in its note. The one computed figure is the old build's fork count: with R = 327 catalog rows and k = 8 walks, F ≈ 2 × R × k gives 5,232, the report's \"some five thousand forks\"."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the menu was meant to be",
+     "caption": "The big picture of Section I: open fast, with a cached list allowed, and two panes again, Left and Right moving between them.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "Open fast"
+      },
+      {
+       "icon": "disk",
+       "label": "A cached list allowed"
+      },
+      {
+       "icon": "search",
+       "label": "Left: flat, searchable"
+      },
+      {
+       "icon": "list",
+       "label": "Right: categories, settings"
+      },
+      {
+       "icon": "power",
+       "label": "Session: log out, shut down"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The design: two panes, the arrows between",
+     "caption": "UML states of the design: the applications pane and the system pane, Right and Left between them, Escape or a choice closing the menu.",
+     "states": [
+      {
+       "id": "apps",
+       "label": "Applications pane",
+       "initial": true
+      },
+      {
+       "id": "sys",
+       "label": "System pane"
+      },
+      {
+       "id": "closed",
+       "label": "Menu closed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "apps",
+       "to": "sys",
+       "label": "Right"
+      },
+      {
+       "from": "sys",
+       "to": "apps",
+       "label": "Left"
+      },
+      {
+       "from": "sys",
+       "to": "closed",
+       "label": "Escape, a choice"
+      }
+     ],
+     "note": "Escape, or a choice, closes the menu from either pane."
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The guest, and the menu under test",
+     "caption": "UML components of the guest: Hyprland, waybar, wofi, foot and llvmpipe on Alpine under UTM, and copal-menu as stage 17 wrote it.",
+     "system": "Alpine 3.24 aarch64 under UTM",
+     "parts": [
+      {
+       "id": "llvm",
+       "label": "llvmpipe",
+       "sub": "1280×800, scale 1"
+      },
+      {
+       "id": "hypr",
+       "label": "Hyprland 0.54.3"
+      },
+      {
+       "id": "bar",
+       "label": "waybar"
+      },
+      {
+       "id": "menu",
+       "label": "copal-menu",
+       "sub": "stage 17"
+      },
+      {
+       "id": "wofi",
+       "label": "wofi 1.5.3"
+      },
+      {
+       "id": "foot",
+       "label": "foot",
+       "sub": "the terminal"
+      }
+     ],
+     "links": [
+      {
+       "from": "llvm",
+       "to": "hypr",
+       "label": "draws"
+      },
+      {
+       "from": "hypr",
+       "to": "bar"
+      },
+      {
+       "from": "hypr",
+       "to": "menu",
+       "label": "Super+Space"
+      },
+      {
+       "from": "menu",
+       "to": "wofi",
+       "label": "the list"
+      },
+      {
+       "from": "hypr",
+       "to": "foot"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "The instruments, and what each told",
+     "caption": "The instruments of Section II: grim's screenshots, hyprctl's layers, Hyprland's event socket, wtype's injected keys, and magick's painted-or-not test.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "grim: screenshots"
+      },
+      {
+       "icon": "terminal",
+       "label": "hyprctl: PID, geometry"
+      },
+      {
+       "icon": "network",
+       "label": "Event socket: submaps"
+      },
+      {
+       "icon": "key",
+       "label": "wtype: injected keys"
+      },
+      {
+       "icon": "eye",
+       "label": "magick: painted or not"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The method, step by step",
+     "caption": "UML activity of the method: time the pieces, film and probe wofi, bisect, read the source, try the keys, then drive the finished menu.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "",
+       "kind": "start"
+      },
+      {
+       "id": "t",
+       "label": "Time the pieces",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "Film and probe wofi",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "Bisect rows and flags",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Read wofi.c, wofi.5",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Try every key",
+       "sub": "then the compositor",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Drive the finished menu",
+       "sub": "signals, event socket",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Narrowing the stall to one option",
+     "caption": "Section III's narrowing: time each piece, film wofi a shot every half second, bisect rows and flags, until one option was left.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "Time each piece"
+      },
+      {
+       "icon": "camera",
+       "label": "A shot every half second"
+      },
+      {
+       "icon": "search",
+       "label": "Bisect rows and flags"
+      },
+      {
+       "icon": "target",
+       "label": "One option left"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What Section IV found",
+     "caption": "The big picture of Section IV: where the time went, the stall, keys that never exit, the compositor's answer, and Shut down.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "A: where the time went"
+      },
+      {
+       "icon": "snow",
+       "label": "B: the stall"
+      },
+      {
+       "icon": "key",
+       "label": "C: keys never exit"
+      },
+      {
+       "icon": "gear",
+       "label": "D: the compositor"
+      },
+      {
+       "icon": "power",
+       "label": "E: Shut down"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Where each fault lived, and the one fix",
+     "caption": "UML components of the faults: the list build, wofi's lines option, its custom keys and copal-halt, each fixed in stage 17.",
+     "parts": [
+      {
+       "id": "build",
+       "label": "the list build",
+       "sub": "copal-menu"
+      },
+      {
+       "id": "lines",
+       "label": "--lines",
+       "sub": "wofi 1.5.3"
+      },
+      {
+       "id": "keys",
+       "label": "key_custom_n",
+       "sub": "wofi.c"
+      },
+      {
+       "id": "halt",
+       "label": "copal-halt",
+       "sub": "chose by DISPLAY"
+      },
+      {
+       "id": "fix",
+       "label": "stage 17",
+       "sub": "copal-prep.sh"
+      }
+     ],
+     "links": [
+      {
+       "from": "build",
+       "to": "fix",
+       "label": "cache"
+      },
+      {
+       "from": "lines",
+       "to": "fix",
+       "label": "--height"
+      },
+      {
+       "from": "keys",
+       "to": "fix",
+       "label": "submap"
+      },
+      {
+       "from": "halt",
+       "to": "fix",
+       "label": "asks with wofi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Where the time went",
+   "after": "The old build forked twice",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The old build against the new",
+     "caption": "Section IV.A's cause: the old build walked the catalog about eight times with two forks a row; the new one walks it once.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "327-row catalog"
+      },
+      {
+       "icon": "loop",
+       "label": "Walked about eight times"
+      },
+      {
+       "icon": "cross",
+       "label": "Two forks a row"
+      },
+      {
+       "icon": "check",
+       "label": "New: one walk, built-ins"
+      },
+      {
+       "icon": "search",
+       "label": "Each question: one awk"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. wofi's `--lines` stall",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "wofi with --lines and many rows",
+     "caption": "UML activity of Section IV.B: with the lines option and over about a hundred rows, wofi shows an empty frame only TERM ends.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "wofi starts",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "--lines, over 100 rows?",
+       "kind": "decision"
+      },
+      {
+       "id": "stuck",
+       "label": "Stretched, empty frame",
+       "sub": "every key ignored",
+       "kind": "action"
+      },
+      {
+       "id": "term",
+       "label": "Only SIGTERM ends it",
+       "kind": "action"
+      },
+      {
+       "id": "ok",
+       "label": "Rows drawn, keys work",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "picker closed",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "stuck",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "no"
+      },
+      {
+       "from": "stuck",
+       "to": "term"
+      },
+      {
+       "from": "term",
+       "to": "e"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      }
+     ],
+     "note": "The fix: a fixed pixel height, and no --lines."
+    }
+   ]
+  },
+  {
+   "heading": "C. wofi's custom keys do not exit",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A custom key only sets a code",
+     "caption": "Section IV.C as a picture: a custom key only stores wofi's exit code; wofi stays open, so only each pane's first row crossed over.",
+     "panels": [
+      {
+       "icon": "key",
+       "label": "Left pressed"
+      },
+      {
+       "icon": "code",
+       "label": "Exit code stored"
+      },
+      {
+       "icon": "cross",
+       "label": "wofi stays open"
+      },
+      {
+       "icon": "list",
+       "label": "Only the first row crosses"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. The compositor answers the arrows",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The arrows, carried by the compositor",
+     "caption": "UML activity of Section IV.D: in the submap, Left and Right signal wofi and its status switches the pane; Escape kills it and resets.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "key in the submap",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Escape?",
+       "kind": "decision"
+      },
+      {
+       "id": "sig",
+       "label": "Signal wofi",
+       "sub": "USR1 or USR2",
+       "kind": "action"
+      },
+      {
+       "id": "st",
+       "label": "Status 138 or 140",
+       "kind": "action"
+      },
+      {
+       "id": "sw",
+       "label": "The walker switches pane",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Kill the picker",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Reset the submap",
+       "kind": "action"
+      },
+      {
+       "id": "g",
+       "label": "Arrows given back",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "sig",
+       "label": "no"
+      },
+      {
+       "from": "d",
+       "to": "k",
+       "label": "yes"
+      },
+      {
+       "from": "sig",
+       "to": "st"
+      },
+      {
+       "from": "st",
+       "to": "sw"
+      },
+      {
+       "from": "sw",
+       "to": "e"
+      },
+      {
+       "from": "k",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Shut down did nothing",
+   "after": "[libi3] ../i3-nagbar/main.c Failed",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Why Shut down hung",
+     "caption": "Section IV.E as a picture: copal-halt chose its asker by DISPLAY, ran i3-nagbar through Xwayland, and hung; it now asks with wofi.",
+     "panels": [
+      {
+       "icon": "power",
+       "label": "Shut down chosen"
+      },
+      {
+       "icon": "terminal",
+       "label": "DISPLAY is set"
+      },
+      {
+       "icon": "cross",
+       "label": "i3-nagbar: no output"
+      },
+      {
+       "icon": "clock",
+       "label": "Hangs there"
+      },
+      {
+       "icon": "check",
+       "label": "Now: asks with wofi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. What the panes look like now",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The two panes now",
+     "caption": "Section IV.F: the applications pane opens on Super+Space and the system pane on Super+Z, or with Right from the first.",
+     "panels": [
+      {
+       "icon": "search",
+       "label": "Applications pane"
+      },
+      {
+       "icon": "key",
+       "label": "Super+Space"
+      },
+      {
+       "icon": "gear",
+       "label": "System pane"
+      },
+      {
+       "icon": "arrow",
+       "label": "Super+Z, or Right"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Each fix showed the next fault",
+     "caption": "UML activity of the Discussion: each fix alone would have shown the next fault, until all four were fixed; each necessary, none sufficient.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "the slow menu",
+       "kind": "start"
+      },
+      {
+       "id": "f1",
+       "label": "Fix the build",
+       "kind": "action"
+      },
+      {
+       "id": "x1",
+       "label": "The stall, every open",
+       "kind": "action",
+       "color": "red"
+      },
+      {
+       "id": "f2",
+       "label": "Fix the height",
+       "kind": "action"
+      },
+      {
+       "id": "x2",
+       "label": "One pane, dead arrows",
+       "kind": "action",
+       "color": "red"
+      },
+      {
+       "id": "f3",
+       "label": "Fix the arrows",
+       "kind": "action"
+      },
+      {
+       "id": "x3",
+       "label": "Shut down dead",
+       "kind": "action",
+       "color": "red"
+      },
+      {
+       "id": "f4",
+       "label": "Fix copal-halt",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "the working menu",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "f1"
+      },
+      {
+       "from": "f1",
+       "to": "x1"
+      },
+      {
+       "from": "x1",
+       "to": "f2"
+      },
+      {
+       "from": "f2",
+       "to": "x2"
+      },
+      {
+       "from": "x2",
+       "to": "f3"
+      },
+      {
+       "from": "f3",
+       "to": "x3"
+      },
+      {
+       "from": "x3",
+       "to": "f4"
+      },
+      {
+       "from": "f4",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What the Discussion weighs",
+     "caption": "The Discussion's topics: the order the faults hid in, the cache, a submap rather than fuzzel, the cost, and a safe-to-unplug notice.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "The order of the faults"
+      },
+      {
+       "icon": "disk",
+       "label": "The cache"
+      },
+      {
+       "icon": "scale",
+       "label": "Submap, not fuzzel"
+      },
+      {
+       "icon": "cross",
+       "label": "The cost"
+      },
+      {
+       "icon": "power",
+       "label": "Safe to unplug"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Where the fixes are",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where each fix lives in copal-prep.sh",
+     "caption": "UML components of the fixes: the menu, the compositor's configuration, copal-halt and copal-install in stage 17, and copal-unplug in stage 4.",
+     "system": "copal-prep.sh",
+     "parts": [
+      {
+       "id": "conf",
+       "label": "hyprland.conf",
+       "sub": "submap = menu"
+      },
+      {
+       "id": "install",
+       "label": "copal-install",
+       "sub": "--rebuild-all"
+      },
+      {
+       "id": "menu",
+       "label": "copal-menu",
+       "sub": "cache, --height"
+      },
+      {
+       "id": "halt",
+       "label": "copal-halt",
+       "sub": "asks with wofi"
+      },
+      {
+       "id": "unplug",
+       "label": "copal-unplug",
+       "sub": "stage 4, Pi only"
+      }
+     ],
+     "links": [
+      {
+       "from": "conf",
+       "to": "menu",
+       "label": "the arrows"
+      },
+      {
+       "from": "install",
+       "to": "menu",
+       "label": "rebuild"
+      },
+      {
+       "from": "menu",
+       "to": "halt",
+       "label": "Shut down"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "On this guest, until stage 17 runs again",
+     "caption": "On this guest, live: the user's own copies shadow the system's until stage 17 runs again; the submap is in the user's configuration.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Copies in ~/.local/bin"
+      },
+      {
+       "icon": "arrow",
+       "label": "Shadow /usr/local/bin"
+      },
+      {
+       "icon": "gear",
+       "label": "Submap in user config"
+      },
+      {
+       "icon": "loop",
+       "label": "Until stage 17 re-runs"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "and `submap>>` (reset) after the last picker closed.",
+   "note": "Section IV.A's table gives 0.15–0.20 s from Super+Space to wofi on screen for the new menu, but here submap>>menu came 0.3 s before openlayer>>wofi. copal-menu, started by the key, enters the submap, so that open took at least 0.3 s from the key to wofi's layer, more than 0.20 s. The report does not say whether the two figures come from the same kind of run."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "With `--lines N` and more than roughly",
+   "done": "the stall: an empty frame that ignores keys",
+   "next": "which row counts and flags stuck",
+   "icon": "search"
+  },
+  {
+   "after": "Hyprland's event socket showed",
+   "done": "every signal did what it should",
+   "next": "why the scripted keys lost the submap",
+   "icon": "key"
+  },
+  {
+   "after": "The report is really about the order",
+   "done": "four faults, each hiding the next",
+   "next": "how the cache stays fresh",
+   "icon": "disk"
+  },
+  {
+   "after": "**Why a submap and not fuzzel.**",
+   "done": "the cache, and why a submap",
+   "next": "its cost, what was checked, and the Pi",
+   "icon": "scale"
+  }
+ ],
+ "update": "Later reports changed this story's setting, not its findings. On 24 September, *The Desktop Is the Site* rebuilt copal-menu, on Super+Space and Super+Z, as a part of copallinux.org's desktop, menu-keys.js, keeping its behavior rule for rule, beside a second menu, copal-gui, on Super+A. On 30 November, *Giving Hyprland the Host's GPU on Alpine* moved the guest's desktop from llvmpipe, on the CPU, to the host's GPU through virgl; this report's timings were taken on llvmpipe, and no later report times the menu again."
+}

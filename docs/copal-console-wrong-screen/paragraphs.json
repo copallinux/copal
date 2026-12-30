@@ -1,0 +1,359 @@
+[
+ {
+  "after": "After the first install to its own disk, an Acer Aspire 5750G",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Blank, but running",
+    "caption": "After its first install, the 5750G showed a blank panel but answered ping and SSH at 192.168.8.121.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Panel blank"
+     },
+     {
+      "icon": "network",
+      "label": "Answers ping and SSH"
+     },
+     {
+      "icon": "gpu",
+      "label": "Two GPUs"
+     },
+     {
+      "icon": "terminal",
+      "label": "Install goes on, SSH"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Seen before, now a known bug",
+    "caption": "Paul had seen it before, the old VGA screen used before the laptop screen; it is recorded as a known bug, worked round over SSH.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Paul: seen before"
+     },
+     {
+      "icon": "plug",
+      "label": "Old VGA screen first"
+     },
+     {
+      "icon": "bug",
+      "label": "A known bug"
+     },
+     {
+      "icon": "terminal",
+      "label": "Workaround: SSH"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`/proc/fb`: `0 nouveaudrmfb`, `1 i915drmfb`.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Framebuffers and command line",
+    "caption": "/proc/fb lists nouveau's framebuffer first and i915's second; the console is tty0, on the single-user command line.",
+    "panels": [
+     {
+      "icon": "gpu",
+      "label": "fb0: nouveaudrmfb"
+     },
+     {
+      "icon": "laptop",
+      "label": "fb1: i915drmfb"
+     },
+     {
+      "icon": "terminal",
+      "label": "Console: tty0"
+     },
+     {
+      "icon": "list",
+      "label": "console=tty0 single"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The machine was on the network from its first boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "On the network from boot",
+    "caption": "The laptop took 192.168.8.121 by DHCP and ran sshd from its first boot; the key went over once, then plain ssh from the Mac.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "DHCP:\n192.168.8.121"
+     },
+     {
+      "icon": "terminal",
+      "label": "sshd running"
+     },
+     {
+      "icon": "key",
+      "label": "ssh-copy-id once"
+     },
+     {
+      "icon": "computer",
+      "label": "Then ssh from the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The login ran `~/.profile`, and the install's auto-resume",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The login resumes the install",
+    "caption": "The login ran the profile, whose auto-resume block restarted the install where stage 3 left it, in the SSH session, with doas.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Login runs ~/.profile"
+     },
+     {
+      "icon": "clock",
+      "label": "Resumes in 10 seconds"
+     },
+     {
+      "icon": "key",
+      "label": "With doas"
+     },
+     {
+      "icon": "check",
+      "label": "No screen needed"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The fleet's way of working",
+    "caption": "The Copal fleet's way: machines on one LAN, reached and driven from another; here, one machine and plain SSH.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "Machines on one LAN"
+     },
+     {
+      "icon": "computer",
+      "label": "Driven from another"
+     },
+     {
+      "icon": "laptop",
+      "label": "Here: one machine"
+     },
+     {
+      "icon": "terminal",
+      "label": "Plain SSH"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**No key until stage 6.**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "When the card's key arrives",
+    "caption": "The card's key is installed for user at stage 6, the SSH-key stage; at stage 1 the machine would be reachable from its first boot.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "now",
+      "value": 6,
+      "note": "stage 6, the SSH-key stage"
+     },
+     {
+      "label": "proposed",
+      "value": 1,
+      "note": "stage 1, first boot"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Finding it with no screen",
+    "caption": "The address came from the console before the screen went; with no screen at all, the router's lease table or the fleet's discovery.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Address from console"
+     },
+     {
+      "icon": "cross",
+      "label": "Then the screen went"
+     },
+     {
+      "icon": "list",
+      "label": "Router's lease table"
+     },
+     {
+      "icon": "search",
+      "label": "Or fleet discovery"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Paul plugged in a VGA monitor (inconclusive without a power",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three things plugged in",
+    "caption": "A VGA monitor (inconclusive without a power cycle), an HDMI monitor (blank) and a VGA-to-HDMI converter (blank); then read again over SSH.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "VGA: inconclusive"
+     },
+     {
+      "icon": "computer",
+      "label": "HDMI: blank"
+     },
+     {
+      "icon": "usb",
+      "label": "Converter: blank"
+     },
+     {
+      "icon": "terminal",
+      "label": "Read again over SSH"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "i915's connected outputs",
+    "caption": "Counted from the table: i915 had the panel connected before, and the panel and VGA-2 with the converter in; nouveau's VGA-1 never changed.",
+    "unit": "connected",
+    "bars": [
+     {
+      "label": "before",
+      "value": 1,
+      "note": "LVDS-1"
+     },
+     {
+      "label": "converter in",
+      "value": 2,
+      "note": "LVDS-1, VGA-2"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Copal leaves the kernel to pick the console's GPU",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copal should choose",
+    "caption": "The kernel picks the console's GPU, and on this class of laptop it picks the one with no outputs; Copal should choose, and let the person override it.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "The kernel picks"
+     },
+     {
+      "icon": "cross",
+      "label": "The GPU with no outputs"
+     },
+     {
+      "icon": "check",
+      "label": "Copal chooses"
+     },
+     {
+      "icon": "person",
+      "label": "The person can override"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A boot entry, now, on every PC stick and installed disk:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four steps to a choice",
+    "caption": "The plan in four steps: a boot entry now, the pair detected at install, one question in the guided install, and the desktop phases following the choice.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "1. A boot entry"
+     },
+     {
+      "icon": "search",
+      "label": "2. Detect the pair"
+     },
+     {
+      "icon": "person",
+      "label": "3. Ask once"
+     },
+     {
+      "icon": "computer",
+      "label": "4. Desktop phases"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The question, asked once",
+    "caption": "When the pair is found, the guided install asks once whether to use only the Intel chip, and the answer goes in answers.txt as COPAL_GPU.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Two chips found"
+     },
+     {
+      "icon": "eye",
+      "label": "Screen on Intel"
+     },
+     {
+      "icon": "person",
+      "label": "Intel only, or both?"
+     },
+     {
+      "icon": "document",
+      "label": "COPAL_GPU\nin answers.txt"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Experiments on the 5750G, in order, each one boot:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three experiments, one boot each",
+    "caption": "Three experiments on the 5750G, each one boot: no nouveau, Intel first, then a look in the BIOS; the first two should put the console on the panel.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "1. No nouveau"
+     },
+     {
+      "icon": "cpu",
+      "label": "2. Intel first"
+     },
+     {
+      "icon": "gear",
+      "label": "3. The BIOS"
+     },
+     {
+      "icon": "laptop",
+      "label": "Expect: the panel"
+     }
+    ]
+   }
+  ]
+ }
+]

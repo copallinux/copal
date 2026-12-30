@@ -1,0 +1,717 @@
+[
+ {
+  "after": "Two machines, one fault.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two machines, one fault",
+    "caption": "The bench and bosporus shared one fault from 30 November to 5 December; this report gathers three reports and adds a recording.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Bench: UTM on a Mac"
+     },
+     {
+      "icon": "server",
+      "label": "bosporus: Matrox only"
+     },
+     {
+      "icon": "clock",
+      "label": "30 Nov to 5 Dec"
+     },
+     {
+      "icon": "document",
+      "label": "Three reports gathered"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On a Copal desktop drawn by the CPU",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What went wrong on the glass",
+    "caption": "Typed text ran backwards and patches stayed old, because Hyprland judges the renderer by the driver's name and only flushes.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Text runs backwards"
+     },
+     {
+      "icon": "eye",
+      "label": "Patches stay old"
+     },
+     {
+      "icon": "search",
+      "label": "Judged by driver name"
+     },
+     {
+      "icon": "cpu",
+      "label": "Flushed, not finished"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Upstream and Alpine",
+    "caption": "Upstream corrected the test in Hyprland 0.57.0, merged 27 September; Alpine 3.24 ships 0.54.3.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Upstream: 0.57.0"
+     },
+     {
+      "icon": "box",
+      "label": "Alpine 3.24: 0.54.3"
+     },
+     {
+      "icon": "bug",
+      "label": "Copal still gets it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "by eye;",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Measured three ways",
+    "caption": "The effect and the fix were measured three ways: by eye, with Hyprland's own counters, and from the card's video memory.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "By eye"
+     },
+     {
+      "icon": "chart",
+      "label": "Hyprland's counters"
+     },
+     {
+      "icon": "ram",
+      "label": "Straight from VRAM"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Read from VRAM",
+    "caption": "Read from the card's memory, stock made 44 backward steps in 375 frames, and the fix none in 354.",
+    "unit": "steps back",
+    "bars": [
+     {
+      "label": "stock",
+      "value": 44,
+      "note": "in 375 frames"
+     },
+     {
+      "label": "fix",
+      "value": 0,
+      "note": "in 354 frames"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The last item is a separate fault",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Late is not the ping-pong",
+    "caption": "Lateness is llvmpipe's 22 to 28 milliseconds a frame, told in earlier reports; the jumping and the stale patches are the ping-pong.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "22–28 ms a frame"
+     },
+     {
+      "icon": "document",
+      "label": "Earlier reports' fault"
+     },
+     {
+      "icon": "loop",
+      "label": "First three: ping-pong"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Every measurement here used the same load",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One load for every test",
+    "caption": "Every measurement used one load, a terminal typing 20 characters a second, so a backward step is the fault, not the typist.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "typer.sh types"
+     },
+     {
+      "icon": "clock",
+      "label": "20 characters a second"
+     },
+     {
+      "icon": "check",
+      "label": "A step back: the fault"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Two pictures alternate, each advancing",
+  "diagrams": [
+   {
+    "kind": "line",
+    "title": "The cursor's place, frame by frame",
+    "caption": "The first 13 frames of the burst from the bench: every other frame, the cursor stands two characters behind, as two pictures alternate.",
+    "x_label": "frame",
+    "y_label": "characters",
+    "series": [
+     {
+      "label": "bench burst",
+      "points": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        0
+       ],
+       [
+        3,
+        4
+       ],
+       [
+        4,
+        5
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        6,
+        7
+       ],
+       [
+        7,
+        5
+       ],
+       [
+        8,
+        9
+       ],
+       [
+        9,
+        7
+       ],
+       [
+        10,
+        11
+       ],
+       [
+        11,
+        9
+       ],
+       [
+        12,
+        13
+       ],
+       [
+        13,
+        11
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Drawn right, shown wrong",
+    "caption": "Screenshots inside the guest were in order while the recording outside was not: Hyprland drew the right frames, and the wrong ones reached the screen.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "grim: all in order"
+     },
+     {
+      "icon": "film",
+      "label": "Recording: out of order"
+     },
+     {
+      "icon": "check",
+      "label": "Drawn right, shown wrong"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "How the frames are read.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The card's memory is the screen",
+    "caption": "The visible plane sits at offset 0 of VRAM, the first snapshot matched grim's capture exactly, and a region took 140 ms to read.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "Plane at offset 0"
+     },
+     {
+      "icon": "check",
+      "label": "Matches grim: 0.00"
+     },
+     {
+      "icon": "clock",
+      "label": "140 ms a region"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Frames a second, by rows read",
+    "caption": "Reading every third row raised the rate from 7.2 to 18.1 and 18.9 frames a second (see the correction).",
+    "unit": "frames/s",
+    "bars": [
+     {
+      "label": "every row",
+      "value": 7.2
+     },
+     {
+      "label": "every third, fix",
+      "value": 18.1
+     },
+     {
+      "label": "every third, stock",
+      "value": 18.9
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "How a frame is scored.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Finding the cursor in a frame",
+    "caption": "A frame's cursor is any place a solid 6 by 12 box of dark pixels fits; text strokes are too thin to hold it.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Dark: green under 110"
+     },
+     {
+      "icon": "box",
+      "label": "A solid 6×12 box fits"
+     },
+     {
+      "icon": "cross",
+      "label": "Strokes are too thin"
+     },
+     {
+      "icon": "target",
+      "label": "Furthest: the cursor"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A second cursor in the same frame is a ghost.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two cursors in one frame",
+    "caption": "A second cursor is a ghost: a stale patch if it stays, perhaps the read itself if it lasts one frame; the first scorer took one for a jump.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Second cursor: a ghost"
+     },
+     {
+      "icon": "clock",
+      "label": "Stays: a stale patch"
+     },
+     {
+      "icon": "search",
+      "label": "One frame: the read?"
+     },
+     {
+      "icon": "bug",
+      "label": "First scorer: 65 back"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Ghost frames in each run",
+    "caption": "Ghost frames by run: one in the first fix run, from the read, none in the fix's A/B half, and 110 in stock's.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "fix, 15:19",
+      "value": 1
+     },
+     {
+      "label": "fix, A/B",
+      "value": 0
+     },
+     {
+      "label": "stock, A/B",
+      "value": 110
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ran both halves of the A/B back to back.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The A/B, back to back",
+    "caption": "05-glass.sh recorded with the fix, took it out and restarted the desktop, recorded stock, and put the fix back.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Record with the fix"
+     },
+     {
+      "icon": "wrench",
+      "label": "Fix out, restart"
+     },
+     {
+      "icon": "camera",
+      "label": "Record stock"
+     },
+     {
+      "icon": "check",
+      "label": "Fix back in"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The backward steps are the bench's, to the character.",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Size of each step back",
+    "caption": "Of the 44 backward steps on bosporus, 38 were two characters and 6 one; on the bench, 61 of 71 were two and 10 one.",
+    "unit": "steps",
+    "bars": [
+     {
+      "label": "bench, two",
+      "value": 61
+     },
+     {
+      "label": "bench, one",
+      "value": 10
+     },
+     {
+      "label": "bosporus, two",
+      "value": 38
+     },
+     {
+      "label": "bosporus, one",
+      "value": 6
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two machines, one signature",
+    "caption": "Different drivers, architectures and ways to the screen show the same two-character step: the signature of a cause in Hyprland.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "virtio_gpu, aarch64"
+     },
+     {
+      "icon": "server",
+      "label": "mgag200, x86_64"
+     },
+     {
+      "icon": "target",
+      "label": "Same two-character step"
+     },
+     {
+      "icon": "bug",
+      "label": "A cause in Hyprland"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The ghosts are the stale patches.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The old cursor left behind",
+    "caption": "In stock, the old cursor stayed at a line's end after the typing wrapped, up to 3.25 seconds; the fix run has no ghost.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Typing wraps a line"
+     },
+     {
+      "icon": "eye",
+      "label": "Old cursor stays"
+     },
+     {
+      "icon": "clock",
+      "label": "Up to 3.25 s"
+     },
+     {
+      "icon": "check",
+      "label": "Fix: no ghost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What the author saw.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Seen by eye, found in frames",
+    "caption": "The author saw jumps of about a word; the frames show two characters back, then four or five forward as the newer buffer returns.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "'About 1 word length'"
+     },
+     {
+      "icon": "arrow",
+      "label": "Two characters back"
+     },
+     {
+      "icon": "arrow",
+      "label": "Four or five forward"
+     },
+     {
+      "icon": "loop",
+      "label": "Newer buffer returns"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The figures are drawn from the recordings by",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "How the figures were drawn",
+    "caption": "figures.py draws the trace and the frames from the recordings, and animate.py the GIFs, each recording on its own clock.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "figures.py: trace, frames"
+     },
+     {
+      "icon": "film",
+      "label": "animate.py: the GIFs"
+     },
+     {
+      "icon": "clock",
+      "label": "Each on its own clock"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On bosporus, all three were checked directly.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where the conditions were checked",
+    "caption": "On bosporus all three conditions were checked; on the bench the third, the EGL fence extension, was not.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "bosporus: all three"
+     },
+     {
+      "icon": "laptop",
+      "label": "Bench: the first two"
+     },
+     {
+      "icon": "list",
+      "label": "Third: action item 4"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first lesson of the fault",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The one picture that cannot show it",
+    "caption": "The compositor's own screenshot renders a fresh frame and waits for it, so it is the one picture that can never show the fault.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "grim renders afresh"
+     },
+     {
+      "icon": "clock",
+      "label": "Waits for the drawing"
+     },
+     {
+      "icon": "cross",
+      "label": "So never the fault"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "strips each line's timestamp",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the counted log said",
+    "caption": "The counted log folded 176,524 lines; 19 refused commits were too rare to explain the fault, and the renderer retry was a frame counter.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "176,524 lines folded"
+     },
+     {
+      "icon": "cross",
+      "label": "19 refused: too rare"
+     },
+     {
+      "icon": "clock",
+      "label": "Retry: a frame counter"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "software = drm_driver_name() contains",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Hyprland's test, in outline",
+    "caption": "In outline, Hyprland tests the driver's name, which is never llvmpipe, so every frame ends in glFlush and the glass mixes two frames.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Driver name tested"
+     },
+     {
+      "icon": "cross",
+      "label": "'mgag200': always false"
+     },
+     {
+      "icon": "loop",
+      "label": "glFlush every frame"
+     },
+     {
+      "icon": "eye",
+      "label": "Glass: n and n-3"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "the UTM host (2 Sep);",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two suspects, then the source",
+    "caption": "The cause was found by reading the source; the earlier suspects, the UTM host and buffers flipped out of order, each fitted part of the evidence.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Suspect: the UTM host"
+     },
+     {
+      "icon": "cross",
+      "label": "Suspect: flip order"
+     },
+     {
+      "icon": "code",
+      "label": "Found: in the source"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Neither was tested to the end.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why the suspects fell",
+    "caption": "Bare metal ruled out UTM, the source made the flip theory unnecessary, and buffer reuse explains the stale picture's age (see the correction).",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "Bare metal: not UTM"
+     },
+     {
+      "icon": "code",
+      "label": "Source: no flip theory"
+     },
+     {
+      "icon": "loop",
+      "label": "Buffer: every 3rd frame"
+     },
+     {
+      "icon": "laptop",
+      "label": "Bench's count: not read"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "# copal-glfinish.so, preloaded into Hyprland only",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the library decides",
+    "caption": "On a software renderer the library calls the real glFinish, on a real GPU the real glFlush; apps run without it, and 0.57 makes the same test.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Software: real glFinish"
+     },
+     {
+      "icon": "gpu",
+      "label": "Real GPU: glFlush"
+     },
+     {
+      "icon": "terminal",
+      "label": "Apps run without it"
+     },
+     {
+      "icon": "check",
+      "label": "0.57: same test inside"
+     }
+    ]
+   }
+  ]
+ }
+]

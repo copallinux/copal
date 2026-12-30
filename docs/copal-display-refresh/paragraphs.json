@@ -1,0 +1,148 @@
+[
+ {"after": "Copal Linux, Alpine 3.24.3 aarch64 guest under UTM on a Mac (the bench)", "diagrams": [
+  {"kind": "story", "title": "Two machines, one fault", "caption": "The bench under UTM and a dual-socket Super Micro server, measured on 30 November, after the earlier report left partial refresh open.", "panels": [
+   {"icon": "laptop", "label": "The bench: UTM"},
+   {"icon": "server", "label": "A Super Micro server"},
+   {"icon": "document", "label": "After visual debugging"},
+   {"icon": "eye", "label": "Partial refresh: open"}]}]},
+ {"after": "the ping-pong of §IV.F has a cause in Hyprland itself", "diagrams": [
+  {"kind": "story", "title": "The cause, found later", "caption": "The 5 December note: before 0.57, Hyprland judges the renderer by the kernel driver's name, so on llvmpipe it commits a frame before it is drawn.", "panels": [
+   {"icon": "search", "label": "Judged by driver name"},
+   {"icon": "cpu", "label": "llvmpipe still drawing"},
+   {"icon": "loop", "label": "Committed too soon"},
+   {"icon": "server", "label": "Bare metal too: Matrox"}]},
+  {"kind": "bars", "title": "Render time, before and after virgl", "caption": "The 30 November outcome: Hyprland on the host GPU through virgl rendered in 2.8 milliseconds instead of 22.4.", "unit": "ms", "bars": [
+   {"label": "llvmpipe", "value": 22.4},
+   {"label": "virgl", "value": 2.8}]}]},
+ {"after": "Typing on the Copal desktop shows a visible delay", "diagrams": [
+  {"kind": "story", "title": "Three symptoms, one renderer", "caption": "Typing lags and arrives torn, regions stay stale until the mouse passes, and every frame is drawn on the CPU by llvmpipe.", "panels": [
+   {"icon": "terminal", "label": "Typing late, torn"},
+   {"icon": "eye", "label": "Stale until the mouse"},
+   {"icon": "cpu", "label": "llvmpipe: all on CPU"},
+   {"icon": "clock", "label": "22 ms against 13.3"}]},
+  {"kind": "story", "title": "The remedies, ranked", "caption": "The server needs a real GPU; the VM gets two reversible tests and a virgl Mesa; upgrades are not a remedy today.", "panels": [
+   {"icon": "gpu", "label": "Server: a real GPU"},
+   {"icon": "gear", "label": "VM: two reversible tests"},
+   {"icon": "wrench", "label": "VM: a virgl Mesa"},
+   {"icon": "cross", "label": "Upgrades: not today"}]}]},
+ {"after": "Hyprland's `utime + stime` from `/proc/PID/stat`", "diagrams": [
+  {"kind": "story", "title": "Four instruments", "caption": "CPU from /proc over 6 seconds, the overlay captured by grim, the log read with grep, and the published bugs and lists.", "panels": [
+   {"icon": "cpu", "label": "CPU: /proc, 6 s"},
+   {"icon": "camera", "label": "Overlay, via grim"},
+   {"icon": "document", "label": "hyprland.log, grep"},
+   {"icon": "book", "label": "Bugs and lists"}]}]},
+ {"after": "At 75 Hz a frame has 13.3 ms.", "diagrams": [
+  {"kind": "story", "title": "Over budget", "caption": "At 75 Hz a frame has 13.3 milliseconds; a changed character costs about 1.7 budgets, spikes near 100 milliseconds, and animations look stepped.", "panels": [
+   {"icon": "clock", "label": "Budget: 13.3 ms"},
+   {"icon": "terminal", "label": "One character: 1.7 budgets"},
+   {"icon": "lightning", "label": "Spikes near 100 ms"},
+   {"icon": "loop", "label": "Slides look stepped"}]},
+  {"kind": "bars", "title": "Budgets per changed character", "caption": "About 1.7 frame budgets on average, and up to about 5 at the variance's edge.", "unit": "budgets", "bars": [
+   {"label": "Average", "value": 1.7},
+   {"label": "Variance's edge", "value": 5, "note": "about"}]}]},
+ {"after": "Render time without the overlay. Two rounds", "diagrams": [
+  {"kind": "bars", "title": "Render time by setting", "caption": "Render time in two rounds with the overlay on; the opaque run may not have been opaque, so its row is unmeasured.", "unit": "ms", "bars": [
+   {"label": "baseline, 1", "value": 24.0},
+   {"label": "baseline, 2", "value": 31.7},
+   {"label": "no animations, 1", "value": 22.0},
+   {"label": "no animations, 2", "value": 18.3},
+   {"label": "opaque, 1", "value": 27.1, "note": "unmeasured"},
+   {"label": "opaque, 2", "value": 19.7, "note": "unmeasured"}]}]},
+ {"after": "Blur, shadows and animations each move cost", "diagrams": [
+  {"kind": "story", "title": "What the settings buy", "caption": "The looks move the cost both ways, whole frames cost 3.1 to 3.5 times as much, and the opaque row is unmeasured (see the corrections).", "panels": [
+   {"icon": "gear", "label": "Looks: no steady change"},
+   {"icon": "check", "label": "Partial damage works"},
+   {"icon": "cpu", "label": "Whole frames: 3.1 to 3.5x"},
+   {"icon": "cross", "label": "Opaque row: unmeasured"}]}]},
+ {"after": "An earlier attempt to measure with no fixed load", "diagrams": [
+  {"kind": "bars", "title": "One baseline, read twice", "caption": "With the Claude Code spinner as the only load, the identical baseline read 74 percent and then 16, so it was discarded.", "unit": "% CPU", "bars": [
+   {"label": "First reading", "value": 74},
+   {"label": "Second reading", "value": 16}]}]},
+ {"after": "The `ctm` lines are harmless", "diagrams": [
+  {"kind": "story", "title": "Two kinds of error", "caption": "The ctm lines are harmless; the page-flip line is the signature of aquamarine issue 343, rare here and not black (see the update).", "panels": [
+   {"icon": "check", "label": "ctm: no color matrix"},
+   {"icon": "bug", "label": "Page flip: issue 343"},
+   {"icon": "cross", "label": "Refused commit, lost frame"},
+   {"icon": "eye", "label": "Here: rare, not black"}]},
+  {"kind": "bars", "title": "Errors in this session's log", "caption": "Six ctm errors and two refused commits, with logging otherwise off.", "unit": "lines", "bars": [
+   {"label": "ctm, no prop", "value": 6},
+   {"label": "page flip awaiting", "value": 2}]}]},
+ {"after": "While the typing load ran, the author took 38", "diagrams": [
+  {"kind": "story", "title": "Typing that seemed to run backwards", "caption": "Thirty-eight Mac screenshots of the UTM window, flipped through in Finder, seemed to show the typed line running backwards.", "panels": [
+   {"icon": "camera", "label": "38 Mac screenshots"},
+   {"icon": "eye", "label": "Line seems to go back"},
+   {"icon": "loop", "label": "Cursor jumps about"},
+   {"icon": "search", "label": "Examined one by one"}]}]},
+ {"after": "Inside the guest, the frames are in order.", "diagrams": [
+  {"kind": "story", "title": "In order inside the guest", "caption": "Thirty grim shots 0.15 seconds apart: the cursor advanced 2 to 3 characters a shot in all 30; the one step back was a wrap.", "panels": [
+   {"icon": "camera", "label": "30 grim shots"},
+   {"icon": "search", "label": "Cursor found by erosion"},
+   {"icon": "check", "label": "Forward in all 30"},
+   {"icon": "arrow", "label": "One back: a wrap"}]}]},
+ {"after": "The Mac screenshots cannot order themselves", "diagrams": [
+  {"kind": "story", "title": "Names in save order", "caption": "A screenshot's name carries only its second; collisions are numbered in save order, and saving lagged, so grouped by second all 38 fit steady typing.", "panels": [
+   {"icon": "clock", "label": "Named to the second"},
+   {"icon": "list", "label": "Numbered as saved"},
+   {"icon": "cross", "label": "Saved late, reordered"},
+   {"icon": "check", "label": "By second: steady"}]}]},
+ {"after": "Conclusion from the stills:", "diagrams": [
+  {"kind": "story", "title": "What the stills can say", "caption": "The stills neither show nor rule out reordering on the glass, because macOS's numbering explains their disorder.", "panels": [
+   {"icon": "camera", "label": "The stills"},
+   {"icon": "scale", "label": "Neither show nor rule out"},
+   {"icon": "list", "label": "Numbering explains it"}]}]},
+ {"after": "The recording settles it: the glass does go back in time.", "diagrams": [
+  {"kind": "story", "title": "A recording, frame by frame", "caption": "A 15.18 second recording, 871 frames at about 57 a second, the cursor located in each; 647 frames before the window closed were clean.", "panels": [
+   {"icon": "film", "label": "15.18 s recording"},
+   {"icon": "chart", "label": "871 frames, 57 fps"},
+   {"icon": "search", "label": "Cursor in each frame"},
+   {"icon": "check", "label": "647 clean frames"}]},
+  {"kind": "bars", "title": "Steps to the next frame", "caption": "Of the steps between clean frames, 436 held still, 157 went forward and 53 went backward.", "unit": "steps", "bars": [
+   {"label": "Unchanged", "value": 436},
+   {"label": "Forward", "value": 157},
+   {"label": "Backward", "value": 53}]}]},
+ {"after": "The window alternates between **two pictures**.", "diagrams": [
+  {"kind": "story", "title": "Two pictures taking turns", "caption": "Two pictures alternate, one 2 characters, about 100 milliseconds, behind; grim's shots are in order, so the old one is chosen after Hyprland.", "panels": [
+   {"icon": "loop", "label": "Two pictures alternate"},
+   {"icon": "clock", "label": "One 2 characters behind"},
+   {"icon": "check", "label": "grim: in order"},
+   {"icon": "eye", "label": "Old one reaches the glass"}]},
+  {"kind": "story", "title": "Suspects and tests", "caption": "The report's candidates, a late flip or UTM showing an old buffer, and its two tests; the cause was later found in Hyprland (see the update).", "panels": [
+   {"icon": "network", "label": "A flip lands late?"},
+   {"icon": "laptop", "label": "UTM shows an old one?"},
+   {"icon": "gpu", "label": "Test: virgl"},
+   {"icon": "plug", "label": "Test: legacy flips"}]}]},
+ {"after": "A second recording was made with no build running", "diagrams": [
+  {"kind": "bars", "title": "Backward share, with and without load", "caption": "8.2 percent of steps went backward with a Mesa build running, and 8.6 percent with none.", "unit": "%", "bars": [
+   {"label": "Mesa build, 3 jobs", "value": 8.2, "note": "53 of 647"},
+   {"label": "No load", "value": 8.6, "note": "71 of 826"}]}]},
+ {"after": "So load does not cause it.", "diagrams": [
+  {"kind": "story", "title": "Intermittent, not load", "caption": "Load does not cause it; long stretches track the typing at one character every three frames, then a burst of alternation follows.", "panels": [
+   {"icon": "check", "label": "Load: not the cause"},
+   {"icon": "clock", "label": "1 character per 3 frames"},
+   {"icon": "loop", "label": "Then a burst"}]}]},
+ {"after": "Two further facts tie in.", "diagrams": [
+  {"kind": "story", "title": "Two facts that tie in", "caption": "The screenshot anomaly was macOS's naming, and the author's impression of time scrambled is this ping-pong, seen at 57 frames a second.", "panels": [
+   {"icon": "camera", "label": "Screenshots: naming only"},
+   {"icon": "person", "label": "\"Time scrambled\""},
+   {"icon": "film", "label": "This ping-pong, 57 fps"}]}]},
+ {"after": "Level 1 repaints everything whenever anything changes", "diagrams": [
+  {"kind": "bars", "title": "Damage levels: CPU", "caption": "Level 1 was measured later in Section IV.G at 239 percent, more than level 0, not less (see the correction).", "unit": "% CPU", "bars": [
+   {"label": "Level 0", "value": 232, "note": "Section IV.C"},
+   {"label": "Level 1", "value": 239, "note": "Section IV.G"}]}]},
+ {"after": "Status, 30 Nov:", "diagrams": [
+  {"kind": "story", "title": "Where the build stood", "caption": "The source matches Alpine's checksum; with no LLVM headers the build pairs virgl with softpipe, and configure completes.", "panels": [
+   {"icon": "disk", "label": "Source: mesa-26.1.6"},
+   {"icon": "check", "label": "sha512 matches Alpine"},
+   {"icon": "cross", "label": "No LLVM: softpipe"},
+   {"icon": "gear", "label": "Configure completes"}]}]},
+ {"after": "`typer.sh`: prints 20 characters a second.", "diagrams": [
+  {"kind": "story", "title": "Three short scripts", "caption": "typer.sh makes the load, ab2.sh tests blur, shadow and damage on CPU, and ab3.sh tests opacity and animations on the overlay.", "panels": [
+   {"icon": "terminal", "label": "typer.sh: the load"},
+   {"icon": "cpu", "label": "ab2.sh: CPU A/B"},
+   {"icon": "camera", "label": "ab3.sh: overlay A/B"}]}]},
+ {"after": "They were kept in the session scratch directory.", "diagrams": [
+  {"kind": "story", "title": "Before the server run", "caption": "The scripts were kept in the session's scratch folder; to run on the server, they go into the probe as a typing mode first.", "panels": [
+   {"icon": "disk", "label": "Kept in scratch"},
+   {"icon": "wrench", "label": "Fold into the probe"},
+   {"icon": "server", "label": "Then on the server"}]}]}
+]

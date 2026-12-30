@@ -1,0 +1,1833 @@
+{
+ "name": "copal-udev-boot",
+ "category": "copal",
+ "series_title": "A Late Desktop With No Keyboard",
+ "one_line": "Why a Copal guest's desktop came up 95 seconds late and ignored the keyboard: a stray getty on tty0, and a re-run that left the machine on mdev.",
+ "prereqs": [
+  "copal-virgl-hyprland",
+  "copal-virgl-installer"
+ ],
+ "keywords": [
+  "udev",
+  "mdev",
+  "libinput",
+  "getty",
+  "inittab",
+  "setup-alpine",
+  "UTM",
+  "Hyprland"
+ ],
+ "tldr": "The bench's desktop came up about 95 s late because a getty on tty0, which at boot is tty1, raced the autologin; and it took no keystrokes because a re-run of stage 1 had switched the device manager from udev to mdev, so libinput saw one input device of the kernel's five. Both were repaired by hand and changed in the installer.",
+ "question": "Why did the UTM guest's desktop come up about 95 seconds late and then ignore the keyboard, and how does the installer keep either from coming back?",
+ "summary": "After the virgl work of 30 November, the bench, a Copal Linux guest on Alpine 3.24.3 aarch64 under UTM on an M1 Mac, booted to Hyprland about 95 s late and then ignored the keyboard: two separate faults. In the first, /etc/inittab held a getty on tty0, a line Alpine had left there since at least 29 September. At boot tty0 is tty1, so it started one second after the tty1 autologin and printed a login prompt over it; only when that login timed out (busybox gives 60 s) did the hang-up end the stuck autologin, and init's restart of it won. In the second, a re-run of stage 1 with --auto answered yes to running setup-alpine again, and setup-alpine, which always bootstraps on mdev and moves on only when its answers name another device manager, left the machine on mdev at 17:00:33 on 30 November. udevd still ran at the next boot, but nothing ran udev-trigger, so only the SPICE tablet, created after udevd started, had a udev record: libinput saw one input device of the kernel's five. Repaired by hand, the bench starts Hyprland 6 s after the autologin, 5 of them a countdown, and hyprctl devices lists the QEMU keyboard, both QEMU pointers and the SPICE tablet. The installer now comments out the tty0 line in stages 4 and 17, sets DEVDOPTS=\"udev\" in answers.txt and runs ensure_udev; when the report was written, these changes were not committed, and the installer's own path for them had not been run.",
+ "passes": [
+  {
+   "text": "A computer was pretending to be another computer, inside a Mac. When it woke up, two things went wrong. First, two helpers went to the same front door at the same time: one to let the person in by themselves, and one to ask for a password. The password helper came second but stood in front, so the person waited a long time before the desktop came. Second, the desktop could not hear the keyboard. Every keyboard and mouse needs a name tag so that programs can find it, and a setup step had swapped the name-tag maker for a smaller one that writes no tags. The fix: send the extra helper away, and always keep the name-tag maker a desktop needs.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Late, and deaf to the keyboard",
+     "caption": "The big picture: two helpers at one door made the desktop late, and missing name tags kept the keyboard unheard.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "A computer inside a Mac"
+      },
+      {
+       "icon": "people",
+       "label": "Two helpers at one door"
+      },
+      {
+       "icon": "clock",
+       "label": "A long wait for the desktop"
+      },
+      {
+       "icon": "cross",
+       "label": "The keyboard is not heard"
+      },
+      {
+       "icon": "wrench",
+       "label": "One helper, and name tags"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Before the fix, and after",
+     "caption": "A second picture: before, a password prompt and a deaf keyboard; after, one helper, name tags, and the desktop in seconds.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Before: a password prompt"
+      },
+      {
+       "icon": "cross",
+       "label": "Before: no keyboard"
+      },
+      {
+       "icon": "check",
+       "label": "Fix: one helper at the door"
+      },
+      {
+       "icon": "check",
+       "label": "Fix: name tags written"
+      },
+      {
+       "icon": "clock",
+       "label": "After: desktop in 6 seconds"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The bench is a Copal Linux machine that runs as a virtual machine under UTM on an M1 Mac. On 1 December its desktop, Hyprland, came up about 95 seconds late, with a login prompt over it, and then ignored the keyboard. These were two faults, found from the logs and from file timestamps. One: /etc/inittab, the list of terminals init starts, held a line for tty0, which at boot is the same screen as tty1, where Copal logs the user in by itself. The two raced, and the login prompt held the screen until it timed out. Two: a re-run of the installer's first stage had re-run Alpine's setup-alpine, which switched the device manager from udev to mdev. mdev writes no udev records, and libinput, which finds keyboards for Hyprland, reads only those. The fixes: the desktop stages comment out the tty0 line and make sure udev is there, and the answers file asks for udev.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the bench at boot, and for what",
+     "caption": "UML use cases, the outside: the user, init, stage 1 and libinput, and what each uses the bench for at boot.",
+     "system": "the bench, a UTM guest",
+     "actors": [
+      {
+       "id": "user",
+       "label": "the user",
+       "side": "left"
+      },
+      {
+       "id": "init",
+       "label": "init",
+       "side": "left"
+      },
+      {
+       "id": "stage1",
+       "label": "stage 1, --auto",
+       "side": "right"
+      },
+      {
+       "id": "libinput",
+       "label": "libinput",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "auto",
+       "label": "Log in by itself on tty1"
+      },
+      {
+       "id": "type",
+       "label": "Type at the desktop"
+      },
+      {
+       "id": "gettys",
+       "label": "Start the gettys in inittab"
+      },
+      {
+       "id": "rerun",
+       "label": "Re-run setup-alpine"
+      },
+      {
+       "id": "find",
+       "label": "Find keyboards and pointers"
+      }
+     ],
+     "links": [
+      [
+       "user",
+       "auto"
+      ],
+      [
+       "user",
+       "type"
+      ],
+      [
+       "init",
+       "gettys"
+      ],
+      [
+       "stage1",
+       "rerun"
+      ],
+      [
+       "libinput",
+       "find"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "From the boot to a desktop that hears",
+     "caption": "UML activity, one level in: the getty race decides when the desktop comes, and a udev record decides whether it hears the keyboard.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Boot",
+       "kind": "start"
+      },
+      {
+       "id": "d1",
+       "label": "tty0 getty in front?",
+       "kind": "decision"
+      },
+      {
+       "id": "wait",
+       "label": "Login prompt, 60 s timeout",
+       "kind": "action"
+      },
+      {
+       "id": "h",
+       "label": "Autologin starts Hyprland",
+       "kind": "action"
+      },
+      {
+       "id": "d2",
+       "label": "Keyboard has a udev record?",
+       "kind": "decision"
+      },
+      {
+       "id": "k",
+       "label": "Keys reach Hyprland",
+       "kind": "action"
+      },
+      {
+       "id": "skip",
+       "label": "libinput skips it",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Desktop up",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d1"
+      },
+      {
+       "from": "d1",
+       "to": "wait",
+       "label": "yes"
+      },
+      {
+       "from": "d1",
+       "to": "h",
+       "label": "no"
+      },
+      {
+       "from": "wait",
+       "to": "h",
+       "label": "restart"
+      },
+      {
+       "from": "h",
+       "to": "d2"
+      },
+      {
+       "from": "d2",
+       "to": "k",
+       "label": "udev"
+      },
+      {
+       "from": "d2",
+       "to": "skip",
+       "label": "mdev"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      },
+      {
+       "from": "skip",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Fault 1: tty0 names the foreground virtual terminal, which at boot is tty1, so inittab's tty0 line, getty -L 0 tty0 vt100, the shape Alpine writes for console=tty0, put a second getty on the autologin's terminal. Its login timed out after busybox's 60 s, and the hang-up ended the stuck autologin too: the delay is Δ = t₂ − t₁ = 95 s, where t₁ is when that autologin started, 08:16:29, and t₂ when it exited, 08:18:04. Fault 2: setup-alpine leaves M = DEVDOPTS if DEVDOPTS is set and is not mdev, and M = mdev otherwise; Copal set none. libinput lists only devices with a udev record: N = L + T × B, where N is the devices it lists, L those added after udevd started (1, the SPICE tablet), B those present at boot (4), and T is 1 if udev-trigger replayed them, 0 if not. So N = 1 of 5; repaired, N = 5.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Both faults' parts, and what each hands the next",
+     "caption": "UML components, two levels in: the answers file, setup-alpine and the device manager feed libinput; inittab and init feed tty1.",
+     "parts": [
+      {
+       "id": "ans",
+       "label": "answers.txt",
+       "sub": "DEVDOPTS"
+      },
+      {
+       "id": "sa",
+       "label": "setup-alpine",
+       "sub": "lines 212 and 309"
+      },
+      {
+       "id": "dm",
+       "label": "device manager",
+       "sub": "mdev or udev"
+      },
+      {
+       "id": "li",
+       "label": "libinput",
+       "sub": "for Hyprland"
+      },
+      {
+       "id": "tab",
+       "label": "inittab",
+       "sub": "the tty0 line"
+      },
+      {
+       "id": "init",
+       "label": "init",
+       "sub": "busybox init"
+      },
+      {
+       "id": "tty1",
+       "label": "tty1",
+       "sub": "the autologin's"
+      }
+     ],
+     "links": [
+      {
+       "from": "ans",
+       "to": "sa",
+       "label": "DEVDOPTS"
+      },
+      {
+       "from": "sa",
+       "to": "dm",
+       "label": "setup-devd"
+      },
+      {
+       "from": "dm",
+       "to": "li",
+       "label": "records"
+      },
+      {
+       "from": "tab",
+       "to": "init",
+       "label": "lines"
+      },
+      {
+       "from": "init",
+       "to": "tty1",
+       "label": "two gettys"
+      }
+     ],
+     "formulas": [
+      [
+       "Δ = t₂ − t₁ = 95 s",
+       "stuck autologin: 08:16:29 to 08:18:04"
+      ],
+      [
+       "M = DEVDOPTS if set and not mdev, else mdev",
+       "the device manager setup-alpine leaves"
+      ],
+      [
+       "N = L + T × B",
+       "devices libinput lists; T = 1 if udev-trigger ran"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "One record, then five",
+     "caption": "UML sequence, the innermost level: with no udev-trigger only the late SPICE tablet got a record; after the repair, all five did.",
+     "lifelines": [
+      {
+       "id": "k",
+       "label": "kernel"
+      },
+      {
+       "id": "u",
+       "label": "udevd"
+      },
+      {
+       "id": "db",
+       "label": "udev database"
+      },
+      {
+       "id": "li",
+       "label": "libinput"
+      }
+     ],
+     "messages": [
+      {
+       "from": "k",
+       "to": "u",
+       "label": "boot devices: no one listening"
+      },
+      {
+       "from": "u",
+       "to": "db",
+       "label": "no udev-trigger: no replay"
+      },
+      {
+       "from": "k",
+       "to": "u",
+       "label": "08:18 add: SPICE tablet"
+      },
+      {
+       "from": "u",
+       "to": "db",
+       "label": "record: ID_INPUT_MOUSE=1"
+      },
+      {
+       "from": "li",
+       "to": "db",
+       "label": "keyboards and pointers?"
+      },
+      {
+       "from": "db",
+       "to": "li",
+       "label": "one: the SPICE tablet",
+       "reply": true
+      },
+      {
+       "from": "u",
+       "to": "k",
+       "label": "repaired: udev-trigger replays"
+      },
+      {
+       "from": "k",
+       "to": "u",
+       "label": "add, again: all five"
+      },
+      {
+       "from": "db",
+       "to": "li",
+       "label": "five, the keyboard too",
+       "reply": true
+      }
+     ],
+     "formulas": [
+      [
+       "N = 1 + 0 × 4 = 1",
+       "before: no udev-trigger, T = 0"
+      ],
+      [
+       "N = 1 + 1 × 4 = 5",
+       "after the repair: T = 1"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything here was read on the bench, first over the serial console and then in a terminal on the repaired desktop: the system log, /var/log/messages, for the boot of 1 December at 08:16; Hyprland's log in $XDG_RUNTIME_DIR/hypr/; the install log, /boot/copal.log; the file times of 30 November around 17:00; the kernel's list of input devices in /proc/bus/input/devices; udevadm info for each event device; and the runlevels. After the repair by hand and a reboot at 08:29 on 1 December, rc-update show, /etc/inittab, the boot to the desktop, udevadm info on the keyboard and hyprctl devices were read again, once.",
+  "table": {
+   "head": [
+    "What was read",
+    "Before the repair",
+    "After the repair",
+    "Section"
+   ],
+   "rows": [
+    [
+     "Desktop at boot",
+     "about 95 s late, with login: over it",
+     "Hyprland 6 s after the autologin (5 s countdown)",
+     "Abstract, VI"
+    ],
+    [
+     "Gettys on tty1",
+     "two: autologin 08:16:29, tty0 08:16:30",
+     "one; the tty0 line is #tty0::respawn:…",
+     "II.A, VI"
+    ],
+    [
+     "Device manager in sysinit",
+     "mdev and hwdrivers, linked 30 Nov 17:00:33",
+     "udev, udev-trigger, udev-settle",
+     "III.A, VI"
+    ],
+    [
+     "udevadm info /dev/input/event2",
+     "no ID_INPUT* properties",
+     "ID_INPUT=1, ID_INPUT_KEY=1, ID_INPUT_KEYBOARD=1",
+     "III.A, VI"
+    ],
+    [
+     "Input devices, kernel",
+     "5",
+     "5",
+     "III.A"
+    ],
+    [
+     "Input devices Hyprland lists",
+     "1: spice vdagent tablet",
+     "5: QEMU keyboard, power button, QEMU tablet and mouse, SPICE tablet",
+     "III.A, VI"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Input devices the desktop could use",
+    "caption": "Test data: the kernel had five input devices; on mdev libinput listed one, and after the repair Hyprland lists all five.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "kernel",
+      "value": 5,
+      "note": "/proc/bus/input/devices"
+     },
+     {
+      "label": "libinput, on mdev",
+      "value": 1,
+      "note": "spice vdagent tablet"
+     },
+     {
+      "label": "hyprctl, on udev",
+      "value": 5,
+      "note": "after the repair"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The boot of 08:16, after the autologin",
+    "caption": "Test data: seconds after the first autologin at 08:16:29, from the system log; the autologin that won began 96 seconds in.",
+    "unit": "s",
+    "bars": [
+     {
+      "label": "tty0 getty starts",
+      "value": 1,
+      "note": "08:16:30"
+     },
+     {
+      "label": "invalid password",
+      "value": 42,
+      "note": "08:17:11"
+     },
+     {
+      "label": "tty0 getty exits",
+      "value": 94,
+      "note": "08:18:03"
+     },
+     {
+      "label": "autologin exits",
+      "value": 95,
+      "note": "08:18:04"
+     },
+     {
+      "label": "autologin again",
+      "value": 96,
+      "note": "08:18:05"
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the input-device counts in the table above: five in the kernel's list, one in Hyprland's log on mdev, five in hyprctl devices after the repair. Fig. T2 is a replay of the system log of Section II.A, each time less 08:16:29, when the first autologin started. The report's own figures follow from it: the stuck autologin lived 95 s, the \"about 95 s\" of the Abstract, and the relation N = L + T × B of Pass 3, with L = 1 and B = 4, gives N = 1 on mdev with no udev-trigger (T = 0) and N = 5 with it (T = 1)."
+ },
+ "sections": [
+  {
+   "heading": "I. Introduction",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the user saw after the restart",
+     "caption": "The big picture: after a restart the console showed, the desktop came a minute and a half later, and it ignored the keyboard.",
+     "panels": [
+      {
+       "icon": "laptop",
+       "label": "Restart the guest"
+      },
+      {
+       "icon": "terminal",
+       "label": "The console, not the desktop"
+      },
+      {
+       "icon": "plug",
+       "label": "Log in on the serial console"
+      },
+      {
+       "icon": "clock",
+       "label": "Desktop 1.5 minutes later"
+      },
+      {
+       "icon": "cross",
+       "label": "Keys do nothing"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "How both faults were traced",
+     "caption": "UML activity, one level in: three logs and the file timestamps were read, then the installer was changed so neither fault comes back.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Two symptoms",
+       "kind": "start"
+      },
+      {
+       "id": "m",
+       "label": "Read the system log",
+       "kind": "action",
+       "sub": "/var/log/messages"
+      },
+      {
+       "id": "h",
+       "label": "Read Hyprland's log",
+       "kind": "action",
+       "sub": "$XDG_RUNTIME_DIR/hypr/"
+      },
+      {
+       "id": "c",
+       "label": "Read the install log",
+       "kind": "action",
+       "sub": "/boot/copal.log"
+      },
+      {
+       "id": "f",
+       "label": "Read file timestamps",
+       "kind": "action"
+      },
+      {
+       "id": "i",
+       "label": "Change the installer",
+       "kind": "action",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "e",
+       "label": "Neither fault comes back",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "m"
+      },
+      {
+       "from": "m",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Fault 1: two gettys on one screen",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two gettys on one screen",
+     "caption": "The big picture: a getty on tty0 is a second getty on tty1, and its login prompt held the desktop back until it timed out.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "init starts two gettys"
+      },
+      {
+       "icon": "terminal",
+       "label": "tty0 is tty1 at boot"
+      },
+      {
+       "icon": "document",
+       "label": "login: over the autologin"
+      },
+      {
+       "icon": "clock",
+       "label": "A 60 s timeout"
+      },
+      {
+       "icon": "check",
+       "label": "The autologin wins"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "Who starts what on tty1",
+     "caption": "UML components, two levels in: init reads its table and starts both gettys, and both reach tty1, the terminal in front.",
+     "parts": [
+      {
+       "id": "tab",
+       "label": "inittab",
+       "sub": "/etc/inittab"
+      },
+      {
+       "id": "init",
+       "label": "init",
+       "sub": "busybox init"
+      },
+      {
+       "id": "g1",
+       "label": "tty1 getty",
+       "sub": "copal-autologin"
+      },
+      {
+       "id": "g0",
+       "label": "tty0 getty",
+       "sub": "-L 0 tty0 vt100"
+      },
+      {
+       "id": "tty1",
+       "label": "tty1",
+       "sub": "in front at boot"
+      },
+      {
+       "id": "sess",
+       "label": "copal-session",
+       "sub": "starts Hyprland"
+      }
+     ],
+     "links": [
+      {
+       "from": "tab",
+       "to": "init",
+       "label": "lines"
+      },
+      {
+       "from": "init",
+       "to": "g1",
+       "label": "pid 3087"
+      },
+      {
+       "from": "init",
+       "to": "g0",
+       "label": "pid 3094"
+      },
+      {
+       "from": "g1",
+       "to": "tty1",
+       "label": "autologin"
+      },
+      {
+       "from": "g0",
+       "to": "tty1",
+       "label": "via tty0"
+      },
+      {
+       "from": "g1",
+       "to": "sess",
+       "label": "if it wins"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Evidence",
+   "after": "08:16:29 init: starting pid 3087",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "The boot of 08:16, line by line",
+     "caption": "UML sequence, the innermost level: the system log of the 08:16 boot, from the two gettys to the autologin that won.",
+     "lifelines": [
+      {
+       "id": "init",
+       "label": "init"
+      },
+      {
+       "id": "g1",
+       "label": "tty1 autologin"
+      },
+      {
+       "id": "g0",
+       "label": "tty0 getty"
+      },
+      {
+       "id": "user",
+       "label": "the user"
+      }
+     ],
+     "messages": [
+      {
+       "from": "init",
+       "to": "g1",
+       "label": "08:16:29 start, pid 3087"
+      },
+      {
+       "from": "init",
+       "to": "g0",
+       "label": "08:16:30 start, pid 3094"
+      },
+      {
+       "from": "g0",
+       "to": "user",
+       "label": "login: over the autologin"
+      },
+      {
+       "from": "user",
+       "to": "g0",
+       "label": "08:17:11 invalid password"
+      },
+      {
+       "from": "g0",
+       "to": "init",
+       "label": "08:18:03 exited",
+       "reply": true
+      },
+      {
+       "from": "g1",
+       "to": "init",
+       "label": "08:18:04 exited",
+       "reply": true
+      },
+      {
+       "from": "init",
+       "to": "g1",
+       "label": "08:18:05 start, pid 3261"
+      },
+      {
+       "from": "g1",
+       "to": "user",
+       "label": "the one Hyprland"
+      }
+     ],
+     "kicker": "Section II.A · UML sequence: the innermost level"
+    }
+   ]
+  },
+  {
+   "heading": "B. Mechanism",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "What tty1 went through",
+     "caption": "UML states, the innermost level: the autologin, the prompt over it, the timeout, the hang-up, and the restart that won.",
+     "states": [
+      {
+       "id": "auto",
+       "label": "Autologin on tty1",
+       "initial": true
+      },
+      {
+       "id": "prompt",
+       "label": "login: over it"
+      },
+      {
+       "id": "wait",
+       "label": "A login waits 60 s"
+      },
+      {
+       "id": "hup",
+       "label": "Hang-up ends both"
+      },
+      {
+       "id": "desk",
+       "label": "Autologin again: wins",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "auto",
+       "to": "prompt",
+       "label": "1 s"
+      },
+      {
+       "from": "prompt",
+       "to": "wait",
+       "label": "typed"
+      },
+      {
+       "from": "wait",
+       "to": "hup"
+      },
+      {
+       "from": "hup",
+       "to": "desk",
+       "label": "init"
+      }
+     ],
+     "kicker": "Section II.B · UML states: the innermost level"
+    }
+   ]
+  },
+  {
+   "heading": "C. Where the line came from",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Where the tty0 line came from",
+     "caption": "UML activity, one level in: the line has the shape Alpine writes for a tty0 console, and which getty came first decided each boot.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Alpine's installer",
+       "kind": "start"
+      },
+      {
+       "id": "a1",
+       "label": "A getty per console=",
+       "kind": "action",
+       "sub": "-L 0 <console> vt100"
+      },
+      {
+       "id": "a2",
+       "label": "This guest: console=tty0",
+       "kind": "action"
+      },
+      {
+       "id": "a3",
+       "label": "tty0 line in inittab",
+       "kind": "action",
+       "sub": "in the .bak of 29 Sep"
+      },
+      {
+       "id": "d",
+       "label": "Which getty is first?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Desktop on time",
+       "kind": "action"
+      },
+      {
+       "id": "late",
+       "label": "login: over it",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Intermittent until now",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "a2"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "autologin"
+      },
+      {
+       "from": "d",
+       "to": "late",
+       "label": "tty0"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "late",
+       "to": "e"
+      }
+     ],
+     "kicker": "Section II.C · UML activity: one level in"
+    }
+   ]
+  },
+  {
+   "heading": "D. Fix",
+   "after": "if grep -q '^tty0::' /etc/inittab; then",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The fix in configure_desktop_autostart",
+     "caption": "UML activity, one level in: after the tty1 line is rewritten, a tty0 line is commented out, and serial gettys are left alone.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Stage 4 or 17",
+       "kind": "start"
+      },
+      {
+       "id": "a1",
+       "label": "Rewrite the tty1 line",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "A tty0 line?",
+       "kind": "decision"
+      },
+      {
+       "id": "c",
+       "label": "Comment it out",
+       "kind": "action",
+       "sub": "#copal: …"
+      },
+      {
+       "id": "n",
+       "label": "Nothing to change",
+       "kind": "action"
+      },
+      {
+       "id": "k",
+       "label": "Serial gettys left alone",
+       "kind": "action",
+       "sub": "ttyAMA0, ttyS0"
+      },
+      {
+       "id": "e",
+       "label": "One getty on tty1",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "no"
+      },
+      {
+       "from": "c",
+       "to": "k"
+      },
+      {
+       "from": "n",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      }
+     ],
+     "kicker": "Section II.D · UML activity: one level in"
+    }
+   ]
+  },
+  {
+   "heading": "III. Fault 2: Hyprland without a keyboard",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Hyprland without a keyboard",
+     "caption": "The big picture: a re-run of stage 1 left the machine on mdev, so libinput found no keyboard and Hyprland took no keystrokes.",
+     "panels": [
+      {
+       "icon": "loop",
+       "label": "Stage 1 re-run"
+      },
+      {
+       "icon": "gear",
+       "label": "setup-alpine picks mdev"
+      },
+      {
+       "icon": "list",
+       "label": "No udev records"
+      },
+      {
+       "icon": "eye",
+       "label": "libinput sees one device"
+      },
+      {
+       "icon": "cross",
+       "label": "No keystrokes"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "The bench's device manager",
+     "caption": "UML states, the innermost level: from udev, to mdev after the stage 1 re-run, and back to udev by hand on 1 December.",
+     "states": [
+      {
+       "id": "u1",
+       "label": "udev",
+       "initial": true
+      },
+      {
+       "id": "m",
+       "label": "mdev in sysinit"
+      },
+      {
+       "id": "nt",
+       "label": "udevd runs, no trigger"
+      },
+      {
+       "id": "u2",
+       "label": "udev, with udev-trigger",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "u1",
+       "to": "m",
+       "label": "30 Nov"
+      },
+      {
+       "from": "m",
+       "to": "nt",
+       "label": "boot"
+      },
+      {
+       "from": "nt",
+       "to": "u2",
+       "label": "1 Dec"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Evidence",
+   "after": "But the kernel had five",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Five devices, one record",
+     "caption": "UML components, two levels in: of the kernel's five input devices, only the SPICE tablet had udev properties, and libinput listed only it.",
+     "parts": [
+      {
+       "id": "k",
+       "label": "kernel",
+       "sub": "5 input devices"
+      },
+      {
+       "id": "ev2",
+       "label": "event2, the keyboard",
+       "sub": "no ID_INPUT*"
+      },
+      {
+       "id": "ev4",
+       "label": "event4, SPICE tablet",
+       "sub": "ID_INPUT_MOUSE=1"
+      },
+      {
+       "id": "li",
+       "label": "libinput",
+       "sub": "1 device"
+      },
+      {
+       "id": "hy",
+       "label": "Hyprland",
+       "sub": "no keyboard"
+      }
+     ],
+     "links": [
+      {
+       "from": "k",
+       "to": "ev2",
+       "label": "node"
+      },
+      {
+       "from": "k",
+       "to": "ev4",
+       "label": "node"
+      },
+      {
+       "from": "ev4",
+       "to": "li",
+       "label": "record"
+      },
+      {
+       "from": "li",
+       "to": "hy",
+       "label": "tablet"
+      }
+     ],
+     "note": "sysinit held mdev and hwdrivers, linked 30 November 17:00:33",
+     "kicker": "Section III.A · UML components: two levels in"
+    }
+   ]
+  },
+  {
+   "heading": "B. What switched it",
+   "after": "(copal -U: the front door)",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "setup-alpine, step by step, at 17:00",
+     "caption": "UML activity, one level in: the file times of 30 November show setup-alpine running step by step, the device manager set to mdev at 17:00:33.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "copal -U, 17:00:23",
+       "kind": "start"
+      },
+      {
+       "id": "k",
+       "label": "setup-keymap",
+       "kind": "action",
+       "sub": "17:00:25"
+      },
+      {
+       "id": "h",
+       "label": "setup-hostname",
+       "kind": "action",
+       "sub": "17:00:26"
+      },
+      {
+       "id": "d",
+       "label": "setup-devd -C mdev",
+       "kind": "action",
+       "sub": "17:00:33"
+      },
+      {
+       "id": "i",
+       "label": "setup-interfaces",
+       "kind": "action",
+       "sub": "17:00:33"
+      },
+      {
+       "id": "t",
+       "label": "setup-timezone",
+       "kind": "action",
+       "sub": "17:00:37"
+      },
+      {
+       "id": "r",
+       "label": "setup-apkrepos",
+       "kind": "action",
+       "sub": "17:00:52"
+      },
+      {
+       "id": "e",
+       "label": "Left on mdev",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "k"
+      },
+      {
+       "from": "k",
+       "to": "h"
+      },
+      {
+       "from": "h",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "i"
+      },
+      {
+       "from": "i",
+       "to": "t"
+      },
+      {
+       "from": "t",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ],
+     "kicker": "Section III.B · UML activity: one level in"
+    }
+   ]
+  },
+  {
+   "heading": "C. Fix",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Two fixes, one device manager",
+     "caption": "UML components, two levels in: the answers file makes stage 1 end on udev, and ensure_udev repairs a machine switched before.",
+     "parts": [
+      {
+       "id": "ans",
+       "label": "answers.txt",
+       "sub": "DEVDOPTS=\"udev\""
+      },
+      {
+       "id": "sa",
+       "label": "setup-alpine",
+       "sub": "line 309"
+      },
+      {
+       "id": "eu",
+       "label": "ensure_udev",
+       "sub": "stages 4 and 17"
+      },
+      {
+       "id": "sd",
+       "label": "setup-devd udev"
+      },
+      {
+       "id": "dm",
+       "label": "udev in sysinit"
+      }
+     ],
+     "links": [
+      {
+       "from": "ans",
+       "to": "sa",
+       "label": "DEVDOPTS"
+      },
+      {
+       "from": "sa",
+       "to": "sd",
+       "label": "switches"
+      },
+      {
+       "from": "eu",
+       "to": "sd",
+       "label": "if udev is missing"
+      },
+      {
+       "from": "sd",
+       "to": "dm"
+      }
+     ],
+     "kicker": "Section III.C · UML components: two levels in"
+    }
+   ]
+  },
+  {
+   "heading": "D. A finding left for later",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A yes where the safe answer is No",
+     "caption": "The big picture: the auto mode answered yes where the safe answer is No, and the re-run reset six settings; that decision waits.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "Run setup-alpine again?"
+      },
+      {
+       "icon": "check",
+       "label": "Safe answer: No"
+      },
+      {
+       "icon": "robot",
+       "label": "--auto answered yes"
+      },
+      {
+       "icon": "gear",
+       "label": "Six settings reset"
+      },
+      {
+       "icon": "flag",
+       "label": "A decision for later"
+      }
+     ],
+     "kicker": "Section III.D · the big picture"
+    }
+   ]
+  },
+  {
+   "heading": "IV. udev and mdev, outside in",
+   "after": "**The application**: Hyprland, Xorg",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who needs udev's records",
+     "caption": "UML use cases, the outside: libinput, Mesa's loader, PipeWire and Xorg's hot-plug code all use udev's records through libudev.",
+     "system": "udev, through libudev",
+     "actors": [
+      {
+       "id": "mesa",
+       "label": "Mesa's loader",
+       "side": "left"
+      },
+      {
+       "id": "li",
+       "label": "libinput",
+       "side": "left"
+      },
+      {
+       "id": "pw",
+       "label": "PipeWire",
+       "side": "right"
+      },
+      {
+       "id": "xorg",
+       "label": "Xorg hot-plug",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "enum",
+       "label": "Enumerate devices"
+      },
+      {
+       "id": "hot",
+       "label": "Receive hot-plug events"
+      },
+      {
+       "id": "props",
+       "label": "Read ID_INPUT, the seat"
+      }
+     ],
+     "links": [
+      [
+       "mesa",
+       "enum"
+      ],
+      [
+       "li",
+       "enum"
+      ],
+      [
+       "li",
+       "props"
+      ],
+      [
+       "pw",
+       "hot"
+      ],
+      [
+       "xorg",
+       "hot"
+      ]
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "From the application to the kernel",
+     "caption": "UML components, two levels in: from what the user touches inward: the application, libinput, libudev, the device manager and the kernel.",
+     "parts": [
+      {
+       "id": "app",
+       "label": "the application",
+       "sub": "Hyprland, a game"
+      },
+      {
+       "id": "li",
+       "label": "libinput",
+       "sub": "seat0's keyboards"
+      },
+      {
+       "id": "lu",
+       "label": "libudev",
+       "sub": "hot-plug events"
+      },
+      {
+       "id": "db",
+       "label": "udev database",
+       "sub": "/run/udev/data"
+      },
+      {
+       "id": "dm",
+       "label": "device manager",
+       "sub": "/dev nodes, modules"
+      },
+      {
+       "id": "k",
+       "label": "kernel",
+       "sub": "devtmpfs, uevents"
+      }
+     ],
+     "links": [
+      {
+       "from": "app",
+       "to": "li",
+       "label": "asks"
+      },
+      {
+       "from": "li",
+       "to": "lu",
+       "label": "uses"
+      },
+      {
+       "from": "lu",
+       "to": "db",
+       "label": "reads"
+      },
+      {
+       "from": "dm",
+       "to": "db",
+       "label": "writes"
+      },
+      {
+       "from": "k",
+       "to": "dm",
+       "label": "uevents"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Making video faster on the guest",
+   "after": "| Item | Value |",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Every pixel's road on the guest",
+     "caption": "UML components, two levels in: mpv decodes on the CPU, and every pixel goes through virgl, then ANGLE, then Metal, then UTM's window.",
+     "parts": [
+      {
+       "id": "mpv",
+       "label": "mpv",
+       "sub": "CPU decode"
+      },
+      {
+       "id": "virgl",
+       "label": "virgl",
+       "sub": "GLES 3.0"
+      },
+      {
+       "id": "angle",
+       "label": "ANGLE",
+       "sub": "on Metal"
+      },
+      {
+       "id": "metal",
+       "label": "Metal",
+       "sub": "the M1's GPU"
+      },
+      {
+       "id": "utm",
+       "label": "UTM's window",
+       "sub": "1280×800 @ 75 Hz"
+      }
+     ],
+     "links": [
+      {
+       "from": "mpv",
+       "to": "virgl",
+       "label": "vo=gpu"
+      },
+      {
+       "from": "virgl",
+       "to": "angle"
+      },
+      {
+       "from": "angle",
+       "to": "metal"
+      },
+      {
+       "from": "metal",
+       "to": "utm"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Seven optimizations, in order of value",
+     "caption": "UML activity, one level in: the seven optimizations, in order of value for the effort, from the installer's virgl build to watching for Venus.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "After the repair",
+       "kind": "start"
+      },
+      {
+       "id": "o1",
+       "label": "Installer's virgl build",
+       "kind": "action"
+      },
+      {
+       "id": "o2",
+       "label": "Decode on CPU, draw on GPU",
+       "kind": "action"
+      },
+      {
+       "id": "o3",
+       "label": "Codecs the CPU affords",
+       "kind": "action"
+      },
+      {
+       "id": "o4",
+       "label": "6 vCPUs for the guest",
+       "kind": "action"
+      },
+      {
+       "id": "o5",
+       "label": "Less blur on a VM",
+       "kind": "action"
+      },
+      {
+       "id": "o6",
+       "label": "Mind the resolution",
+       "kind": "action"
+      },
+      {
+       "id": "o7",
+       "label": "Watch for Venus",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Smoother video",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "o1"
+      },
+      {
+       "from": "o1",
+       "to": "o2"
+      },
+      {
+       "from": "o2",
+       "to": "o3"
+      },
+      {
+       "from": "o3",
+       "to": "o4"
+      },
+      {
+       "from": "o4",
+       "to": "o5"
+      },
+      {
+       "from": "o5",
+       "to": "o6"
+      },
+      {
+       "from": "o6",
+       "to": "o7"
+      },
+      {
+       "from": "o7",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Verification",
+   "after": "| Check | Result |",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What was checked after the reboot",
+     "caption": "The big picture: after the repair and a reboot on 1 December, udev, the stray line, the desktop's start and the keyboard all checked out.",
+     "panels": [
+      {
+       "icon": "gear",
+       "label": "udev in sysinit"
+      },
+      {
+       "icon": "document",
+       "label": "tty0 line commented out"
+      },
+      {
+       "icon": "clock",
+       "label": "Hyprland 6 s after autologin"
+      },
+      {
+       "icon": "check",
+       "label": "The keyboard has its record"
+      },
+      {
+       "icon": "terminal",
+       "label": "Report finished on the desktop"
+      }
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "From broken to checked, and what is left",
+     "caption": "UML states, the innermost level: repaired by hand and checked after a reboot; the installer's own path for both fixes is not yet run.",
+     "states": [
+      {
+       "id": "broken",
+       "label": "mdev and a tty0 getty",
+       "initial": true
+      },
+      {
+       "id": "hand",
+       "label": "Repaired by hand"
+      },
+      {
+       "id": "checked",
+       "label": "Checked at 08:29"
+      },
+      {
+       "id": "inst",
+       "label": "Installer path run",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "broken",
+       "to": "hand",
+       "label": "repair"
+      },
+      {
+       "from": "hand",
+       "to": "checked",
+       "label": "reboot"
+      },
+      {
+       "from": "checked",
+       "to": "inst",
+       "label": "not yet"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Conclusion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Neither fault was in the graphics",
+     "caption": "The big picture: one fault came from a line Alpine left, the other from a re-run stage; both are now handled where they arise.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "A line Alpine left"
+      },
+      {
+       "icon": "loop",
+       "label": "A stage that re-ran setup"
+      },
+      {
+       "icon": "wrench",
+       "label": "Handled where they arise"
+      },
+      {
+       "icon": "gpu",
+       "label": "Drawn on the Mac's GPU"
+      },
+      {
+       "icon": "check",
+       "label": "No lag, and a keyboard"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Where each fault is handled now",
+     "caption": "UML use cases, the outside: stage 1 states the device manager, and both desktop stages remove the stray getty and ensure udev.",
+     "system": "Copal's installer",
+     "actors": [
+      {
+       "id": "s1",
+       "label": "stage 1",
+       "side": "left"
+      },
+      {
+       "id": "s4",
+       "label": "stage 4, X11",
+       "side": "left"
+      },
+      {
+       "id": "s17",
+       "label": "stage 17, Hyprland",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "dm",
+       "label": "State the device manager"
+      },
+      {
+       "id": "tty0",
+       "label": "Comment out the tty0 line"
+      },
+      {
+       "id": "eu",
+       "label": "Ensure udev"
+      }
+     ],
+     "links": [
+      [
+       "s1",
+       "dm"
+      ],
+      [
+       "s4",
+       "tty0"
+      ],
+      [
+       "s4",
+       "eu"
+      ],
+      [
+       "s17",
+       "tty0"
+      ],
+      [
+       "s17",
+       "eu"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [],
+ "bridges": [
+  {
+   "after": "That is `setup-alpine` running, step by step",
+   "done": "the file times: setup-alpine ran again",
+   "next": "why it leaves a machine on mdev",
+   "icon": "gear"
+  },
+  {
+   "after": "It always starts with mdev, because mdev is inside busybox",
+   "done": "mdev, unless the answers name another",
+   "next": "why udev recorded only one device",
+   "icon": "search"
+  },
+  {
+   "after": "**The kernel** announces every device twice",
+   "done": "four layers, from the application inward",
+   "next": "the device managers Alpine offers",
+   "icon": "list"
+  },
+  {
+   "after": "**Is there a single direction? No",
+   "done": "why Alpine's default is mdev",
+   "next": "Copal's direction, stated once",
+   "icon": "flag"
+  },
+  {
+   "after": "this report was finished from a terminal on the desktop",
+   "done": "what was checked after the reboot",
+   "next": "what has not been run yet",
+   "icon": "check"
+  }
+ ],
+ "update": "The installer changes that this report left uncommitted went into Copal the same day, at 11:13 on 1 December, in the commit \"virgl in the installer; a UTM guest that boots straight to a working desktop\" (8a49d65), together with this report and *Putting virgl Into the Installer*. Its message tells of a third effect of the stage 1 re-run that this report does not: it renamed the guest back to the name its September card gave it, the name of the i7 on the LAN, and setup_answers now keeps the hostname of a machine already set up. It also says that stage 17 then built the virgl Mesa on the bench, the first optimization of Section V; no later report says whether rc-update show and /etc/inittab were checked again after that run, as Section VI asks. As of 8 December, the question of Section III.D, whether --auto should keep the default No of a yes-or-no question, is not in Copal's backlog."
+}

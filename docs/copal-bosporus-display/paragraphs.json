@@ -1,0 +1,1010 @@
+[
+ {
+  "after": "Copal Linux on bosporus, a Super Micro X8DT3 dual-Xeon server",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One server, one session",
+    "caption": "bosporus, whose only display is the BMC's Matrox, worked on at its monitor and from two ssh terminals.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "bosporus, X8DT3"
+     },
+     {
+      "icon": "gpu",
+      "label": "Matrox G200eW only"
+     },
+     {
+      "icon": "people",
+      "label": "Author and assistant"
+     },
+     {
+      "icon": "document",
+      "label": "After two reports"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On bosporus the Copal desktop was, in the author's words",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Cause and cure",
+    "caption": "Hyprland judges by the driver's name, commits a frame still being drawn, and a 30-line library restores the order.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Judged by driver name"
+     },
+     {
+      "icon": "cpu",
+      "label": "Frame still drawing"
+     },
+     {
+      "icon": "wrench",
+      "label": "A 30-line library"
+     },
+     {
+      "icon": "check",
+      "label": "Order restored"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Same load, same speed",
+    "caption": "Under the fleet's load: 35 frames a second stock, 34 and 35 with the fix.",
+    "unit": "FPS",
+    "bars": [
+     {
+      "label": "Stock",
+      "value": 35
+     },
+     {
+      "label": "Fix,\n14:35",
+      "value": 34
+     },
+     {
+      "label": "Fix,\n14:36",
+      "value": 35
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Three helpers make a log read like a notebook",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A log like a notebook",
+    "caption": "step names the question, why says what the command seeks, run prints the command and its output.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "step: the question"
+     },
+     {
+      "icon": "target",
+      "label": "why: what it seeks"
+     },
+     {
+      "icon": "terminal",
+      "label": "run: command, output"
+     },
+     {
+      "icon": "key",
+      "label": "doas once, same log"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Six scripts in the lab kit",
+    "caption": "The scripts in ~/copal-lab: probe, typing, the fix, the disks, the glass and the diagnostic boot.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "01 probe, 02 typing"
+     },
+     {
+      "icon": "wrench",
+      "label": "03 the fix"
+     },
+     {
+      "icon": "disk",
+      "label": "04 the disks"
+     },
+     {
+      "icon": "camera",
+      "label": "05 glass, 06 boot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The author pasted several commands at once into the",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Pasted commands, eaten",
+    "caption": "A rating prompt took a pasted command as its answer, so the fix never ran; now prompts drop pasted input.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Several lines pasted"
+     },
+     {
+      "icon": "list",
+      "label": "Prompt takes one"
+     },
+     {
+      "icon": "cross",
+      "label": "The fix never ran"
+     },
+     {
+      "icon": "check",
+      "label": "Now one at a time"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Hyprland's own lines stop at start-up",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Log lines, by message",
+    "caption": "The counted log: four messages repeat about 29,600 times or more, while refused commits number 19.",
+    "unit": "lines",
+    "bars": [
+     {
+      "label": "EGL\nquery",
+      "value": 59290
+     },
+     {
+      "label": "No\nrenderer",
+      "value": 29644
+     },
+     {
+      "label": "initMgpu",
+      "value": 29643
+     },
+     {
+      "label": "applyCommit",
+      "value": 29641
+     },
+     {
+      "label": "Resource\nbusy",
+      "value": 19
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "A frame counter, free",
+    "caption": "One applyCommit line a frame makes a frame counter; 20 refusals are too rare to be the fault.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "One line a commit"
+     },
+     {
+      "icon": "chart",
+      "label": "Counts the frames"
+     },
+     {
+      "icon": "cross",
+      "label": "Refusals: too rare"
+     },
+     {
+      "icon": "search",
+      "label": "No Renderer line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "There is no `EGL_ANDROID_native_fence_sync`, so",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The branch that runs",
+    "caption": "No native fence sync, so the implicit branch runs and calls glFlush, a symbol a preload can replace.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No native fence sync"
+     },
+     {
+      "icon": "gear",
+      "label": "The implicit branch"
+     },
+     {
+      "icon": "lightning",
+      "label": "glFlush, not glFinish"
+     },
+     {
+      "icon": "plug",
+      "label": "Through the PLT"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Upstream: Hyprland main's `GLRenderer.cpp` now reads",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Fixed upstream, not here",
+    "caption": "Upstream now tests the GL renderer, merged 27 September, first in 0.57.0; Alpine 3.24 ships 0.54.3.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Tests GL_RENDERER"
+     },
+     {
+      "icon": "check",
+      "label": "Merged 27 September"
+     },
+     {
+      "icon": "box",
+      "label": "First in 0.57.0"
+     },
+     {
+      "icon": "cross",
+      "label": "Alpine: 0.54.3"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The bench's recording fits the same mechanism.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The bench, explained",
+    "caption": "The bench's two pictures, about 100 milliseconds apart, are three frames; virgl cured it by removing llvmpipe.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Bench: two pictures"
+     },
+     {
+      "icon": "clock",
+      "label": "About 100 ms apart"
+     },
+     {
+      "icon": "loop",
+      "label": "Three frames at 31"
+     },
+     {
+      "icon": "check",
+      "label": "virgl removed llvmpipe"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`grim` showed nothing wrong at any point",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why grim looks clean",
+    "caption": "grim renders a fresh frame and reads it back, which waits for the drawing, so it never shows the fault.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "grim asks Hyprland"
+     },
+     {
+      "icon": "gear",
+      "label": "A fresh frame"
+     },
+     {
+      "icon": "clock",
+      "label": "Waits for drawing"
+     },
+     {
+      "icon": "check",
+      "label": "Always whole"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "dlsym(RTLD_NEXT, \"glFinish\")",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A glFlush that finishes",
+    "caption": "The library's glFlush finds the real glFinish once and calls it, so each frame is done before the commit.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "Our glFlush()"
+     },
+     {
+      "icon": "search",
+      "label": "Find real glFinish"
+     },
+     {
+      "icon": "clock",
+      "label": "Call it: wait"
+     },
+     {
+      "icon": "check",
+      "label": "Frame done first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "-> 24 llvmpipe threads in Hyprland",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "In Hyprland alone",
+    "caption": "After the restart the library is loaded in Hyprland, beside its 24 llvmpipe threads, and in none of its children.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Loaded in Hyprland"
+     },
+     {
+      "icon": "cpu",
+      "label": "24 llvmpipe threads"
+     },
+     {
+      "icon": "cross",
+      "label": "Not in its children"
+     },
+     {
+      "icon": "clock",
+      "label": "Back in 7 s"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "asks `glGetString(GL_RENDERER)` once per context and thread.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the library decides",
+    "caption": "It asks the GL renderer, finishes only on a software one, and keeps itself in Hyprland alone.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Ask GL_RENDERER"
+     },
+     {
+      "icon": "cpu",
+      "label": "Software: glFinish"
+     },
+     {
+      "icon": "gpu",
+      "label": "Real GPU: unchanged"
+     },
+     {
+      "icon": "lock",
+      "label": "Hyprland only"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "When it is built",
+    "caption": "Built below Hyprland 0.57 where no card has 3D, with gcc borrowed and removed, and lint keeping two copies alike.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Below 0.57"
+     },
+     {
+      "icon": "cross",
+      "label": "No card with 3D"
+     },
+     {
+      "icon": "wrench",
+      "label": "gcc borrowed, removed"
+     },
+     {
+      "icon": "list",
+      "label": "make lint compares"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "== same, no glfinish",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A spy proves it",
+    "caption": "A spy library saw glFinish with the fix and glFlush without; Hyprland drops the preload, a launcher keeps it.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "A spy library"
+     },
+     {
+      "icon": "check",
+      "label": "With it: glFinish"
+     },
+     {
+      "icon": "cross",
+      "label": "Without: glFlush"
+     },
+     {
+      "icon": "gear",
+      "label": "Launcher keeps it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "After the 14:24 run:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "In the author's words",
+    "caption": "Looks fixed at 14:24, might be perfect at 14:26; a rating of 3 read as the scale misread.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "14:24: looks fixed"
+     },
+     {
+      "icon": "star",
+      "label": "14:26: might be perfect"
+     },
+     {
+      "icon": "scale",
+      "label": "A 3: scale misread"
+     },
+     {
+      "icon": "list",
+      "label": "Scale spelled out"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "under the fleet's load (14:35, 14:36), the fix runs",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Order, not speed",
+    "caption": "Under the same load the speed is the same; the 74 and 20 FPS runs were a gap in jobs and a stall.",
+    "panels": [
+     {
+      "icon": "scale",
+      "label": "Same load, same speed"
+     },
+     {
+      "icon": "flag",
+      "label": "74 FPS: a gap"
+     },
+     {
+      "icon": "clock",
+      "label": "20 FPS: one stall"
+     },
+     {
+      "icon": "check",
+      "label": "Load now recorded"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Commits track the typing",
+    "caption": "Frames committed a second, stock and with the fix, against 20 characters a second of typing.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Typing,\ncharacters",
+      "value": 20
+     },
+     {
+      "label": "13:58 stock,\nframes",
+      "value": 18.4
+     },
+     {
+      "label": "14:35 fix,\nframes",
+      "value": 18.3
+     },
+     {
+      "label": "14:36 fix,\nframes",
+      "value": 18.4
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "grep -i mga /proc/iomem",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Refused by the kernel",
+    "caption": "The map failed with Errno 22: the kernel is built with strict devmem, and mgag200 holds the VRAM.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "Map the VRAM"
+     },
+     {
+      "icon": "cross",
+      "label": "Errno 22"
+     },
+     {
+      "icon": "document",
+      "label": "Strict devmem"
+     },
+     {
+      "icon": "lock",
+      "label": "VRAM held busy"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`06-diag-boot.sh remove` restores",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A boot of its own",
+    "caption": "iomem=relaxed lifts the block for one boot, so at the author's request it gets a separate entry.",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Driver holds VRAM"
+     },
+     {
+      "icon": "key",
+      "label": "iomem=relaxed"
+     },
+     {
+      "icon": "flag",
+      "label": "One boot only"
+     },
+     {
+      "icon": "list",
+      "label": "A separate entry"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`06-diag-boot.sh add` copies the first entry",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "add, once, remove",
+    "caption": "add copies the entry, once sets the next boot without GRUB's own one-shot, and remove restores grub.cfg.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "add: a copy"
+     },
+     {
+      "icon": "flag",
+      "label": "once: next boot"
+     },
+     {
+      "icon": "cross",
+      "label": "No loadenv"
+     },
+     {
+      "icon": "check",
+      "label": "remove: byte for byte"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "| fix | 361 |",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Fix, stock, fix again",
+    "caption": "The A/B records with the fix, takes it out, records stock, and puts it back, restarting the desktop each time.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Record with fix"
+     },
+     {
+      "icon": "loop",
+      "label": "Out, restart"
+     },
+     {
+      "icon": "camera",
+      "label": "Record stock"
+     },
+     {
+      "icon": "wrench",
+      "label": "Fix back in"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Backward steps on the glass",
+    "caption": "No backward step with the fix; 44 stock, 38 of them exactly two characters.",
+    "unit": "steps",
+    "bars": [
+     {
+      "label": "Fix",
+      "value": 0,
+      "note": "361 frames"
+     },
+     {
+      "label": "Stock",
+      "value": 44,
+      "note": "379 frames"
+     },
+     {
+      "label": "Stock, two\ncharacters",
+      "value": 38
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The author, watching the stock half:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the eye saw",
+    "caption": "Watching stock, the author saw it jump about a word; the figures are in the post-mortem.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Watching stock"
+     },
+     {
+      "icon": "loop",
+      "label": "Jumps about a word"
+     },
+     {
+      "icon": "chart",
+      "label": "44 backward steps"
+     },
+     {
+      "icon": "document",
+      "label": "In the post-mortem"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "every one of the nine says",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One filesystem, twelve devices",
+    "caption": "The same UUID on nine whole drives, btrfs magic at 64 KiB, no ZFS label, and a size of exactly twelve drives.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Same UUID on nine"
+     },
+     {
+      "icon": "pin",
+      "label": "Magic at 64 KiB"
+     },
+     {
+      "icon": "cross",
+      "label": "No ZFS label"
+     },
+     {
+      "icon": "scale",
+      "label": "Size of twelve drives"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "UDMA CRC errors",
+    "caption": "Two drives have CRC counts, 150 and 71; the other seven have none.",
+    "unit": "errors",
+    "bars": [
+     {
+      "label": "One\nWD80EDAZ",
+      "value": 150
+     },
+     {
+      "label": "ST8000DM004",
+      "value": 71
+     },
+     {
+      "label": "The other\nseven",
+      "value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "SMART passes on all nine",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Good platters, suspect wires",
+    "caption": "SMART passes on all nine with no bad sectors; the CRC counts point at a cable or the backplane.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "SMART passes"
+     },
+     {
+      "icon": "disk",
+      "label": "No bad sectors"
+     },
+     {
+      "icon": "plug",
+      "label": "Cable or backplane"
+     },
+     {
+      "icon": "lock",
+      "label": "Serials in the log"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "from 7,464 s after boot, target",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Stopped, reset, removed",
+    "caption": "From 7,464 seconds after boot the drive stopped finishing commands, and at 7,854 seconds it was removed.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "7,464 s: stops"
+     },
+     {
+      "icon": "loop",
+      "label": "Aborts and resets"
+     },
+     {
+      "icon": "cross",
+      "label": "7,854 s: removed"
+     },
+     {
+      "icon": "search",
+      "label": "Two still unknown"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "cat /sys/class/sas_phy/phy-2:6/negotiated_linkrate",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Port or connector",
+    "caption": "A port number is only the order found; the PHY is the connector, read from sysfs after the 15:16 boot.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Port: order found"
+     },
+     {
+      "icon": "plug",
+      "label": "PHY: the connector"
+     },
+     {
+      "icon": "search",
+      "label": "Read from sysfs"
+     },
+     {
+      "icon": "flag",
+      "label": "After the 15:16 boot"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "all eight ports exist again, but port 2:5",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Linked, but no disk",
+    "caption": "PHY 6 links but never gets as far as a disk; moving the drive would tell a bad connector from a bad drive.",
+    "panels": [
+     {
+      "icon": "plug",
+      "label": "PHY 6 linked"
+     },
+     {
+      "icon": "cross",
+      "label": "No disk under it"
+     },
+     {
+      "icon": "key",
+      "label": "Address ends 06"
+     },
+     {
+      "icon": "wrench",
+      "label": "Move it to tell"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Negotiated link rate",
+    "caption": "PHY 6 linked at 3.0 Gbit, where every other PHY reached 6.0.",
+    "unit": "Gbit",
+    "bars": [
+     {
+      "label": "PHY 6",
+      "value": 3.0
+     },
+     {
+      "label": "Every\nother PHY",
+      "value": 6.0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "If any metadata chunk is lost, the filesystem",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Metadata decides",
+    "caption": "If any metadata chunk is lost, btrfs does not mount at all, not even degraded.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "A metadata chunk lost"
+     },
+     {
+      "icon": "cross",
+      "label": "No mount at all"
+     },
+     {
+      "icon": "lock",
+      "label": "Not even degraded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "It reads each superblock by hand",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read without mounting",
+    "caption": "07-btrfs.sh reads the superblocks by hand, runs btrfs filesystem show, and counts each chunk from the chunk tree.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Superblocks by hand"
+     },
+     {
+      "icon": "list",
+      "label": "filesystem show"
+     },
+     {
+      "icon": "search",
+      "label": "The chunk tree"
+     },
+     {
+      "icon": "check",
+      "label": "Whole, degraded, lost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The verdict, and how to mount at boot",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Then mount, safely",
+    "caption": "The verdict comes from the log: mount read only first, then an fstab entry with nofail.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Verdict from the log"
+     },
+     {
+      "icon": "lock",
+      "label": "Read only first"
+     },
+     {
+      "icon": "list",
+      "label": "fstab with nofail"
+     },
+     {
+      "icon": "power",
+      "label": "Boot never stopped"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Then, after the desktop restarts,",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The installer's fix, checked",
+    "caption": "After the installer's stage 17 and the revert, copal glfinish should say Hyprland has it loaded.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "copal -U, stage 17"
+     },
+     {
+      "icon": "cross",
+      "label": "Lab block removed"
+     },
+     {
+      "icon": "loop",
+      "label": "Desktop restarts"
+     },
+     {
+      "icon": "check",
+      "label": "Has it loaded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "On any other Copal machine:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Any other machine",
+    "caption": "On any other Copal machine, copal glfinish says whether it applies.",
+    "panels": [
+     {
+      "icon": "computer",
+      "label": "Any Copal machine"
+     },
+     {
+      "icon": "terminal",
+      "label": "copal glfinish"
+     },
+     {
+      "icon": "check",
+      "label": "Says if it applies"
+     }
+    ]
+   }
+  ]
+ }
+]

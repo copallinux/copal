@@ -1,0 +1,2273 @@
+{
+ "name": "copal-fleet",
+ "category": "copal",
+ "series_title": "One Console for a Room of Machines",
+ "one_line": "What Timbuktu, Veyon, FOG, Xen Orchestra and BOINC each got right about running a room of machines, and the wall-and-seat console a Copal fleet takes from them.",
+ "prereqs": [
+  "copal-lab",
+  "copal-integration"
+ ],
+ "keywords": [
+  "fleet console",
+  "Timbuktu",
+  "Veyon",
+  "Xen Orchestra",
+  "Raspberry Pi",
+  "scenes",
+  "degradation test",
+  "warden election"
+ ],
+ "tldr": "A fleet console has two audiences with opposite needs, the operator who sees every machine and the technician inside one, so Copal Fleet is one object model with two views, the wall and the seat, one keystroke apart. Its degradation checklist ran 18 passed, 1 failed, 1 not performed; the failure, a warden election nothing computed, was written the same day, and the re-run read 20 passed, 0 failed, 2 not performed.",
+ "question": "What did Timbuktu, Veyon and Xen Orchestra each get right, and what interface should a Copal fleet have for one person running a museum's eight Raspberry Pis?",
+ "summary": "A museum wants eight Raspberry Pis, Zero 2 W or Pi 3 class with 512 MB to 1 GB, switched on each morning, given a different task each day, watched, reset between visitors and switched off at night, from one console, by one person who is not a systems administrator. Four families of software each solve part of that: Timbuktu owns the session, Veyon and Epoptes the room, FOG the fleet's software state, and Xen Orchestra the object model; BOINC adds the superhost and the screen saver. None is adopted whole: Veyon is Debian software with a Qt or GTK client, and Copal is Alpine with musl; FOG's disk image is two orders of magnitude too heavy for a reset between visitors. The design is one object model with two views: the wall, every node as a live thumbnail, and the seat, one node full size with its dashboard, with Esc always back to the wall. Control on a selection is refused; Notify on the whole fleet is the morning's primitive; the scene, the one part with no prior art, is built smallest, as five YAML files. A Raspberry Pi cannot be woken by Wake-on-LAN, and the console must show machines it does not manage. No measurement was taken for the design: every time in the morning walkthrough is an estimate. The one thing performed is the degradation checklist, on one workstation against a fixture fleet of eight: 18 passed, 1 failed, 1 not performed. The failure: nothing computed the warden election, so a node never changed its role. The election was written the same day, and the re-run read 20 passed, 0 failed, 2 not performed. None of milestone 4 has run on a Raspberry Pi.",
+ "passes": [
+  {
+   "text": "A museum has eight small computers that show things to visitors. Every morning someone wakes them, every day they put on a different show, between visitors they are tidied up, and every night they go to sleep. One person looks after all of them from one screen. Sometimes that person wants to see all eight at once, like a wall of little windows. Sometimes they need to step inside just one, to fix it. This report looked at older programs, each good at one part of the job, and took the best idea from each. The new console has a wall to watch them all and a seat to sit inside one, and one key always brings you back to the wall. One surprise: these little computers cannot be woken from far away, so sometimes a person must switch one on by hand.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The museum day",
+     "caption": "The big picture: eight small computers woken each morning, given a new show each day, tidied between visitors, and put to sleep at night.",
+     "panels": [
+      {
+       "icon": "sun",
+       "label": "Wake them each morning"
+      },
+      {
+       "icon": "film",
+       "label": "A new show each day"
+      },
+      {
+       "icon": "eye",
+       "label": "Watch them all day"
+      },
+      {
+       "icon": "loop",
+       "label": "Tidy up between visitors"
+      },
+      {
+       "icon": "power",
+       "label": "Sleep at night"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "A wall and a seat",
+     "caption": "A second picture: a wall to watch all eight, a seat to sit inside one, and one key that always brings you back.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "The wall: see all eight"
+      },
+      {
+       "icon": "person",
+       "label": "The seat: inside one"
+      },
+      {
+       "icon": "key",
+       "label": "One key back to the wall"
+      },
+      {
+       "icon": "plug",
+       "label": "Some need a hand to wake"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The operator is one person, not a systems administrator, who arrives at 08:30 for a gallery that opens at 10:00. Four families of software were read against that day. Timbuktu, a remote-control product, owns the session: control, observe, exchange, send, chat, install. Veyon and Epoptes, classroom managers, own the room: a wall of thumbnails, lock, broadcast, power. FOG, an imaging system, owns the software state, and its unit is a whole disk image. Xen Orchestra owns the object model: a pool, filters with a count, bulk actions. None is adopted whole, but their ideas are. The console has two views of one model: the wall, every machine at once, and the seat, one machine with its dashboard. A scene, one press, sets what the whole room runs; each tile shows its checklist filling in, or says plainly that a machine needs a human.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the fleet console, and for what",
+     "caption": "UML use cases, the outside: the operator, the technician, the nodes and the warden, and what each uses the console for.",
+     "system": "Copal Fleet console",
+     "actors": [
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "left"
+      },
+      {
+       "id": "tech",
+       "label": "the technician",
+       "side": "left"
+      },
+      {
+       "id": "nodes",
+       "label": "the nodes",
+       "side": "right"
+      },
+      {
+       "id": "warden",
+       "label": "the warden",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "wall",
+       "label": "Watch the wall"
+      },
+      {
+       "id": "scene",
+       "label": "Apply a scene"
+      },
+      {
+       "id": "seat",
+       "label": "Control one node"
+      },
+      {
+       "id": "announce",
+       "label": "Announce, show a certificate"
+      },
+      {
+       "id": "logs",
+       "label": "Collect the logs"
+      }
+     ],
+     "links": [
+      [
+       "op",
+       "wall"
+      ],
+      [
+       "op",
+       "scene"
+      ],
+      [
+       "tech",
+       "seat"
+      ],
+      [
+       "nodes",
+       "announce"
+      ],
+      [
+       "warden",
+       "logs"
+      ]
+     ],
+     "note": "The operator and the technician are the same person, minutes apart."
+    },
+    {
+     "kind": "activity",
+     "title": "The morning, from arrival to open",
+     "caption": "UML activity, one level in: one press wakes the room; node 06 is restored at its port, and node 07 needs a human.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "08:30 arrival",
+       "kind": "start"
+      },
+      {
+       "id": "w",
+       "label": "S, then wake",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "How to wake it?",
+       "kind": "decision"
+      },
+      {
+       "id": "usb",
+       "label": "Cut and restore USB",
+       "kind": "action",
+       "sub": "node 06"
+      },
+      {
+       "id": "h",
+       "label": "Tile: needs a human",
+       "kind": "action",
+       "sub": "node 07"
+      },
+      {
+       "id": "c",
+       "label": "Checklist fills",
+       "kind": "action"
+      },
+      {
+       "id": "n",
+       "label": "Notify: all up",
+       "kind": "action",
+       "sub": "08:41"
+      },
+      {
+       "id": "show",
+       "label": "S, then show",
+       "kind": "action",
+       "sub": "today's job"
+      },
+      {
+       "id": "e",
+       "label": "09:58 open",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "w"
+      },
+      {
+       "from": "w",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "up"
+      },
+      {
+       "from": "d",
+       "to": "usb",
+       "label": "switched"
+      },
+      {
+       "from": "d",
+       "to": "h",
+       "label": "plain"
+      },
+      {
+       "from": "usb",
+       "to": "c"
+      },
+      {
+       "from": "h",
+       "to": "c",
+       "label": "by hand"
+      },
+      {
+       "from": "c",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "show"
+      },
+      {
+       "from": "show",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Each node's copal-fleet-agent announces it in a beacon every 240 seconds; the beacon fills a list, and a certificate decides. The warden runs nats-server, the bus, and keeps the logs. Every verb, over ssh or the bus, runs through copal-fleet-exec, the forced command, so the bus cannot allow what ssh refuses. Of N = 8 nodes, one is under VNC control and N − 1 = 7 cost only a screenshot. A command with id c runs only if c is not in S and t ≤ e, where S is the node's seen-list on disk, t the time now and e the command's expiry; then c joins S. The warden is W = arg max of score(n) over the nodes n in A, where A is the set of nodes announcing and score(n) the score each beacon carries. Two beacon intervals are 2 × 240 s = 480 s, so a twenty-second failover needs a refused socket, not the beacon.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The console's parts, and what each hands on",
+     "caption": "UML components, two levels in: the console, the warden's bus, each node's agent and the one forced command every verb runs through.",
+     "system": "Copal Fleet",
+     "parts": [
+      {
+       "id": "git",
+       "label": "Fleet file, scenes",
+       "sub": "git checkout"
+      },
+      {
+       "id": "con",
+       "label": "The console",
+       "sub": "M4 W7 and W8"
+      },
+      {
+       "id": "bus",
+       "label": "Warden's bus",
+       "sub": "nats-server"
+      },
+      {
+       "id": "agent",
+       "label": "Node agent",
+       "sub": "copal-fleet-agent"
+      },
+      {
+       "id": "exec",
+       "label": "Forced command",
+       "sub": "copal-fleet-exec"
+      },
+      {
+       "id": "seen",
+       "label": "Seen-list",
+       "sub": "on disk"
+      }
+     ],
+     "links": [
+      {
+       "from": "git",
+       "to": "con",
+       "label": "intent"
+      },
+      {
+       "from": "con",
+       "to": "bus",
+       "label": "command"
+      },
+      {
+       "from": "bus",
+       "to": "agent",
+       "label": "deliver"
+      },
+      {
+       "from": "agent",
+       "to": "seen",
+       "label": "seen?"
+      },
+      {
+       "from": "agent",
+       "to": "exec",
+       "label": "verb"
+      },
+      {
+       "from": "con",
+       "to": "exec",
+       "label": "ssh verb"
+      }
+     ],
+     "formulas": [
+      [
+       "c ∉ S and t ≤ e",
+       "run once: not yet seen, not yet expired"
+      ],
+      [
+       "W = argmax score(n), n ∈ A",
+       "the warden: highest score now announcing"
+      ],
+      [
+       "2 × 240 s = 480 s",
+       "two beacon intervals: eight minutes"
+      ]
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "A command delivered twice runs once",
+     "caption": "UML sequence, the innermost level: a redelivered command, with the same id, is found in the seen-list on disk and does not run again.",
+     "lifelines": [
+      {
+       "id": "con",
+       "label": "Console"
+      },
+      {
+       "id": "bus",
+       "label": "nats-server"
+      },
+      {
+       "id": "agent",
+       "label": "Node agent"
+      },
+      {
+       "id": "seen",
+       "label": "Seen-list"
+      },
+      {
+       "id": "exec",
+       "label": "copal-fleet-exec"
+      }
+     ],
+     "messages": [
+      {
+       "from": "con",
+       "to": "bus",
+       "label": "command, id c"
+      },
+      {
+       "from": "bus",
+       "to": "agent",
+       "label": "deliver"
+      },
+      {
+       "from": "agent",
+       "to": "seen",
+       "label": "c not seen: add c"
+      },
+      {
+       "from": "agent",
+       "to": "exec",
+       "label": "run the verb"
+      },
+      {
+       "from": "exec",
+       "to": "agent",
+       "label": "result",
+       "reply": true
+      },
+      {
+       "from": "con",
+       "to": "bus",
+       "label": "re-run: same c"
+      },
+      {
+       "from": "bus",
+       "to": "agent",
+       "label": "redeliver"
+      },
+      {
+       "from": "agent",
+       "to": "seen",
+       "label": "c seen: skip"
+      }
+     ],
+     "formulas": [
+      [
+       "c ∈ S: skip",
+       "seen before, even after a restart: not run again"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "No measurement was taken for the design: every quantity in the morning walkthrough, twenty seconds to mount, eleven seconds to reset, 1 Hz thumbnails, is an estimate from the hardware's known behavior and earlier reports. The one thing performed is Appendix A, W10 of milestone 4: the degradation checklist, run on 2026-09-08 on a workstation against a fixture fleet of eight, a real nats-server 2.14.0 and the real copal-fleet-agent, by tools/copal-degrade-test.py, or make degrade-test. Four layers were taken away in turn: the bus, the warden, Avahi, and the console in the middle of a command. Each line of the checklist passed, failed, or was not performed, and is dated. The first run read 18 passed, 1 failed, 1 not performed. The election was written the same day, and the re-run read 20 passed, 0 failed, 2 not performed. Nothing ran on a Raspberry Pi.",
+  "table": {
+   "head": [
+    "Test, 2026-09-08",
+    "Passed",
+    "Failed",
+    "Not performed",
+    "Verdict"
+   ],
+   "rows": [
+    [
+     "1. Bus down",
+     "7",
+     "0",
+     "0",
+     "PASS"
+    ],
+    [
+     "2. Warden unplugged",
+     "1",
+     "1",
+     "1",
+     "FAIL as run; resolved same day"
+    ],
+    [
+     "3. Avahi off",
+     "4",
+     "0",
+     "0",
+     "PASS"
+    ],
+    [
+     "4. Console killed mid-command",
+     "6",
+     "0",
+     "0",
+     "PASS"
+    ],
+    [
+     "First run, all four",
+     "18",
+     "1",
+     "1",
+     ""
+    ],
+    [
+     "Re-run, with the election",
+     "20",
+     "0",
+     "2",
+     ""
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Lines passed in each test, first run",
+    "caption": "Test data: the lines passed in each of the four degradation tests on the first run, with the warden's one failure.",
+    "unit": "passed",
+    "bars": [
+     {
+      "label": "Bus down",
+      "value": 7,
+      "note": "PASS"
+     },
+     {
+      "label": "Warden unplugged",
+      "value": 1,
+      "note": "1 failed, 1 not performed"
+     },
+     {
+      "label": "Avahi off",
+      "value": 4,
+      "note": "PASS"
+     },
+     {
+      "label": "Console killed",
+      "value": 6,
+      "note": "PASS"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The first run and the re-run",
+    "caption": "Test data: the checklist's totals on the first run and on the re-run after the election was written, the same day.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Run 1: passed",
+      "value": 18
+     },
+     {
+      "label": "Run 1: failed",
+      "value": 1
+     },
+     {
+      "label": "Run 1: not done",
+      "value": 1
+     },
+     {
+      "label": "Re-run: passed",
+      "value": 20
+     },
+     {
+      "label": "Re-run: failed",
+      "value": 0
+     },
+     {
+      "label": "Re-run: not done",
+      "value": 2
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation. Fig. T1 is a replay of the first run's passed lines in the table above, test by test, and Fig. T2 a replay of the two runs' totals. The report runs no model forward; its one computed figure is Appendix A's: two beacon intervals are 2 × 240 s = 480 s, eight minutes, which is why the twenty-second failover in Section 7 of the plan cannot come from the beacon."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The museum day, in operations",
+     "caption": "The big picture: the museum day the console must serve, in operations rather than in features.",
+     "panels": [
+      {
+       "icon": "sun",
+       "label": "Switch on each morning"
+      },
+      {
+       "icon": "film",
+       "label": "A different task each day"
+      },
+      {
+       "icon": "eye",
+       "label": "Watched while open"
+      },
+      {
+       "icon": "loop",
+       "label": "Reset between visitors"
+      },
+      {
+       "icon": "power",
+       "label": "Off at night"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Four objectives",
+     "caption": "The report's four objectives: the day's operations, the survey of prior art, the console's design, and the constraints that kill obvious designs.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "The day, in operations"
+      },
+      {
+       "icon": "search",
+       "label": "Survey the prior art"
+      },
+      {
+       "icon": "gear",
+       "label": "Design the console"
+      },
+      {
+       "icon": "cross",
+       "label": "Record the constraints"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The fleet and its bench",
+     "caption": "UML components: eight Raspberry Pis on one unmanaged switch, a ZFS host beside them, and virtual machines standing in for boards.",
+     "system": "The materials",
+     "parts": [
+      {
+       "id": "os",
+       "label": "Copal Linux",
+       "sub": "Alpine 3.24"
+      },
+      {
+       "id": "pis",
+       "label": "8 Raspberry Pis",
+       "sub": "Zero 2 W, Pi 3 class"
+      },
+      {
+       "id": "sw",
+       "label": "Unmanaged switch",
+       "sub": "wired where possible"
+      },
+      {
+       "id": "nas",
+       "label": "ZFS host",
+       "sub": "NFS and iSCSI"
+      },
+      {
+       "id": "bench",
+       "label": "UTM virtual machines",
+       "sub": "aarch64, x86_64"
+      }
+     ],
+     "links": [
+      {
+       "from": "os",
+       "to": "pis",
+       "label": "stages 1 to 15"
+      },
+      {
+       "from": "pis",
+       "to": "sw",
+       "label": "wired"
+      },
+      {
+       "from": "nas",
+       "to": "sw",
+       "label": "same segment"
+      },
+      {
+       "from": "bench",
+       "to": "os",
+       "label": "stand in"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Present today, absent today",
+     "caption": "What the nodes have today, from the radio tools to the screenshot tools, and what they do not have yet.",
+     "panels": [
+      {
+       "icon": "wave",
+       "label": "gnuradio, rtl-sdr, gqrx"
+      },
+      {
+       "icon": "camera",
+       "label": "x11vnc, grim, hyprctl"
+      },
+      {
+       "icon": "cross",
+       "label": "No avahi, nats-server"
+      },
+      {
+       "icon": "cross",
+       "label": "No ansible, wayvnc, uhubctl"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Background — prior art",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five sources, each owning one part",
+     "caption": "The big picture of the survey: each family of software owns one part of the museum's problem, and none owns all of it.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Timbuktu: the session"
+      },
+      {
+       "icon": "people",
+       "label": "Veyon, Epoptes: the room"
+      },
+      {
+       "icon": "disk",
+       "label": "FOG: software state"
+      },
+      {
+       "icon": "server",
+       "label": "Xen Orchestra: objects"
+      },
+      {
+       "icon": "chart",
+       "label": "BOINC: work, display"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "What each family is for",
+     "caption": "UML use cases, the outside: what each family of software is used for, and the scene, the one case no surveyed system has.",
+     "system": "The museum's console",
+     "actors": [
+      {
+       "id": "tb",
+       "label": "Timbuktu",
+       "side": "left"
+      },
+      {
+       "id": "vy",
+       "label": "Veyon, Epoptes",
+       "side": "left"
+      },
+      {
+       "id": "fog",
+       "label": "FOG",
+       "side": "right"
+      },
+      {
+       "id": "xo",
+       "label": "Xen Orchestra",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Control or observe one"
+      },
+      {
+       "id": "c2",
+       "label": "Watch and lock a room"
+      },
+      {
+       "id": "c5",
+       "label": "Apply a scene"
+      },
+      {
+       "id": "c3",
+       "label": "Image a disk"
+      },
+      {
+       "id": "c4",
+       "label": "Filter, count, act"
+      }
+     ],
+     "links": [
+      [
+       "tb",
+       "c1"
+      ],
+      [
+       "vy",
+       "c2"
+      ],
+      [
+       "fog",
+       "c3"
+      ],
+      [
+       "xo",
+       "c4"
+      ]
+     ],
+     "note": "No surveyed system has a scene."
+    }
+   ]
+  },
+  {
+   "heading": "A. Timbuktu (1988–2013) — the session",
+   "after": "Four of those are load-bearing for the museum",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Four Timbuktu ideas kept",
+     "caption": "The four of Timbuktu's operations that are load-bearing for the museum, kept under their own names.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "Control, Observe: two verbs"
+      },
+      {
+       "icon": "search",
+       "label": "Discovery beside the address"
+      },
+      {
+       "icon": "document",
+       "label": "Connection documents"
+      },
+      {
+       "icon": "terminal",
+       "label": "Install over SSH"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Veyon, Epoptes — the room",
+   "after": "What is taken instead is the *interaction design*",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The wall costs a screenshot",
+     "caption": "UML components: a thumbnail is a screenshot, a downscale and a publish; a VNC server is needed only for the one node being controlled.",
+     "parts": [
+      {
+       "id": "g",
+       "label": "grim",
+       "sub": "a screenshot"
+      },
+      {
+       "id": "d",
+       "label": "Downscale"
+      },
+      {
+       "id": "p",
+       "label": "Publish"
+      },
+      {
+       "id": "w",
+       "label": "The wall",
+       "sub": "seven watched"
+      },
+      {
+       "id": "v",
+       "label": "x11vnc or wayvnc",
+       "sub": "one node only"
+      },
+      {
+       "id": "s",
+       "label": "The seat",
+       "sub": "one controlled"
+      }
+     ],
+     "links": [
+      {
+       "from": "g",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "w"
+      },
+      {
+       "from": "v",
+       "to": "s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. FOG Project — the fleet's software state",
+   "after": "FOG's unit of change is",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A disk image, or a snapshot",
+     "caption": "FOG restores a machine from an image in minutes; the fleet resets a user's home from a snapshot in seconds.",
+     "panels": [
+      {
+       "icon": "disk",
+       "label": "FOG: the disk image"
+      },
+      {
+       "icon": "clock",
+       "label": "A machine in minutes"
+      },
+      {
+       "icon": "loop",
+       "label": "Stage-11 snapshot"
+      },
+      {
+       "icon": "check",
+       "label": "A home in seconds"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Xen Orchestra and XCP-ng — the object model",
+   "after": "**The pool as the first-class object.**",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Filter, count, then act",
+     "caption": "UML activity, one level in: Xen Orchestra's bulk action: filter to a set, see the count, act on the set.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Pick a type",
+       "kind": "start",
+       "sub": "Nodes, Jobs, Scenes, Logs"
+      },
+      {
+       "id": "f",
+       "label": "Filter by tag",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "See the count",
+       "kind": "action",
+       "sub": "6 of 8"
+      },
+      {
+       "id": "a",
+       "label": "Act on the set",
+       "kind": "action",
+       "sub": "reset"
+      },
+      {
+       "id": "e",
+       "label": "Per-node results",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. BOINC — the work model, and the display",
+   "after": "The first is **the superhost pattern**",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The superhost is the warden",
+     "caption": "UML components: BOINC's superhost, the one host the others talk to and the only one with internet access, is the fleet's warden.",
+     "parts": [
+      {
+       "id": "nodes",
+       "label": "The other nodes"
+      },
+      {
+       "id": "wd",
+       "label": "The warden",
+       "sub": "superhost"
+      },
+      {
+       "id": "net",
+       "label": "The internet"
+      }
+     ],
+     "links": [
+      {
+       "from": "nodes",
+       "to": "wd",
+       "label": "only to it"
+      },
+      {
+       "from": "wd",
+       "to": "net",
+       "label": "only it"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. What none of them do",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A scene: the room in one press",
+     "caption": "A scene is a named, declarative, idempotent state of the whole room, applied in one press; it has no prior art.",
+     "panels": [
+      {
+       "icon": "flag",
+       "label": "Named"
+      },
+      {
+       "icon": "document",
+       "label": "Declarative"
+      },
+      {
+       "icon": "loop",
+       "label": "Idempotent"
+      },
+      {
+       "icon": "film",
+       "label": "What runs and shows"
+      },
+      {
+       "icon": "check",
+       "label": "One press"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Method — the console's design",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The design in five parts",
+     "caption": "The big picture of the design: an object model of six things, two views, the verbs, the scenes, and three severities of notice.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Six things"
+      },
+      {
+       "icon": "eye",
+       "label": "Two views"
+      },
+      {
+       "icon": "key",
+       "label": "Verbs on a selection"
+      },
+      {
+       "icon": "flag",
+       "label": "Scenes"
+      },
+      {
+       "icon": "list",
+       "label": "Three severities"
+      }
+     ]
+    },
+    {
+     "kind": "component",
+     "title": "One object model, two views over it",
+     "caption": "UML components: one object model with two views over it, the wall and the seat; the verbs and the scenes act on the model.",
+     "parts": [
+      {
+       "id": "verbs",
+       "label": "The verbs",
+       "sub": "on the selection"
+      },
+      {
+       "id": "scenes",
+       "label": "Scenes",
+       "sub": "YAML in git"
+      },
+      {
+       "id": "model",
+       "label": "The object model",
+       "sub": "six things"
+      },
+      {
+       "id": "wall",
+       "label": "The wall",
+       "sub": "every node"
+      },
+      {
+       "id": "seat",
+       "label": "The seat",
+       "sub": "one node"
+      }
+     ],
+     "links": [
+      {
+       "from": "verbs",
+       "to": "model",
+       "label": "act"
+      },
+      {
+       "from": "scenes",
+       "to": "model",
+       "label": "declare"
+      },
+      {
+       "from": "model",
+       "to": "wall"
+      },
+      {
+       "from": "model",
+       "to": "seat"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. The object model, first",
+   "after": "fleet ── node ── session",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "What the console shows",
+     "caption": "UML components: the object model, a fleet of nodes, each with a session and attachments, beside the scenes, the jobs and the strangers.",
+     "parts": [
+      {
+       "id": "fleet",
+       "label": "fleet"
+      },
+      {
+       "id": "node",
+       "label": "node"
+      },
+      {
+       "id": "session",
+       "label": "session",
+       "sub": "what is on screen"
+      },
+      {
+       "id": "att",
+       "label": "attachment",
+       "sub": "a mount"
+      },
+      {
+       "id": "scene",
+       "label": "scene",
+       "sub": "applied or not"
+      },
+      {
+       "id": "job",
+       "label": "job",
+       "sub": "of gems"
+      },
+      {
+       "id": "stranger",
+       "label": "stranger",
+       "sub": "never contacted"
+      }
+     ],
+     "links": [
+      {
+       "from": "fleet",
+       "to": "node"
+      },
+      {
+       "from": "node",
+       "to": "session"
+      },
+      {
+       "from": "node",
+       "to": "att"
+      },
+      {
+       "from": "fleet",
+       "to": "scene"
+      },
+      {
+       "from": "fleet",
+       "to": "job"
+      },
+      {
+       "from": "fleet",
+       "to": "stranger"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Two views, one keystroke apart",
+   "after": "`Esc` is always the way back to the wall",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "The wall and the seat",
+     "caption": "UML states, the innermost level: the wall is home, the seat is one keystroke away, and Esc always returns to the wall.",
+     "states": [
+      {
+       "id": "wall",
+       "label": "The wall",
+       "initial": true
+      },
+      {
+       "id": "obs",
+       "label": "Seat: Observe"
+      },
+      {
+       "id": "ctl",
+       "label": "Seat: Control"
+      }
+     ],
+     "transitions": [
+      {
+       "from": "wall",
+       "to": "obs",
+       "label": "o"
+      },
+      {
+       "from": "obs",
+       "to": "ctl",
+       "label": "c"
+      },
+      {
+       "from": "ctl",
+       "to": "wall",
+       "label": "Esc"
+      },
+      {
+       "from": "obs",
+       "to": "wall",
+       "label": "Esc"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The verbs",
+   "after": "**Control on a multi-selection is refused",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "A verb on a selection",
+     "caption": "UML activity, one level in: every verb works on the selection and names its scope, and control of many machines at once is refused.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Select one or forty",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Control on many?",
+       "kind": "decision"
+      },
+      {
+       "id": "r",
+       "label": "Refused",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "Confirm",
+       "kind": "action",
+       "sub": "names the scope"
+      },
+      {
+       "id": "a",
+       "label": "Act on each node",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Per-node results",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "c",
+       "label": "no"
+      },
+      {
+       "from": "r",
+       "to": "a",
+       "label": "Scene or Run"
+      },
+      {
+       "from": "c",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Scenes, built smallest",
+   "after": "A scene is a YAML file in the fleet's git checkout",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Applying a scene",
+     "caption": "UML activity, one level in: applying a scene publishes one command and runs one play, and each node shows its own state.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Pick a scene",
+       "kind": "start"
+      },
+      {
+       "id": "y",
+       "label": "YAML in git",
+       "kind": "action",
+       "sub": "show.yml"
+      },
+      {
+       "id": "b",
+       "label": "Publish one command",
+       "kind": "action",
+       "sub": "fast and lossy"
+      },
+      {
+       "id": "p",
+       "label": "Run one Ansible play",
+       "kind": "action",
+       "sub": "slow, and reports"
+      },
+      {
+       "id": "e",
+       "label": "Shown per node",
+       "kind": "end",
+       "sub": "applied, partial, stale"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "y"
+      },
+      {
+       "from": "y",
+       "to": "b"
+      },
+      {
+       "from": "y",
+       "to": "p"
+      },
+      {
+       "from": "b",
+       "to": "e"
+      },
+      {
+       "from": "p",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Notifications and the log collector",
+   "after": "The log collector is the warden subscribing",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The log collector",
+     "caption": "UML components: the warden collects every node's log into dated files, and keeps the logs of a node that has gone away.",
+     "parts": [
+      {
+       "id": "n",
+       "label": "The nodes",
+       "sub": "publish their logs"
+      },
+      {
+       "id": "w",
+       "label": "The warden",
+       "sub": "subscribes"
+      },
+      {
+       "id": "f",
+       "label": "Per-node dated files"
+      },
+      {
+       "id": "c",
+       "label": "Console log view",
+       "sub": "node and text filters"
+      }
+     ],
+     "links": [
+      {
+       "from": "n",
+       "to": "w",
+       "label": "logs"
+      },
+      {
+       "from": "w",
+       "to": "f",
+       "label": "writes"
+      },
+      {
+       "from": "f",
+       "to": "c",
+       "label": "tail -f"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Results — the morning, end to end",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The morning, end to end",
+     "caption": "The big picture of the walkthrough: arrival at 08:30, one press, the chime, the gallery open at 09:58, and closing at 17:30.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "08:30 arrival"
+      },
+      {
+       "icon": "power",
+       "label": "08:31 one press"
+      },
+      {
+       "icon": "speaker",
+       "label": "08:41 the chime"
+      },
+      {
+       "icon": "people",
+       "label": "09:58 open"
+      },
+      {
+       "icon": "lock",
+       "label": "17:30 closing"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "08:31: one press wakes the room",
+     "caption": "UML sequence, the innermost level: the wake scene at 08:31, with node 06 restored through its USB port and node 07 needing a human.",
+     "lifelines": [
+      {
+       "id": "op",
+       "label": "Operator"
+      },
+      {
+       "id": "con",
+       "label": "Console"
+      },
+      {
+       "id": "up",
+       "label": "Nodes that are up"
+      },
+      {
+       "id": "n06",
+       "label": "Node 06"
+      },
+      {
+       "id": "n07",
+       "label": "Node 07"
+      }
+     ],
+     "messages": [
+      {
+       "from": "op",
+       "to": "con",
+       "label": "S, then wake"
+      },
+      {
+       "from": "con",
+       "to": "up",
+       "label": "publish, start play"
+      },
+      {
+       "from": "up",
+       "to": "con",
+       "label": "instant",
+       "reply": true
+      },
+      {
+       "from": "con",
+       "to": "n06",
+       "label": "cut, restore USB"
+      },
+      {
+       "from": "con",
+       "to": "n07",
+       "label": "cannot wake"
+      },
+      {
+       "from": "con",
+       "to": "op",
+       "label": "07: needs a human",
+       "reply": true
+      },
+      {
+       "from": "con",
+       "to": "op",
+       "label": "08:41: all up",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What the discussion settles",
+     "caption": "The big picture of the discussion: two audiences, discovery as a boundary, the designs rejected, the debts, and the limits.",
+     "panels": [
+      {
+       "icon": "people",
+       "label": "Two audiences"
+      },
+      {
+       "icon": "shield",
+       "label": "Discovery is a boundary"
+      },
+      {
+       "icon": "cross",
+       "label": "Designs rejected"
+      },
+      {
+       "icon": "book",
+       "label": "What each source gave"
+      },
+      {
+       "icon": "flag",
+       "label": "No measurement yet"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "One person, two roles",
+     "caption": "UML use cases, the outside: the operator sees and acts on every machine, and the technician is inside one; they are the same person.",
+     "system": "Copal Fleet console",
+     "actors": [
+      {
+       "id": "op",
+       "label": "the operator",
+       "side": "left"
+      },
+      {
+       "id": "tech",
+       "label": "the technician",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "See every machine"
+      },
+      {
+       "id": "c2",
+       "label": "Act on all of them"
+      },
+      {
+       "id": "c3",
+       "label": "Be inside one machine"
+      },
+      {
+       "id": "c4",
+       "label": "Back to the wall: Esc"
+      }
+     ],
+     "links": [
+      [
+       "op",
+       "c1"
+      ],
+      [
+       "op",
+       "c2"
+      ],
+      [
+       "tech",
+       "c3"
+      ],
+      [
+       "tech",
+       "c4"
+      ]
+     ],
+     "note": "The same person, minutes apart, with visitors present."
+    }
+   ]
+  },
+  {
+   "heading": "A. The two audiences, and why the wall and the seat are both required",
+   "after": "Timbuktu optimized for the seat",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Who optimized for what",
+     "caption": "Timbuktu optimized for the seat, Veyon for the wall, Xen Orchestra for the object model; Copal keeps the wall home.",
+     "panels": [
+      {
+       "icon": "terminal",
+       "label": "Timbuktu: the seat"
+      },
+      {
+       "icon": "eye",
+       "label": "Veyon: the wall"
+      },
+      {
+       "icon": "server",
+       "label": "Xen Orchestra: objects"
+      },
+      {
+       "icon": "house",
+       "label": "Copal: wall home, seat near"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Discovery is a user-interface feature that is also a security boundary",
+   "after": "The mDNS literature is blunt",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "A beacon fills a list; a certificate decides",
+     "caption": "UML activity, one level in: nothing in the fleet believes a beacon; a certificate decides, and the rest are shown as strangers.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A beacon is heard",
+       "kind": "start"
+      },
+      {
+       "id": "d",
+       "label": "Certificate checks out?",
+       "kind": "decision"
+      },
+      {
+       "id": "n",
+       "label": "A node",
+       "kind": "action",
+       "sub": "managed"
+      },
+      {
+       "id": "st",
+       "label": "The stranger row",
+       "kind": "action",
+       "sub": "seen, never contacted"
+      },
+      {
+       "id": "e",
+       "label": "Shown on the wall",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "n",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "st",
+       "label": "no"
+      },
+      {
+       "from": "n",
+       "to": "e"
+      },
+      {
+       "from": "st",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. The tempting designs that were rejected, and why",
+   "after": "**Voice intercom.**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five tempting designs",
+     "caption": "Five tempting designs: four rejected, Wake-on-LAN, Kubernetes, full remote desktop and a central database, and voice intercom deferred.",
+     "panels": [
+      {
+       "icon": "power",
+       "label": "Wake-on-LAN: impossible"
+      },
+      {
+       "icon": "gear",
+       "label": "Kubernetes: no words"
+      },
+      {
+       "icon": "film",
+       "label": "Full remote desktop: costly"
+      },
+      {
+       "icon": "disk",
+       "label": "A database: goes stale"
+      },
+      {
+       "icon": "speaker",
+       "label": "Intercom: deferred"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. What this design owes to each source",
+   "diagrams": [
+    {
+     "kind": "bars",
+     "title": "Ideas taken from each source",
+     "caption": "The ideas the design takes from each source, counted from the table: six from Timbuktu, five from Xen Orchestra, four from Veyon.",
+     "unit": "taken",
+     "bars": [
+      {
+       "label": "Timbuktu",
+       "value": 6
+      },
+      {
+       "label": "Veyon",
+       "value": 4
+      },
+      {
+       "label": "Epoptes",
+       "value": 2
+      },
+      {
+       "label": "FOG",
+       "value": 1,
+       "note": "a counter-example"
+      },
+      {
+       "label": "Xen Orchestra",
+       "value": 5
+      },
+      {
+       "label": "BOINC",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Limitations of this report",
+   "after": "the CPU cost of a downscaled screenshot",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Three numbers to measure on a Zero 2",
+     "caption": "Three estimates are load-bearing and must be measured on a Zero 2 before milestone 4 of the build order is committed to.",
+     "panels": [
+      {
+       "icon": "camera",
+       "label": "Screenshot cost\nat 1 Hz"
+      },
+      {
+       "icon": "clock",
+       "label": "Snapshot restore time"
+      },
+      {
+       "icon": "ram",
+       "label": "nats-server memory"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Conclusion",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where each part comes from",
+     "caption": "UML components: Timbuktu gives the verbs, Veyon the wall, Xen Orchestra the object model, BOINC the warden, and the scene is new.",
+     "parts": [
+      {
+       "id": "tb",
+       "label": "Timbuktu",
+       "sub": "the verbs"
+      },
+      {
+       "id": "vy",
+       "label": "Veyon",
+       "sub": "the wall"
+      },
+      {
+       "id": "xo",
+       "label": "Xen Orchestra",
+       "sub": "the object model"
+      },
+      {
+       "id": "con",
+       "label": "Copal Fleet console"
+      },
+      {
+       "id": "bo",
+       "label": "BOINC",
+       "sub": "the warden"
+      },
+      {
+       "id": "sc",
+       "label": "The scene",
+       "sub": "no prior art"
+      }
+     ],
+     "links": [
+      {
+       "from": "tb",
+       "to": "con"
+      },
+      {
+       "from": "vy",
+       "to": "con"
+      },
+      {
+       "from": "xo",
+       "to": "con"
+      },
+      {
+       "from": "bo",
+       "to": "con"
+      },
+      {
+       "from": "sc",
+       "to": "con"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "An object model in two costumes",
+     "caption": "Not a remote-control problem and not a cluster problem, but an object model, from which the wall and the seat fall out.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "Not remote control"
+      },
+      {
+       "icon": "server",
+       "label": "Not a cluster"
+      },
+      {
+       "icon": "box",
+       "label": "An object model"
+      },
+      {
+       "icon": "eye",
+       "label": "Wall and seat fall out"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Appendix A — Degradation, performed",
+   "after": "Run **2026-09-08** on a workstation",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Take away one layer at a time",
+     "caption": "The degradation checklist takes away one layer at a time: the bus, the warden, Avahi, and the console in the middle of a command.",
+     "panels": [
+      {
+       "icon": "network",
+       "label": "Bus down"
+      },
+      {
+       "icon": "server",
+       "label": "Warden unplugged"
+      },
+      {
+       "icon": "search",
+       "label": "Avahi off"
+      },
+      {
+       "icon": "cross",
+       "label": "Console killed"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "Each line performed, and dated",
+     "caption": "UML activity, one level in: each layer is taken away against a fixture fleet, and each line passes, fails, or is not performed.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Fixture fleet of eight",
+       "kind": "start"
+      },
+      {
+       "id": "r",
+       "label": "Take away one layer",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Works, and says so?",
+       "kind": "decision"
+      },
+      {
+       "id": "p",
+       "label": "PASS",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "FAIL: load-bearing",
+       "kind": "action",
+       "sub": "a bug to find"
+      },
+      {
+       "id": "e",
+       "label": "A dated line",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "r"
+      },
+      {
+       "from": "r",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "p",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "f",
+       "label": "no"
+      },
+      {
+       "from": "p",
+       "to": "e"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      }
+     ],
+     "note": "First run: 18 passed, 1 failed, 1 not performed."
+    }
+   ]
+  },
+  {
+   "heading": "1. Bus down — the console falls back, and says so · **PASS** · 2026-09-08",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Bus down: fall back, and say so",
+     "caption": "With the bus down, every announced node is still listed, none is called live, and the header says the picture is polled.",
+     "panels": [
+      {
+       "icon": "network",
+       "label": "Bus off"
+      },
+      {
+       "icon": "list",
+       "label": "Every node still listed"
+      },
+      {
+       "icon": "flag",
+       "label": "Announced, not live"
+      },
+      {
+       "icon": "eye",
+       "label": "Header: polled, not live"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "2. Warden unplugged — the next-highest score takes the role · **FAIL as run 2026-09-08 · resolved same day**",
+   "after": "**§7's twenty seconds could not have come from the beacon.**",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Who is alive, and who leads",
+     "caption": "UML sequence, the innermost level: the beacon carries the scores, the open connection carries who is alive, and a refused socket starts the election.",
+     "lifelines": [
+      {
+       "id": "b",
+       "label": "Beacons"
+      },
+      {
+       "id": "a",
+       "label": "Node agent"
+      },
+      {
+       "id": "w",
+       "label": "Warden's bus"
+      },
+      {
+       "id": "el",
+       "label": "copal-fleet elect"
+      }
+     ],
+     "messages": [
+      {
+       "from": "b",
+       "to": "el",
+       "label": "scores, every 240 s"
+      },
+      {
+       "from": "a",
+       "to": "w",
+       "label": "open connection"
+      },
+      {
+       "from": "w",
+       "to": "a",
+       "label": "refused socket",
+       "reply": true
+      },
+      {
+       "from": "a",
+       "to": "el",
+       "label": "elect again"
+      },
+      {
+       "from": "el",
+       "to": "a",
+       "label": "highest score leads",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "3. Avahi off — addresses from a written list · **PASS** · 2026-09-08",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Avahi off: the written list",
+     "caption": "UML activity, one level in: with Avahi off, the console reads the written list, keeps identity, and reports absent nodes as missing.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "No avahi on PATH",
+       "kind": "start"
+      },
+      {
+       "id": "l",
+       "label": "Read the written list",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "On the list?",
+       "kind": "decision"
+      },
+      {
+       "id": "ok",
+       "label": "Work from it",
+       "kind": "action",
+       "sub": "identity untouched"
+      },
+      {
+       "id": "m",
+       "label": "Reported missing",
+       "kind": "action",
+       "sub": "not forgotten"
+      },
+      {
+       "id": "e",
+       "label": "The console works",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "l"
+      },
+      {
+       "from": "l",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "ok",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "m",
+       "label": "no"
+      },
+      {
+       "from": "ok",
+       "to": "e"
+      },
+      {
+       "from": "m",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "4. Console killed mid-command — a re-run is safe · **PASS** · 2026-09-08",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Exactly once, on a real bus",
+     "caption": "On a real nats-server, a redelivered command ran exactly once, even after a restart; an expired one did not fire.",
+     "panels": [
+      {
+       "icon": "loop",
+       "label": "Redelivered: ran once"
+      },
+      {
+       "icon": "power",
+       "label": "After restart: still once"
+      },
+      {
+       "icon": "clock",
+       "label": "Expired: did not fire"
+      },
+      {
+       "icon": "check",
+       "label": "Fresh command: runs"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "What this appendix is not",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "One machine, not a Pi",
+     "caption": "The appendix ran on one workstation; the lines needing two machines were not performed, and none of milestone 4 has run on a Pi.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "One workstation"
+      },
+      {
+       "icon": "cross",
+       "label": "No timed failover"
+      },
+      {
+       "icon": "cross",
+       "label": "No 11:00 read-back"
+      },
+      {
+       "icon": "flag",
+       "label": "None on a Pi"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "None of milestone 4 has run on a Raspberry Pi.**",
+   "note": "The tables above hold 20 lines, 18 passed, 1 failed and 1 not performed, the first run's count, and only the timed failover is marked not performed in them; the read-back of a node powered off at 11:00 is in none of the tables. The re-run's count, 20 passed, 0 failed and 2 not performed, is 22 lines, two more than the tables show."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "**Control and Observe as separate verbs** is the first.",
+   "done": "the first idea: two verbs",
+   "next": "three more ideas worth keeping",
+   "icon": "list"
+  },
+  {
+   "after": "Epoptes is the lighter, Linux-only equivalent",
+   "done": "what Veyon and Epoptes do",
+   "next": "why neither was adopted whole",
+   "icon": "box"
+  },
+  {
+   "after": "FOG turns a spare server into a network imaging",
+   "done": "what FOG is built for",
+   "next": "why its unit is too heavy here",
+   "icon": "disk"
+  },
+  {
+   "after": "XO is not remote control at all",
+   "done": "Xen Orchestra manages objects",
+   "next": "five things worth copying exactly",
+   "icon": "server"
+  },
+  {
+   "after": "`Esc` is always the way back to the wall",
+   "done": "the wall, the seat, and Esc",
+   "next": "what the built console shows today",
+   "icon": "eye"
+  },
+  {
+   "after": "**08:41 — the chime.**",
+   "done": "all eight machines are up",
+   "next": "today's task, and the open room",
+   "icon": "film"
+  },
+  {
+   "after": "**11:15 — a technician moment.**",
+   "done": "one fix, inside one machine",
+   "next": "the reset, and the closing",
+   "icon": "loop"
+  },
+  {
+   "after": "The plan's invariant 1",
+   "done": "discovery gives a stranger row",
+   "next": "why a false beacon is harmless",
+   "icon": "shield"
+  },
+  {
+   "after": "**Kubernetes as the substrate.**",
+   "done": "two designs rejected",
+   "next": "the wall, the database, the intercom",
+   "icon": "cross"
+  },
+  {
+   "after": "So §7's description",
+   "done": "nothing computed the election",
+   "next": "what still works without a warden",
+   "icon": "server"
+  },
+  {
+   "after": "W1's checklist said",
+   "done": "how the fault went unnoticed",
+   "next": "the election written, and run again",
+   "icon": "wrench"
+  },
+  {
+   "after": "Performed with a `PATH` carrying every command",
+   "done": "how Avahi was taken away",
+   "next": "a sentence naming the wrong key",
+   "icon": "document"
+  }
+ ],
+ "update": "Later work built much of this design, and in another repository. On 10 September orrery began, in Rust, as the fleet's third face: the wall as one web page served by orrery --listen, the seat by orrery --seat in a terminal, and the museum interface on --gui; orrery's docs/MUSEUM_GUIDE.md pictures them on 20 October from a demo fixture of eight made-up nodes. On 11 September, Copal's docs/fleet-control.md gave the node its half of that console. On 30 October, *Fleet Commanders* found that the Lab's buttons reached no machine, made sshd with a certificate and a forced command their listener, and selected machines by asking each one live; *Commanding the Fleet*, the same day, proved Message and Fleet Chat across the real machines. Control and Snapshot still did not work. On 1 November, the operator certificate from copal fleet login was made thirty days by default, adjustable (*A Dead Clock Battery and an Expired Certificate*). On 8 November, Copal's fleet-firmware merge gave a node's facts its firmware, and the seat its BIOS and microcode. No later record has milestone 4 running on a Raspberry Pi, and docs/fleet-m4-backlog.md, last changed on 9 September, leaves W5, the thumbnails, unbuilt."
+}

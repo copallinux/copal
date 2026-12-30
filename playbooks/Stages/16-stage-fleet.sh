@@ -6,7 +6,7 @@
 # category: Fleet
 # step:     Join the named fleet, and announce it
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Joins a named fleet of Copal machines: a certificate, a beacon on the network, and one
 #           console for the room. On a card with no fleet named it does nothing.
 

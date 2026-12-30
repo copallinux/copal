@@ -1,0 +1,557 @@
+[
+ {
+  "after": "Alpine Linux builds Mesa without the `virgl` gallium driver",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A desktop drawn on the CPU",
+    "caption": "Alpine's Mesa has no virgl, so a Copal guest drew its desktop with llvmpipe on the CPU: typing lagged and ran out of order.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Alpine's Mesa: no virgl"
+     },
+     {
+      "icon": "cpu",
+      "label": "llvmpipe draws everything"
+     },
+     {
+      "icon": "clock",
+      "label": "Frames: 22 ms"
+     },
+     {
+      "icon": "bug",
+      "label": "71 of 826 back"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Built, switched, measured",
+    "caption": "Mesa 26.1.6 was built with virgl in about nine minutes, installed to a 25 MB prefix, and chosen at login by three variables.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Built: about 9 minutes"
+     },
+     {
+      "icon": "box",
+      "label": "Prefix: 25 MB"
+     },
+     {
+      "icon": "key",
+      "label": "Three variables, login"
+     },
+     {
+      "icon": "gpu",
+      "label": "Renderer: virgl"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "frame rate: **31 → 59 FPS**",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Compositor CPU, before and after",
+    "caption": "Hyprland's CPU while typing: 61 to 92 percent on llvmpipe, 2 percent on virgl.",
+    "unit": "%",
+    "bars": [
+     {
+      "label": "llvmpipe\nlow",
+      "value": 61
+     },
+     {
+      "label": "llvmpipe\nhigh",
+      "value": 92
+     },
+     {
+      "label": "virgl",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The user's verdict:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The verdict and the limits",
+    "caption": "The verdict: it worked perfectly. The limits: desktop OpenGL stops at 2.1, and the prefix's fallback is softpipe.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "It worked perfectly"
+     },
+     {
+      "icon": "cross",
+      "label": "Desktop GL: 2.1"
+     },
+     {
+      "icon": "cpu",
+      "label": "Fallback: softpipe"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Three ways to standard",
+    "caption": "Three routes: an Alpine merge request, a prefix Copal's installer puts in, and today's per-user switch; the second is recommended, with the first.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "Alpine merge request"
+     },
+     {
+      "icon": "box",
+      "label": "Installer's prefix"
+     },
+     {
+      "icon": "person",
+      "label": "Per-user switch"
+     },
+     {
+      "icon": "star",
+      "label": "Route 2, with 1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`-Dgallium-vdpau` no longer exists in 26.1",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What configure found",
+    "caption": "Configure's notes: the vdpau option is gone in 26.1, no llvm-config means softpipe, and bison and flex were all it needed.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "vdpau option gone"
+     },
+     {
+      "icon": "cross",
+      "label": "No llvm-config"
+     },
+     {
+      "icon": "cpu",
+      "label": "softpipe: the fallback"
+     },
+     {
+      "icon": "check",
+      "label": "Only bison, flex added"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Configure finished at 09:19:03 and the build at 09:27:48",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Built while the desktop worked",
+    "caption": "The build ran from 09:19:03 to 09:27:48: 1,054 steps at 3 jobs and nice 10, with the desktop still in use.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "8 min 45 s"
+     },
+     {
+      "icon": "gear",
+      "label": "1,054 steps"
+     },
+     {
+      "icon": "cpu",
+      "label": "3 jobs, nice 10"
+     },
+     {
+      "icon": "eye",
+      "label": "Desktop still in use"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "libgallium: two drivers, not a dozen",
+    "caption": "The prefix's libgallium is 21.7 MB against the system's 37.2 MB, because it holds two drivers, not a dozen.",
+    "unit": "MB",
+    "bars": [
+     {
+      "label": "prefix\n(2 drivers)",
+      "value": 21.7
+     },
+     {
+      "label": "system\n(a dozen)",
+      "value": 37.2
+     }
+    ],
+    "note": "The source tree with the build: 531 MB, deletable"
+   }
+  ]
+ },
+ {
+  "after": "A logout and login (a guest restart also works)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One self-contained prefix",
+    "caption": "After a new login, Hyprland and every program it starts use the prefix's libEGL, libGL, libgbm and libgallium, never mixed with the system's.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Log out and in"
+     },
+     {
+      "icon": "eye",
+      "label": "Hyprland and its programs"
+     },
+     {
+      "icon": "box",
+      "label": "The prefix's libraries"
+     },
+     {
+      "icon": "shield",
+      "label": "No mix with system"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The undo",
+    "caption": "Undo: copy the backup over the profile and log in again.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Backup kept"
+     },
+     {
+      "icon": "loop",
+      "label": "Copy it back"
+     },
+     {
+      "icon": "terminal",
+      "label": "Log in again"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Hyprland 0.54.3 asks for GLES 3.2, accepts 3.0",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Every captured frame correct",
+    "caption": "On GLES 3.0 the bar, wallpaper, blur, shadows, rounded corners and terminal text were correct in every captured frame.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Bar and wallpaper"
+     },
+     {
+      "icon": "star",
+      "label": "Blur and shadows"
+     },
+     {
+      "icon": "box",
+      "label": "Rounded corners"
+     },
+     {
+      "icon": "terminal",
+      "label": "Terminal text"
+     },
+     {
+      "icon": "check",
+      "label": "The fear: unfounded"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Xwayland programs get the GPU too",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Xwayland gets OpenGL 2.1",
+    "caption": "Xwayland programs get the same virgl renderer, but OpenGL 2.1, the compatibility profile that ANGLE on Metal exposes.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Xwayland programs"
+     },
+     {
+      "icon": "gpu",
+      "label": "Same virgl renderer"
+     },
+     {
+      "icon": "cross",
+      "label": "OpenGL 2.1 only"
+     },
+     {
+      "icon": "document",
+      "label": "ANGLE's compatibility profile"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The forward-to-held ratio is close to 1:2",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One keystroke, one frame",
+    "caption": "Under virgl, steps forward to steps held came near 1:2, every keystroke in order (see the correction on how near).",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Typer: 20 a second"
+     },
+     {
+      "icon": "camera",
+      "label": "About 57 frames/s"
+     },
+     {
+      "icon": "chart",
+      "label": "428 forward, 939 held"
+     },
+     {
+      "icon": "check",
+      "label": "Each keystroke in order"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "isolated on bosporus, a bare-metal server",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Isolated on bosporus",
+    "caption": "On bosporus, Hyprland 0.54 judged software rendering by the KMS driver's name, so on llvmpipe it flushed where it should have finished.",
+    "panels": [
+     {
+      "icon": "server",
+      "label": "bosporus: Matrox G200eW"
+     },
+     {
+      "icon": "search",
+      "label": "Judged by driver name"
+     },
+     {
+      "icon": "cross",
+      "label": "glFlush, not glFinish"
+     },
+     {
+      "icon": "bug",
+      "label": "Unfinished buffer committed"
+     },
+     {
+      "icon": "gpu",
+      "label": "virgl: llvmpipe gone"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "ANGLE-on-Metal gives virgl GLES 3.0 and GL 2.1",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Workarounds, and bare metal",
+    "caption": "The last two limits: Copal's llvmpipe workarounds are untested under virgl, and a server display with no 3D cannot use virgl at all.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Qt software backend"
+     },
+     {
+      "icon": "gear",
+      "label": "cm_enabled off"
+     },
+     {
+      "icon": "search",
+      "label": "Untested under virgl"
+     },
+     {
+      "icon": "server",
+      "label": "Bare metal: no virgl"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Route 2 fits the installer's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Route 2 now, route 1 too",
+    "caption": "The recommendation: route 2 now, route 1 in parallel; the installer already finds a virtio-gpu guest and needs one more test, the VIRGL bit.",
+    "panels": [
+     {
+      "icon": "star",
+      "label": "Route 2 now"
+     },
+     {
+      "icon": "flag",
+      "label": "Route 1 in parallel"
+     },
+     {
+      "icon": "search",
+      "label": "Finds virtio-gpu already"
+     },
+     {
+      "icon": "check",
+      "label": "One more test: VIRGL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "install the prefix and write",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Offered, or not",
+    "caption": "If the host offers VIRGL, install the prefix and write the three exports; if not, keep llvmpipe and the Qt setting.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Read the VIRGL bit"
+     },
+     {
+      "icon": "gpu",
+      "label": "Offered: the prefix"
+     },
+     {
+      "icon": "document",
+      "label": "Write the exports"
+     },
+     {
+      "icon": "cpu",
+      "label": "Not offered: llvmpipe"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The prefix should be built with LLVM, so its fallback",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "In /opt, built with LLVM",
+    "caption": "The prefix should be built with LLVM and kept in /opt for every user; the installer later kept softpipe (see the update).",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Build with LLVM"
+     },
+     {
+      "icon": "box",
+      "label": "In /opt, not home"
+     },
+     {
+      "icon": "people",
+      "label": "Every user, tty1 too"
+     },
+     {
+      "icon": "clock",
+      "label": "About 9 minutes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "When Alpine takes route 1, route 2's installer step",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "When Alpine builds virgl",
+    "caption": "When Alpine takes route 1, the installer should find virgl in the system's libgallium and step aside.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "Alpine takes route 1"
+     },
+     {
+      "icon": "search",
+      "label": "virgl in libgallium?"
+     },
+     {
+      "icon": "arrow",
+      "label": "Copal steps aside"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "20 characters a second, wrapping lines",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A steady stand-in for typing",
+    "caption": "The load: typer.sh prints a fixed sentence one character at a time, sleeping 0.05 s between, wrapping lines, forever.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "typer.sh"
+     },
+     {
+      "icon": "document",
+      "label": "The quick brown fox"
+     },
+     {
+      "icon": "clock",
+      "label": "Sleep 0.05 s"
+     },
+     {
+      "icon": "loop",
+      "label": "Wraps, forever"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`-chop 12x4` removes the UTM window's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three details of the scorer",
+    "caption": "The scorer chops the window's dark left edge, takes width 5 as the cursor, and reads a 20-pixel row change as a wrap.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Chop the dark edge"
+     },
+     {
+      "icon": "eye",
+      "label": "Width 5: the cursor"
+     },
+     {
+      "icon": "arrow",
+      "label": "Row change: a wrap"
+     },
+     {
+      "icon": "check",
+      "label": "Not a step back"
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,470 @@
+[
+ {
+  "after": "`make sd-pc` had only ever been run on the Mac.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Three stops, three causes",
+    "caption": "Run on saskatchewan, the build stopped three times and asked about ten times for the password: three causes in the first three runs, all fixed; runs 4 and 5 found two more (see the correction).",
+    "panels": [
+     {
+      "icon": "lock",
+      "label": "Root's FAT partition"
+     },
+     {
+      "icon": "key",
+      "label": "Password per process"
+     },
+     {
+      "icon": "disk",
+      "label": "FAT can't store setgid"
+     },
+     {
+      "icon": "check",
+      "label": "All three fixed"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Named, disproved, then found",
+    "caption": "The third cause was named, wrongly disproved by a test, and found for certain only once the build kept its own log.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Named: cp -Rp"
+     },
+     {
+      "icon": "cross",
+      "label": "A test disproves it"
+     },
+     {
+      "icon": "document",
+      "label": "The build keeps a log"
+     },
+     {
+      "icon": "check",
+      "label": "Found for certain"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "And in every run, the password about ten times: cause 2.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "About ten passwords a run",
+    "caption": "In every run, the password about ten times: cause 2.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Each disk step"
+     },
+     {
+      "icon": "people",
+      "label": "A new process"
+     },
+     {
+      "icon": "key",
+      "label": "The password again"
+     },
+     {
+      "icon": "list",
+      "label": "About ten a run"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Fix* (`cb1a363`, `8016993`): mount with",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Mounted as the person",
+    "caption": "The fix: mount with the person's uid and gid, plainly if the filesystem refuses them; checked in run 3, writable.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "uid= and gid="
+     },
+     {
+      "icon": "wrench",
+      "label": "Refused: mount plainly"
+     },
+     {
+      "icon": "search",
+      "label": "No FSTYPE for users"
+     },
+     {
+      "icon": "check",
+      "label": "Run 3: writable"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Fix* (`36dece9`): on Linux, `copal-prep.sh` runs each disk step through",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One parent for doas",
+    "caption": "The fix: each disk step goes through doas from the build's own process, with the person's owner and mount folder handed in.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "One build process"
+     },
+     {
+      "icon": "key",
+      "label": "doas per disk step"
+     },
+     {
+      "icon": "person",
+      "label": "Owner, mount root passed"
+     },
+     {
+      "icon": "eye",
+      "label": "Untested in a run"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**A right cause, a wrong test.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A test without the condition",
+    "caption": "Claude named cp -Rp; a test in /tmp exited 0, the claim was withdrawn, but /tmp's folders carry no setgid bit.",
+    "panels": [
+     {
+      "icon": "robot",
+      "label": "Claude: cp -Rp fails"
+     },
+     {
+      "icon": "check",
+      "label": "Test in /tmp: exit 0"
+     },
+     {
+      "icon": "cross",
+      "label": "Claim withdrawn"
+     },
+     {
+      "icon": "search",
+      "label": "/tmp: no setgid"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two folders, one difference",
+    "caption": "The test was wrong, not the claim: the payload's folders carry the setgid bit; the test's folders in /tmp did not.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "~/code: setgid set"
+     },
+     {
+      "icon": "cross",
+      "label": "/tmp: no setgid"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "copal-prep.sh: STOPPED at line 2067 (exit 1)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The log names the stop",
+    "caption": "The fourth run's log: six folders refused their permissions, and the STOPPED line named the copy at line 2067, exit 1.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Six folders refused"
+     },
+     {
+      "icon": "flag",
+      "label": "STOPPED, line 2067"
+     },
+     {
+      "icon": "cross",
+      "label": "exit 1"
+     },
+     {
+      "icon": "code",
+      "label": "cp -Rp . \"$MNT/\""
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Reproduced* on the stick: a folder of mode `2755`",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Reproduced on the stick",
+    "caption": "A folder of mode 2755 copied onto the stick: cp -Rp exits 1 with the same message; cp -R exits 0.",
+    "unit": "exit status",
+    "bars": [
+     {
+      "label": "cp -Rp",
+      "value": 1,
+      "note": "same message"
+     },
+     {
+      "label": "cp -R",
+      "value": 0,
+      "note": "copied"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Fix:* on Linux the payload is copied with `cp -R`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One copy for each system",
+    "caption": "The fix: Linux copies the payload with cp -R, macOS keeps cp -Rp; modes and times mean nothing on a FAT boot partition.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Linux: cp -R"
+     },
+     {
+      "icon": "laptop",
+      "label": "macOS: cp -Rp"
+     },
+     {
+      "icon": "disk",
+      "label": "FAT: modes mean nothing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**\"Partition contains vfat signature.\"** That warning is",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A warning, harmless on its own",
+    "caption": "The vfat warning is the partitioner's, where the new partition starts on the last attempt's FAT; whether it took a keystroke is not known.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Old FAT at start"
+     },
+     {
+      "icon": "flag",
+      "label": "sfdisk: vfat signature"
+     },
+     {
+      "icon": "check",
+      "label": "Formatted next"
+     },
+     {
+      "icon": "search",
+      "label": "Took a keystroke? Unknown"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Why it took a log to find:**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Why it took a log",
+    "caption": "The output was on Paul's terminal, set -e's stop prints nothing, and the test left out the condition; the log's STOPPED line named it.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Output on Paul's terminal"
+     },
+     {
+      "icon": "cross",
+      "label": "set -e prints nothing"
+     },
+     {
+      "icon": "search",
+      "label": "Test missed the condition"
+     },
+     {
+      "icon": "document",
+      "label": "STOPPED names it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The step gates read `/dev/tty`, not standard input",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Gates, the log, a caller",
+    "caption": "The step gates read /dev/tty, so logging does not touch them; a caller that already logs sets COPAL_PREP_LOG.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Gates read /dev/tty"
+     },
+     {
+      "icon": "check",
+      "label": "Unaffected by the log"
+     },
+     {
+      "icon": "document",
+      "label": "Caller: COPAL_PREP_LOG"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Checked* on the Mac: a full `./copal build pc --auto`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The log, checked on the Mac",
+    "caption": "A full build on the Mac wrote its log, the link pointed to it, its last line was the Log line, and it had no STOPPED line.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Full build on the Mac"
+     },
+     {
+      "icon": "document",
+      "label": "Log written, linked"
+     },
+     {
+      "icon": "list",
+      "label": "Last line: Log:"
+     },
+     {
+      "icon": "check",
+      "label": "No STOPPED line"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The trap, tested",
+    "caption": "In a test script the trap stayed silent for failures that do not stop the build, and named line 4 for a failing copy in a function.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Four failures: silent"
+     },
+     {
+      "icon": "bug",
+      "label": "cp /nonexistent"
+     },
+     {
+      "icon": "flag",
+      "label": "STOPPED at line 4"
+     },
+     {
+      "icon": "target",
+      "label": "The right line"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "error: could not write copal-first.apkovl.tar.gz",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Run 5 stops, by name",
+    "caption": "With cp -R the payload copied and the build reached its own files, then stopped by name: tar did not know --uid.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "cp -R: payload copied"
+     },
+     {
+      "icon": "document",
+      "label": "Its own files next"
+     },
+     {
+      "icon": "cross",
+      "label": "tar: unrecognized --uid"
+     },
+     {
+      "icon": "box",
+      "label": "Overlay not written"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A scan of the host-side build for other macOS-only",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Other macOS-only commands",
+    "caption": "A scan of the host-side build for other macOS-only commands found only bsdtar, for reading ISOs, which saskatchewan has.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Scan for macOS-only"
+     },
+     {
+      "icon": "code",
+      "label": "sed -i '', stat -f"
+     },
+     {
+      "icon": "box",
+      "label": "Only bsdtar found"
+     },
+     {
+      "icon": "check",
+      "label": "saskatchewan has it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "What one run should now ask for: one password",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What a run should ask",
+    "caption": "One password a run, and again only if more than persist's five minutes pass between device verbs.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "One parent process"
+     },
+     {
+      "icon": "key",
+      "label": "One password"
+     },
+     {
+      "icon": "clock",
+      "label": "Gap over five minutes?"
+     },
+     {
+      "icon": "lock",
+      "label": "Then asked again"
+     }
+    ]
+   }
+  ]
+ }
+]

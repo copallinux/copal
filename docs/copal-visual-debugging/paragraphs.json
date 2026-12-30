@@ -1,0 +1,705 @@
+[
+ {
+  "after": "The agent cannot look at the UTM window.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Asking the compositor instead",
+    "caption": "The agent cannot look at the UTM window, so it asks Hyprland for the frame it composes, the same frame it scans out.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Cannot see UTM's window"
+     },
+     {
+      "icon": "terminal",
+      "label": "Asks Hyprland"
+     },
+     {
+      "icon": "camera",
+      "label": "The composed frame"
+     },
+     {
+      "icon": "check",
+      "label": "Same as scanned out"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A screenshot is then *measured*, not just viewed.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Measured, not just viewed",
+    "caption": "A screenshot is measured: ImageMagick counts a region's colors, and one color means a flat block.",
+    "panels": [
+     {
+      "icon": "camera",
+      "label": "A region captured"
+     },
+     {
+      "icon": "search",
+      "label": "magick counts colors"
+     },
+     {
+      "icon": "flag",
+      "label": "One color: flat"
+     },
+     {
+      "icon": "check",
+      "label": "Many: real content"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The virtio device (`/sys/bus/virtio/devices/virtio1`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The feature bits offered",
+    "caption": "The virtio device offers VIRGL and EDID, but not RESOURCE_BLOB or CONTEXT_INIT.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Bit 0: VIRGL, yes"
+     },
+     {
+      "icon": "check",
+      "label": "Bit 1: EDID, yes"
+     },
+     {
+      "icon": "cross",
+      "label": "Bit 3: BLOB, no"
+     },
+     {
+      "icon": "cross",
+      "label": "Bit 4: CONTEXT_INIT, no"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Consequence measured: with the terminal running",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The price of every pixel",
+    "caption": "With the spinner redrawing the terminal, Hyprland sat at 100 to 130 percent CPU; moved to another workspace, 3 percent.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Spinner redraws, retitles"
+     },
+     {
+      "icon": "cpu",
+      "label": "Hyprland: 100–130 %"
+     },
+     {
+      "icon": "arrow",
+      "label": "Window moved away"
+     },
+     {
+      "icon": "check",
+      "label": "Hyprland: 3 %"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "Hyprland, busy and idle",
+    "caption": "Hyprland's CPU with the busy terminal on screen and on another workspace.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "Terminal on screen",
+      "value": 100,
+      "note": "100–130 %"
+     },
+     {
+      "label": "Terminal elsewhere",
+      "value": 3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The first screenshot showed the terminal intact",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the first screenshot showed",
+    "caption": "The terminal and wallpaper were intact, but the bar strip was all black, the clock's digits black, and a notification nearly black.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Terminal, wallpaper intact"
+     },
+     {
+      "icon": "cross",
+      "label": "Bar strip: #000000"
+     },
+     {
+      "icon": "clock",
+      "label": "Clock digits: black"
+     },
+     {
+      "icon": "cross",
+      "label": "Notice: #030303"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Live toggles, bar strip measured each time:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four toggles, four counts",
+    "caption": "The bar strip measured at each live toggle: one color while the pass is on, about six hundred with it off.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "Both on: 1 color"
+     },
+     {
+      "icon": "flag",
+      "label": "Blur off: still 1"
+     },
+     {
+      "icon": "check",
+      "label": "cm off: 610"
+     },
+     {
+      "icon": "check",
+      "label": "Both off: 607"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "And the clock crop with `cm_enabled 0`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The clock's gold returns",
+    "caption": "With the pass off, the clock crop's dominant pixel is the gold the theme asked for.",
+    "panels": [
+     {
+      "icon": "clock",
+      "label": "Clock, cm on: black"
+     },
+     {
+      "icon": "gear",
+      "label": "cm_enabled 0"
+     },
+     {
+      "icon": "star",
+      "label": "#fccf8a: the gold"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A side effect worth knowing: with the pass on",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The terminal, before and after",
+    "caption": "With the pass on, foot looked opaque and dark; with it off, the theme's pale glass showed, unreadable, and alpha 1.0 made it solid.",
+    "panels": [
+     {
+      "icon": "eye",
+      "label": "Pass on: dark terminal"
+     },
+     {
+      "icon": "document",
+      "label": "foot.ini: alpha 0.2"
+     },
+     {
+      "icon": "cross",
+      "label": "Pass off: unreadable"
+     },
+     {
+      "icon": "check",
+      "label": "alpha=1.0: solid #eaeaea"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Two repairs that failed",
+    "caption": "Hyprland could not repair a running window: the opacity override changed nothing, and force_rgbx showed the premultiplied buffer.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "opacity override: unchanged"
+     },
+     {
+      "icon": "cross",
+      "label": "force_rgbx: #2e2e2e"
+     },
+     {
+      "icon": "loop",
+      "label": "Both reverted"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The main waybar consumed 98–100 %",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Same binary, two bars",
+    "caption": "The main waybar used a whole CPU, 37 CPU-minutes in 37 minutes; the desktop-widget waybar, the same binary, none.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "Main bar",
+      "value": 100,
+      "note": "98–100 %"
+     },
+     {
+      "label": "Widget bar",
+      "value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Bisection, each configuration measured for three",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The bisection, pair by pair",
+    "caption": "Every pair that held custom/menu spun at 100 percent; every other module, alone or paired, used none.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "Right modules, alone",
+      "value": 0
+     },
+     {
+      "label": "workspaces + taskbar",
+      "value": 0
+     },
+     {
+      "label": "submap + taskbar",
+      "value": 0
+     },
+     {
+      "label": "menu + taskbar",
+      "value": 100
+     },
+     {
+      "label": "menu + workspaces",
+      "value": 100
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Then variants of `custom/menu` alone",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Four ways to write custom/menu",
+    "caption": "Only exec with interval once spun; an hourly interval or a static format used nothing.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "exec, once (shipped)",
+      "value": 100
+     },
+     {
+      "label": "same, no tooltip",
+      "value": 100
+     },
+     {
+      "label": "exec, every 3600 s",
+      "value": 0
+     },
+     {
+      "label": "static format",
+      "value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The fix does not by itself cure",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two fixes, both needed",
+    "caption": "The menu fix alone gives a bar that idles but is still one color; with the pass off too, the bar draws and idles.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Menu fixed: idles"
+     },
+     {
+      "icon": "cross",
+      "label": "cm on: one color"
+     },
+     {
+      "icon": "check",
+      "label": "Both: draws and idles"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Hyprland's default `debug:damage_tracking = 2`",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Whole frames, nearly four times",
+    "caption": "Forcing whole frames put Hyprland at 198 percent CPU against 53: a diagnostic, not a fix.",
+    "unit": "% CPU",
+    "bars": [
+     {
+      "label": "Damage tracking 2",
+      "value": 53
+     },
+     {
+      "label": "Whole frames, 0",
+      "value": 198
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The cheapest host test",
+    "caption": "The host runs the GL-capable card while the guest uses it as a framebuffer; virtio-ramfb takes the GL path out.",
+    "panels": [
+     {
+      "icon": "gpu",
+      "label": "GL-capable card"
+     },
+     {
+      "icon": "disk",
+      "label": "Used as a framebuffer"
+     },
+     {
+      "icon": "cross",
+      "label": "virtio-ramfb: no GL"
+     },
+     {
+      "icon": "search",
+      "label": "Cheapest host test"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The upstream fix for both guest-side bugs",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Where the fixes belong",
+    "caption": "Both guest-side fixes belong in copal-prep.sh's stage-16 heredocs, edited on the Mac.",
+    "panels": [
+     {
+      "icon": "code",
+      "label": "copal-prep.sh, stage 16"
+     },
+     {
+      "icon": "document",
+      "label": "Menu: static format"
+     },
+     {
+      "icon": "gear",
+      "label": "cm off on virtio_gpu"
+     },
+     {
+      "icon": "laptop",
+      "label": "Edited on the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "A human check remains: open the UTM",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The check only a person can make",
+    "caption": "Open the UTM window, type for a minute, and confirm it refreshes whole: the probe cannot see the host.",
+    "panels": [
+     {
+      "icon": "person",
+      "label": "Open the UTM window"
+     },
+     {
+      "icon": "terminal",
+      "label": "Type for a minute"
+     },
+     {
+      "icon": "check",
+      "label": "Refreshes whole?"
+     },
+     {
+      "icon": "eye",
+      "label": "The probe cannot see"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Measured: with the client running against Xwayland",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two clipboards that stay apart",
+    "caption": "Neither selection crossed between X and Wayland: Xwayland bridges them only while an X window has focus, here never.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "wl-copy, then xclip: no"
+     },
+     {
+      "icon": "cross",
+      "label": "xclip, then wl-paste: no"
+     },
+     {
+      "icon": "eye",
+      "label": "Only with X focus"
+     },
+     {
+      "icon": "cross",
+      "label": "Here: never"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "To check it after a restart:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Checking the relay",
+    "caption": "After a restart: look for the processes, copy hello in the guest, and paste it on the Mac.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "pgrep the agents"
+     },
+     {
+      "icon": "terminal",
+      "label": "wl-copy hello"
+     },
+     {
+      "icon": "laptop",
+      "label": "Paste on the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "> **Superseded, 2026-09-11.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Folded into copal-clip",
+    "caption": "On 11 September the relay was folded into copal-clip, whose bridge verb is the same relay; the check became one pgrep.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "copal-vmclip"
+     },
+     {
+      "icon": "arrow",
+      "label": "Into copal-clip"
+     },
+     {
+      "icon": "loop",
+      "label": "bridge: the same relay"
+     },
+     {
+      "icon": "check",
+      "label": "Check: copal-clip bridge"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**What the theme actually specifies.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What each theme specifies",
+    "caption": "Each of five themes is one glass tint at 20 percent opacity, plus one neon palette shared by all five.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Five themes"
+     },
+     {
+      "icon": "eye",
+      "label": "One glass tint each"
+     },
+     {
+      "icon": "gear",
+      "label": "At 20 % opacity"
+     },
+     {
+      "icon": "star",
+      "label": "One shared neon palette"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The glass, as seen",
+    "caption": "Seen over this wallpaper, the glass is 20 percent tint over 80 percent wallpaper: a muddy olive for all five.",
+    "panels": [
+     {
+      "icon": "map",
+      "label": "Wallpaper: #889170"
+     },
+     {
+      "icon": "gear",
+      "label": "20 % tint, 80 % wall"
+     },
+     {
+      "icon": "eye",
+      "label": "helios: #9fa17c"
+     },
+     {
+      "icon": "eye",
+      "label": "eros: #797d6e"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Method.** `tools/copal-terminal-palettes.py` takes",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A palette from the theme's hues",
+    "caption": "Each theme token is a hue seed, moved in lightness only until it reads at 4.5 to 1 on the opaque tint.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "Theme tokens as seeds"
+     },
+     {
+      "icon": "gear",
+      "label": "Lightness only"
+     },
+     {
+      "icon": "check",
+      "label": "4.5:1 on the tint"
+     },
+     {
+      "icon": "star",
+      "label": "Brights: more saturated"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Cost.** The first cut was opaque everywhere.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Measuring alpha's cost",
+    "caption": "Alpha was measured: foot redrew a line ten times a second for six seconds, and Hyprland's ticks were read before and after.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Redraw ten a second"
+     },
+     {
+      "icon": "clock",
+      "label": "For six seconds"
+     },
+     {
+      "icon": "cpu",
+      "label": "Hyprland's ticks"
+     },
+     {
+      "icon": "eye",
+      "label": "Blur on, as set"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Applied to the bench with the default (helios).",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Applied, with backups",
+    "caption": "Helios is applied on the bench, with the sand backups and the earlier hades originals kept beside them.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "helios on the bench"
+     },
+     {
+      "icon": "disk",
+      "label": "foot.ini.sand-bak"
+     },
+     {
+      "icon": "disk",
+      "label": ".Xresources.sand-bak"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Open.** Switching a theme in Antiquity's",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Still open: following the menu",
+    "caption": "The Themes menu writes settings.json but does not re-run the script; a one-line Process would, and stage 17 should call it.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Menu writes settings"
+     },
+     {
+      "icon": "cross",
+      "label": "Script not re-run"
+     },
+     {
+      "icon": "code",
+      "label": "A one-line Process"
+     },
+     {
+      "icon": "wrench",
+      "label": "Stage 17: call it"
+     }
+    ]
+   }
+  ]
+ }
+]

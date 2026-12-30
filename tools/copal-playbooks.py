@@ -66,7 +66,7 @@ STORE = os.path.join(ROOT, "tools", "copal-store")
 PREP = os.path.join(ROOT, "copal-prep.sh")
 PROJECT_KEYS = ("playbook", "source", "origin", "build", "runs", "needs",
                 "stage", "category", "step", "weight", "levels", "summary")
-LEVELS = ("server", "medium", "full")
+LEVELS = ("server", "console", "medium", "full")
 PROGRAM_KEYS = ("program", "label", "shelf", "install", "mode", "gate", "home", "about")
 SHELL = "# shellcheck shell=sh"
 GATE = re.compile(r"^(\*|64|!(v6|v7|x32|x64|a64))(,(64|!(v6|v7|x32|x64|a64)))*$")

@@ -12,9 +12,13 @@
 #           level, space-separated: at full, three more engines beside
 #           Brave and Firefox ESR are only card and menu clutter.
 #
+# console has no display, so its browser is never installed: stage 4 does
+# not run there. The column is filled only because every level needs one.
+#
 # The terminal and the file manager are not here: they are chosen by the
 # session (foot first on Wayland, urxvt on X) and by what is installed, not
 # by level, in stage 4's desktop helpers.
 server|badwolf|
+console|badwolf|
 medium|badwolf|
 full|brave|dillo netsurf badwolf

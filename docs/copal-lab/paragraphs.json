@@ -1,0 +1,1770 @@
+[
+ {
+  "after": "**Scope of this report.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "In scope, and not",
+    "caption": "The experiment is confined to the two Zeros; the installer's later boards and PCs are outside these results.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Zero 1, Zero 2 W: in"
+     },
+     {
+      "icon": "globe",
+      "label": "Pi 1 to 5, PCs: later"
+     },
+     {
+      "icon": "cross",
+      "label": "No claim beyond them"
+     },
+     {
+      "icon": "document",
+      "label": "README: the installer now"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Target A (Zero 1 / Zero W)** requires",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Target A: armhf only",
+    "caption": "The ARM1176 core does not implement ARMv7-A, so an armv7 image will not execute on Target A.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "ARM1176 core"
+     },
+     {
+      "icon": "cross",
+      "label": "No ARMv7-A"
+     },
+     {
+      "icon": "check",
+      "label": "armhf it is"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Target B: aarch64 in practice",
+    "caption": "Alpine's armv7 kernel is built for the Cortex-A7 and its aarch64 kernel for the BCM2710, so aarch64 is the Zero 2 W's port.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Cortex-A53"
+     },
+     {
+      "icon": "cross",
+      "label": "armv7 kernel: A7"
+     },
+     {
+      "icon": "check",
+      "label": "aarch64: BCM2710"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Note (discrepancy to resolve during procedure).**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A note set aside once",
+    "caption": "The download was the armv7 port while armhf was intended; the note was correct and was wrongly set aside once.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Download: armv7"
+     },
+     {
+      "icon": "cpu",
+      "label": "Zero 1 needs armhf"
+     },
+     {
+      "icon": "cross",
+      "label": "Set aside once"
+     },
+     {
+      "icon": "check",
+      "label": "The note was right"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Interpretation:* the boot rainbow persisting",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "What the rainbow means",
+    "caption": "The rainbow persisting means the firmware could not find or load a kernel: a media-layout problem, not hardware.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "start.elf ran"
+     },
+     {
+      "icon": "search",
+      "label": "No kernel found"
+     },
+     {
+      "icon": "disk",
+      "label": "Layout, not hardware"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The artifact obtained was **not** the",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not the ISO: the tarball",
+    "caption": "The artifact obtained was the Raspberry Pi release tarball, not the installer ISO first identified.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Not the .iso"
+     },
+     {
+      "icon": "box",
+      "label": "alpine-rpi tarball"
+     },
+     {
+      "icon": "document",
+      "label": "69,090,580 bytes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is the correct artifact for these targets.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copied, not imaged",
+    "caption": "The Pi's firmware expects a FAT partition of files, which the tarball supplies, copied rather than written as a block image.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "ISO: other bootloaders"
+     },
+     {
+      "icon": "gear",
+      "label": "Pi firmware wants FAT"
+     },
+     {
+      "icon": "check",
+      "label": "Files copied onto FAT"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Extraction was performed on macOS by double-clicking",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "The biggest files in the payload",
+    "caption": "The payload's three largest parts: the modloop, the kernel and the initramfs.",
+    "unit": "MB",
+    "bars": [
+     {
+      "label": "modloop-rpi",
+      "value": 37.7
+     },
+     {
+      "label": "vmlinuz-rpi",
+      "value": 7.6
+     },
+     {
+      "label": "initramfs-rpi",
+      "value": 6.1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Hypothesis (subsequently falsified)",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One image for both? No",
+    "caption": "The Zero 2 W's device tree is present and ARMv6 code runs on an A53, so one image was inferred, and never booted.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Zero 2 W .dtb present"
+     },
+     {
+      "icon": "cpu",
+      "label": "ARMv6 runs on A53"
+     },
+     {
+      "icon": "search",
+      "label": "So one image?"
+     },
+     {
+      "icon": "cross",
+      "label": "Inferred, not booted"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**This inference was wrong, and was recorded",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two true premises, no kernel",
+    "caption": "Both premises are true, and neither concerns the kernel, so the conclusion does not follow.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Premise 1: true"
+     },
+     {
+      "icon": "check",
+      "label": "Premise 2: true"
+     },
+     {
+      "icon": "cpu",
+      "label": "Neither about the kernel"
+     },
+     {
+      "icon": "cross",
+      "label": "Conclusion fails"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "`config.txt` is declared non-editable",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Settings go in usercfg.txt",
+    "caption": "config.txt is overwritten on upgrade and includes usercfg.txt, so display settings go there.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "config.txt: overwritten"
+     },
+     {
+      "icon": "list",
+      "label": "include usercfg.txt"
+     },
+     {
+      "icon": "document",
+      "label": "Settings go there"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "The console is on tty1",
+    "caption": "cmdline.txt already sends the kernel console to the framebuffer, so the framebuffer is the default path.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "cmdline.txt"
+     },
+     {
+      "icon": "terminal",
+      "label": "console=tty1"
+     },
+     {
+      "icon": "check",
+      "label": "Framebuffer by default"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The SD card used was the same medium",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The same card, read again",
+    "caption": "The card from Attempt 1 was inspected on the Mac, with the partition table the Imager wrote.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Attempt 1's card"
+     },
+     {
+      "icon": "list",
+      "label": "Imager's partitions"
+     },
+     {
+      "icon": "laptop",
+      "label": "Read on the Mac"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The FAT partition is **135.3 MB**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A small FAT, a big hole",
+    "caption": "The FAT16 partition is 135.3 MB on a 128.2 GB card, and 128.0 GB is unallocated.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "FAT16: 135.3 MB"
+     },
+     {
+      "icon": "box",
+      "label": "128.0 GB unallocated"
+     },
+     {
+      "icon": "cross",
+      "label": "Deleting files: no change"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Alpine payload was copied into the root",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Copied with Finder",
+    "caption": "The Alpine payload was copied into the root of this partition with Finder.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "Alpine payload"
+     },
+     {
+      "icon": "laptop",
+      "label": "Finder copy"
+     },
+     {
+      "icon": "disk",
+      "label": "Root of the FAT"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*(Detail of the final, working media",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Kept, or remade?",
+    "caption": "Still to record: whether the 135 MB FAT16 partition was kept or repartitioned and reformatted.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "135 MB FAT16"
+     },
+     {
+      "icon": "search",
+      "label": "Kept as it was?"
+     },
+     {
+      "icon": "wrench",
+      "label": "Or remade?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Following the difficulties recorded in Steps 2 and 5a",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two errors, one script",
+    "caption": "Automating the preparation removes the two manual errors: the wrong device, and an undersized or wrong partition.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Wrong device chosen"
+     },
+     {
+      "icon": "cross",
+      "label": "Partition too small"
+     },
+     {
+      "icon": "code",
+      "label": "One script: copal-prep.sh"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Acquires and verifies the release.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Fetch, verify, or refuse",
+    "caption": "With no arguments the script downloads the release and its .sha256, and writes nothing unless it verifies.",
+    "panels": [
+     {
+      "icon": "globe",
+      "label": "Download + .sha256"
+     },
+     {
+      "icon": "shield",
+      "label": "Verify or refuse"
+     },
+     {
+      "icon": "loop",
+      "label": "Resume: curl -C -"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The copy obtained in Step 1 was independently hashed",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Step 1's copy was whole",
+    "caption": "Step 1's copy matched the published checksum, so Attempt 1 did not fail on a corrupt archive.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Hashed on the host"
+     },
+     {
+      "icon": "check",
+      "label": "Matches published"
+     },
+     {
+      "icon": "cross",
+      "label": "Not a corrupt archive"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Locates and validates the extracted",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Check, choose, erase, partition",
+    "caption": "Stages 1 to 3: check the payload, take a whole external disk, require ERASE, and write an MBR with a FAT32 COPALBOOT.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Check the payload"
+     },
+     {
+      "icon": "disk",
+      "label": "A whole external disk"
+     },
+     {
+      "icon": "lock",
+      "label": "Type ERASE"
+     },
+     {
+      "icon": "list",
+      "label": "MBR, FAT32"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Superseded, twice.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The layout, changed twice",
+    "caption": "COPALBOOT went from 2 GB to 4 GB, and COPALROOT from free space, to a fixed 16 GB, to the whole remainder.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "2 GB, rest free"
+     },
+     {
+      "icon": "box",
+      "label": "Then 16 GB root"
+     },
+     {
+      "icon": "check",
+      "label": "4 GB, root to end"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Flag, copy, check, eject",
+    "caption": "Stages 4 to 7: set the bootable flag, copy the payload as files, check every required file, and eject.",
+    "panels": [
+     {
+      "icon": "flag",
+      "label": "Bootable flag"
+     },
+     {
+      "icon": "document",
+      "label": "Copy as files"
+     },
+     {
+      "icon": "check",
+      "label": "Check every file"
+     },
+     {
+      "icon": "usb",
+      "label": "Flush and eject"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The distinction preserved by step 5",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The central lesson",
+    "caption": "The payload is copied onto a filesystem, never written as a block image.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Copied onto FAT"
+     },
+     {
+      "icon": "cross",
+      "label": "Never a block image"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Each stage pauses and describes its action",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Every stage asks first",
+    "caption": "Each stage describes itself and waits for Enter; stages 0 to 2 abort cleanly, and stage 3 cannot be undone.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Describe, then Enter"
+     },
+     {
+      "icon": "check",
+      "label": "0 to 2: safe stop"
+     },
+     {
+      "icon": "cross",
+      "label": "3: no way back"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "was executed on the macOS host with the SD card",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "First run, clean",
+    "caption": "The script ran on the macOS host and completed on its first run, with no errors and no warnings.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Run on macOS"
+     },
+     {
+      "icon": "document",
+      "label": "Transcript kept"
+     },
+     {
+      "icon": "check",
+      "label": "No errors, no warnings"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The run's sizes",
+    "caption": "The archive transferred, the extracted payload, and the payload on the card, as the run measured them.",
+    "unit": "MiB",
+    "bars": [
+     {
+      "label": "Archive",
+      "value": 65.8
+     },
+     {
+      "label": "Extracted payload",
+      "value": 73
+     },
+     {
+      "label": "Payload on card",
+      "value": 75
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The prior partition layout",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Before and after",
+    "caption": "The Imager's 135.3 MB FAT16 layout was replaced by the 2 GB FAT32 layout, confirming the erase and repartition.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Before: FAT16, 135.3 MB"
+     },
+     {
+      "icon": "wrench",
+      "label": "Erased, repartitioned"
+     },
+     {
+      "icon": "check",
+      "label": "After: FAT32, 2.0 GB"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Correction to § IV-B Step 2.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Too small? No",
+    "caption": "The measured payload of 75 MiB fits within 135.3 MB, so insufficient capacity is excluded.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Too small?"
+     },
+     {
+      "icon": "box",
+      "label": "Payload: 75 MiB"
+     },
+     {
+      "icon": "check",
+      "label": "Fits in 135.3 MB"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "What is left as the cause",
+    "caption": "With corruption and capacity excluded, the imaging method remains; FAT16 and the bootable flag stay open.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Corrupt download: no"
+     },
+     {
+      "icon": "cross",
+      "label": "Too small: no"
+     },
+     {
+      "icon": "target",
+      "label": "Imaging method: yes"
+     },
+     {
+      "icon": "search",
+      "label": "FAT16, flag: open"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*(Pending: boot of the scripted card",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Still to do",
+    "caption": "Pending: boot the scripted card on Target A and repeat the configuration with the corrected layout.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "Boot the new card"
+     },
+     {
+      "icon": "loop",
+      "label": "Repeat Steps 5, 5a"
+     },
+     {
+      "icon": "disk",
+      "label": "Corrected layout"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Result: SUCCESS.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The Zero 1 boots",
+    "caption": "The Zero 1 booted Alpine from the manually prepared card and reached a console; no rainbow.",
+    "panels": [
+     {
+      "icon": "power",
+      "label": "Zero 1 boots"
+     },
+     {
+      "icon": "terminal",
+      "label": "Console reached"
+     },
+     {
+      "icon": "check",
+      "label": "No rainbow"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is the controlled comparison",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One thing changed",
+    "caption": "The same card and the same board, differing only in the preparation method, booted: so the method was the cause.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Same card"
+     },
+     {
+      "icon": "cpu",
+      "label": "Same board"
+     },
+     {
+      "icon": "wrench",
+      "label": "New method only"
+     },
+     {
+      "icon": "target",
+      "label": "So: the method"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The `armhf` (ARMv6) port is confirmed correct",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "armhf: right for the Zero 1",
+    "caption": "The armhf port is confirmed correct for Target A.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "armhf, ARMv6"
+     },
+     {
+      "icon": "check",
+      "label": "Right for Zero 1"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The Raspberry Pi Zero 1 exposes a single USB",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Everything through one port",
+    "caption": "The Zero 1 has one USB OTG data port, so a hub carries the keyboard, the mouse and the Ethernet adapter.",
+    "panels": [
+     {
+      "icon": "usb",
+      "label": "One OTG port"
+     },
+     {
+      "icon": "plug",
+      "label": "USB mini hub"
+     },
+     {
+      "icon": "person",
+      "label": "Keyboard and mouse"
+     },
+     {
+      "icon": "network",
+      "label": "Ethernet: UE306"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This satisfies both console paths",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Both console paths at once",
+    "caption": "A local keyboard for the framebuffer console, and a wired network device for the fallback.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "Local console"
+     },
+     {
+      "icon": "network",
+      "label": "Network path"
+     },
+     {
+      "icon": "check",
+      "label": "Both at once"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Network interface enumeration.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "eth0, with no driver hunt",
+    "caption": "The UE306 appeared as eth0, DOWN; its r8152 driver is already in the stock modloop.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "UE306 as eth0"
+     },
+     {
+      "icon": "box",
+      "label": "r8152 in modloop"
+     },
+     {
+      "icon": "check",
+      "label": "No driver to fetch"
+     },
+     {
+      "icon": "power",
+      "label": "DOWN: unconfigured"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "First-boot login is as `root`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "First login, then setup",
+    "caption": "Log in as root with no password, then configure with setup-alpine.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "root, no password"
+     },
+     {
+      "icon": "terminal",
+      "label": "setup-alpine"
+     },
+     {
+      "icon": "pin",
+      "label": "Hostname: hotdog"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The `f` option benchmarks",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The fastest mirror",
+    "caption": "Option f benchmarks every published mirror and picks the lowest-latency one.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Option f"
+     },
+     {
+      "icon": "globe",
+      "label": "Test every mirror"
+     },
+     {
+      "icon": "trophy",
+      "label": "Berkeley's OCF"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Disk-selection hazard",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Every disk answer erases",
+    "caption": "Choosing mmcblk0 leads to sys, data or crypt, and all three erase the whole card.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "Disk: mmcblk0"
+     },
+     {
+      "icon": "list",
+      "label": "sys, data or crypt"
+     },
+     {
+      "icon": "cross",
+      "label": "All erase the card"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Back to the rainbow",
+    "caption": "The erase would take the firmware, kernel and device trees, and return the Pi to Attempt 1's failure.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "Firmware files gone"
+     },
+     {
+      "icon": "box",
+      "label": "Kernel gone"
+     },
+     {
+      "icon": "cross",
+      "label": "Attempt 1 again"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The correct answer at the first prompt",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Answer: none",
+    "caption": "The right answer is none: the image is diskless, and the FAT partition is all the storage.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Answer: none"
+     },
+     {
+      "icon": "ram",
+      "label": "Runs from RAM"
+     },
+     {
+      "icon": "disk",
+      "label": "FAT: all the storage"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "In this run the second prompt was reached",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Stopped in time",
+    "caption": "Ctrl-C before the erase confirmation: nothing written, and the earlier answers already applied.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Ctrl-C before y/N"
+     },
+     {
+      "icon": "check",
+      "label": "Nothing written"
+     },
+     {
+      "icon": "check",
+      "label": "Answers kept"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Persistence by hand",
+    "caption": "setup-lbu and setup-apkcache point at the FAT partition, and lbu commit -d writes the overlay.",
+    "panels": [
+     {
+      "icon": "disk",
+      "label": "setup-lbu: p1"
+     },
+     {
+      "icon": "box",
+      "label": "setup-apkcache"
+     },
+     {
+      "icon": "lock",
+      "label": "lbu commit -d"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The resulting `hotdog.apkovl.tar.gz`",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The system is one archive",
+    "caption": "The overlay archive is the installed system, rebuilt from it at each boot.",
+    "panels": [
+     {
+      "icon": "box",
+      "label": "hotdog.apkovl.tar.gz"
+     },
+     {
+      "icon": "loop",
+      "label": "Read at each boot"
+     },
+     {
+      "icon": "ram",
+      "label": "Rebuilt in RAM"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Credential handling note.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A password on a label",
+    "caption": "The root password is on a label on the chassis; outside the bench, use public keys and no passwords.",
+    "panels": [
+     {
+      "icon": "key",
+      "label": "Password on a label"
+     },
+     {
+      "icon": "people",
+      "label": "Anyone at the bench"
+     },
+     {
+      "icon": "lock",
+      "label": "Keys, no passwords"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Diskless-mode persistence.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "RAM first, card on request",
+    "caption": "The root is unpacked into a tmpfs at each boot; changes reach the card only by a commit.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "Root in a tmpfs"
+     },
+     {
+      "icon": "cross",
+      "label": "Changes stay in RAM"
+     },
+     {
+      "icon": "disk",
+      "label": "lbu commit -d saves"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Any change not followed by",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "No commit, no change",
+    "caption": "Any change not committed, password, network or packages, is lost at the next power cycle.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "A change"
+     },
+     {
+      "icon": "cross",
+      "label": "No commit"
+     },
+     {
+      "icon": "power",
+      "label": "Power cycle: lost"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*(To be verified and recorded:",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Four things to record",
+    "caption": "Still to record: the DHCP address, the USB listing, the hub's current, and the baseline free memory.",
+    "panels": [
+     {
+      "icon": "network",
+      "label": "DHCP address"
+     },
+     {
+      "icon": "usb",
+      "label": "lsusb listing"
+     },
+     {
+      "icon": "lightning",
+      "label": "Hub current"
+     },
+     {
+      "icon": "ram",
+      "label": "free -m baseline"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Result: failure, and a failure with no diagnostic",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Nothing at all",
+    "caption": "No display, no rainbow, no console: indistinguishable from a dead card or a dead board.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "No display"
+     },
+     {
+      "icon": "cross",
+      "label": "No rainbow"
+     },
+     {
+      "icon": "cross",
+      "label": "No console"
+     },
+     {
+      "icon": "bug",
+      "label": "Like a dead board"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*Interpretation.* Note that this failure",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Not the rainbow this time",
+    "caption": "The rainbow means no kernel was loaded; here the firmware handed off, and the kernel itself stopped.",
+    "panels": [
+     {
+      "icon": "cross",
+      "label": "Rainbow: no kernel"
+     },
+     {
+      "icon": "eye",
+      "label": "This time: dark"
+     },
+     {
+      "icon": "check",
+      "label": "Firmware handed off"
+     },
+     {
+      "icon": "cpu",
+      "label": "Kernel stopped"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The mechanism is in the ARM kernel's early boot path.",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Built for ARMv6 only",
+    "caption": "Alpine's armhf kernel is configured for ARMv6 and the BCM2835, without ARMv7 support.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "CONFIG_CPU_V6K"
+     },
+     {
+      "icon": "cross",
+      "label": "No CONFIG_CPU_V7"
+     },
+     {
+      "icon": "cpu",
+      "label": "ARCH_BCM2835"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Spinning before any console",
+    "caption": "The lookup of the A53's MIDR finds no entry, branches to __error_p, and the core spins with no way to report it.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Look up the MIDR"
+     },
+     {
+      "icon": "cross",
+      "label": "0x410fd034: none"
+     },
+     {
+      "icon": "arrow",
+      "label": "Branch: __error_p"
+     },
+     {
+      "icon": "loop",
+      "label": "The core spins"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Conclusion.** Alpine's ARM ports",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A port for each board",
+    "caption": "The mapping is by board: armhf for the Zero, Zero W and Pi 1; armv7 for the Pi 2B v1.1; aarch64 for the Zero 2 W and later.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Zero, Pi 1: armhf"
+     },
+     {
+      "icon": "cpu",
+      "label": "Pi 2B v1.1: armv7"
+     },
+     {
+      "icon": "cpu",
+      "label": "Zero 2 W on: aarch64"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Method correction adopted.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Read the kernel, not the name",
+    "caption": "A payload is identified by its kernel configuration, not its filename.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "CONFIG_ARM64: aarch64"
+     },
+     {
+      "icon": "gear",
+      "label": "CONFIG_CPU_V7: armv7"
+     },
+     {
+      "icon": "gear",
+      "label": "CONFIG_CPU_V6K: armhf"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "MODEL= decides",
+    "caption": "The script takes MODEL=, derives the architecture, refuses a contradiction, and checks the payload before writing.",
+    "panels": [
+     {
+      "icon": "list",
+      "label": "MODEL= given"
+     },
+     {
+      "icon": "gear",
+      "label": "ARCH derived"
+     },
+     {
+      "icon": "shield",
+      "label": "Contradiction refused"
+     },
+     {
+      "icon": "search",
+      "label": "Checked before writing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "*A note on evidence.*",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Untested until it failed",
+    "caption": "An inference was labeled an observation; it was not tested until Attempt 3, on hardware that fails silently.",
+    "panels": [
+     {
+      "icon": "document",
+      "label": "Labeled observation"
+     },
+     {
+      "icon": "search",
+      "label": "Untested until IV-C"
+     },
+     {
+      "icon": "cross",
+      "label": "A silent failure"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Interpretation.** 391 MiB free",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Room for a TUI, and X11",
+    "caption": "391 MiB free holds a TUI of a few megabytes, and a minimal X11 or Wayland stack of 40 to 80 MiB.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "391 MiB free"
+     },
+     {
+      "icon": "terminal",
+      "label": "TUI: a few MB"
+     },
+     {
+      "icon": "film",
+      "label": "X11: 40 to 80 MiB"
+     },
+     {
+      "icon": "check",
+      "label": "Fits, with margin"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The limiting factor for a graphical target",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Speed, not memory",
+    "caption": "The limit is expected to be throughput: one in-order core at 1 GHz, no NEON, ARMv6 with VFPv2.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "One in-order core"
+     },
+     {
+      "icon": "clock",
+      "label": "1 GHz, no NEON"
+     },
+     {
+      "icon": "gear",
+      "label": "ARMv6, VFPv2"
+     },
+     {
+      "icon": "clock",
+      "label": "Latency, not memory"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**This is the principal negative result",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The virtue is the limit",
+    "caption": "The same RAM-resident design that makes Alpine small keeps a graphical environment from being installed.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "Small: runs from RAM"
+     },
+     {
+      "icon": "disk",
+      "label": "RAM holds the root"
+     },
+     {
+      "icon": "cross",
+      "label": "No room for X11"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "TUI fits, GUI does not",
+    "caption": "A TUI of a few megabytes stays within the diskless model; a graphical target does not.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "TUI: fits"
+     },
+     {
+      "icon": "film",
+      "label": "Graphical: does not"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "Note that this ceiling is invisible",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "One number, two budgets",
+    "caption": "391 MiB free said X would fit to run; it said nothing about installing it, which fills the tmpfs root.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "391 MiB free"
+     },
+     {
+      "icon": "check",
+      "label": "Running X: fits"
+     },
+     {
+      "icon": "cross",
+      "label": "Installing X: not"
+     },
+     {
+      "icon": "scale",
+      "label": "Two budgets"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Resolution.** The diskless model",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "A root on the card",
+    "caption": "The FAT partition stays the boot partition, and the root moves to ext4 on a second partition.",
+    "panels": [
+     {
+      "icon": "gear",
+      "label": "FAT: firmware boot"
+     },
+     {
+      "icon": "disk",
+      "label": "ext4: mmcblk0p2"
+     },
+     {
+      "icon": "document",
+      "label": "root= in cmdline"
+     },
+     {
+      "icon": "check",
+      "label": "Packages persist"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "was amended accordingly to lay down both",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Partition on the host",
+    "caption": "Both partitions are made on the host, because the running kernel will not re-read its own card's table.",
+    "panels": [
+     {
+      "icon": "laptop",
+      "label": "Both made on host"
+     },
+     {
+      "icon": "lock",
+      "label": "Boot partition in use"
+     },
+     {
+      "icon": "cross",
+      "label": "No re-read on Pi"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Revision to the sizes.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "16 GB, chosen without asking",
+    "caption": "A fixed 16 GB root stranded about 108 GB; the root now takes the rest, and the boot 4 GB.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "16 GB: surely enough?"
+     },
+     {
+      "icon": "cross",
+      "label": "About 108 GB stranded"
+     },
+     {
+      "icon": "check",
+      "label": "ROOT_SIZE=R: the rest"
+     },
+     {
+      "icon": "disk",
+      "label": "BOOT_SIZE: 4 GB"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "Old cards still grow",
+    "caption": "Stage 8 stays for cards made under the old default, and does nothing when the root reaches the end.",
+    "panels": [
+     {
+      "icon": "wrench",
+      "label": "Stage 8: stage_grow"
+     },
+     {
+      "icon": "check",
+      "label": "No-op at the end"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The § V-A measurement is the instructive one",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Two budgets in one figure",
+    "caption": "A single free-memory figure conflates the working set of running and the tmpfs root of installing.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "One free figure"
+     },
+     {
+      "icon": "gear",
+      "label": "Running: working set"
+     },
+     {
+      "icon": "disk",
+      "label": "Installing: tmpfs"
+     },
+     {
+      "icon": "cross",
+      "label": "Not interchangeable"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "This is not an argument against Alpine",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Keep Alpine, drop a mode",
+    "caption": "Alpine stays; only the diskless mode goes, and stage 2 keeps it for a TUI system.",
+    "panels": [
+     {
+      "icon": "check",
+      "label": "Keep Alpine"
+     },
+     {
+      "icon": "cross",
+      "label": "Drop diskless mode"
+     },
+     {
+      "icon": "terminal",
+      "label": "Stage 2: TUI keeps it"
+     },
+     {
+      "icon": "disk",
+      "label": "Gentler on the card"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "The methodological consequence is that",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Check first, then boot",
+    "caption": "Verify before the write: the port check reads the kernel configuration on the host, and usercfg.txt changes one line a boot.",
+    "panels": [
+     {
+      "icon": "search",
+      "label": "Verify before writing"
+     },
+     {
+      "icon": "laptop",
+      "label": "Config read on host"
+     },
+     {
+      "icon": "document",
+      "label": "One change a boot"
+     },
+     {
+      "icon": "loop",
+      "label": "Boot between changes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Alpine's ARM ports are not interchangeable across Raspberry",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Board first, then port",
+    "caption": "The port is mapped by board and read from the kernel's configuration, not from the filename.",
+    "panels": [
+     {
+      "icon": "cpu",
+      "label": "Name the board"
+     },
+     {
+      "icon": "gear",
+      "label": "Read kernel config"
+     },
+     {
+      "icon": "check",
+      "label": "The right port"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The diskless model cannot host a graphical",
+  "diagrams": [
+   {
+    "kind": "bars",
+    "title": "Two budgets on the Zero 1",
+    "caption": "Free memory after boot, against the tmpfs root that installing X11 exhausted.",
+    "unit": "MiB",
+    "bars": [
+     {
+      "label": "Free after boot",
+      "value": 391
+     },
+     {
+      "label": "tmpfs root, about",
+      "value": 200,
+      "note": "about half of 427"
+     }
+    ]
+   },
+   {
+    "kind": "story",
+    "title": "RAM full, card empty",
+    "caption": "The root is a tmpfs of about half of memory; X11 fills it while the card stays 99 % empty.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "tmpfs: 100 %"
+     },
+     {
+      "icon": "disk",
+      "label": "Card: 99 % empty"
+     },
+     {
+      "icon": "cross",
+      "label": "No layout fixes it"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**The framebuffer console is the default, not the fallback.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "The default, not the fallback",
+    "caption": "cmdline.txt ships console=tty1; the serial or network path would be the addition, and was not needed.",
+    "panels": [
+     {
+      "icon": "terminal",
+      "label": "console=tty1"
+     },
+     {
+      "icon": "check",
+      "label": "Framebuffer default"
+     },
+     {
+      "icon": "network",
+      "label": "Network: not needed"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "after": "**Outstanding.**",
+  "diagrams": [
+   {
+    "kind": "story",
+    "title": "Still to measure",
+    "caption": "Two measurements remain: X.Org against tmux with free -m, and the Step 5 observations; stages 4 to 15 are tracked elsewhere.",
+    "panels": [
+     {
+      "icon": "ram",
+      "label": "X.Org vs tmux"
+     },
+     {
+      "icon": "usb",
+      "label": "DHCP, lsusb, hub"
+     },
+     {
+      "icon": "list",
+      "label": "Stages 4 to 15"
+     }
+    ]
+   }
+  ]
+ }
+]

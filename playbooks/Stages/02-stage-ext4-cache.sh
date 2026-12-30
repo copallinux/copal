@@ -6,7 +6,7 @@
 # category: System
 # step:     Format p2 and move the apk cache
 # weight:   6
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Formats the card's second partition as ext4 and moves the package cache onto it.
 #           Packages downloaded now survive the reboot that is coming.
 
@@ -73,7 +73,7 @@ MSG
     lbu exclude "$P2MNT/cache"
 
     say "Committing"
-    lbu commit -d || die "lbu commit failed"
+    commit_overlay || die "lbu commit failed"
 
     # Prove the mount point really is in the overlay rather than assuming it.
     say "Verifying the overlay contains the mount point"

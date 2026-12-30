@@ -1,0 +1,2021 @@
+{
+ "name": "copal-system-hardening",
+ "category": "copal",
+ "series_title": "Update and Lock Down the Bench",
+ "one_line": "Whether PHP, Node and Python on Copal's bench had their security fixes, what each runtime needs to be hardened, and why the real risk is the process and sixteen daemons installed but switched off.",
+ "prereqs": [
+  "copal-integration"
+ ],
+ "keywords": [
+  "security updates",
+  "Alpine apk",
+  "PHP 8.3 and 8.5",
+  "Node.js 24.22.1",
+  "Python 3.14 and certifi",
+  "sshd hardening",
+  "OpenRC services",
+  "ufw firewall"
+ ],
+ "tldr": "PHP was already patched by an upgrade typed by hand the night before, but Node's 24.22.1 security release reached Alpine after it and still waits, because a daily job refreshes the index and never upgrades. Only sshd listens, and soundly; the risk is sixteen daemons installed by catalog sweeps and switched off, with no firewall behind them, and an eighteen-step checklist answers it.",
+ "question": "Did PHP need its security update, and what do PHP, Node and Python on the bench, and the install base behind it, need to be locked down?",
+ "summary": "On Copal's bench, an Alpine 3.24.3 aarch64 guest under UTM with 2,804 packages, the package index, the upstream feeds and each runtime's effective settings were read as an unprivileged user on 23 October 2026, and nothing was changed. PHP is already patched: an apk upgrade typed by hand at 20:22 UTC on 22 October took php83 from 8.3.33 to 8.3.36 and php85 from 8.5.10 to 8.5.12, which fix CVE-2026-109618 and CVE-2026-109619, two unauthenticated remote-code-execution flaws rated 9.2. Node is not: 24.22.1, the security release of 21 October with ten CVEs, four of them High, reached Alpine's index after that upgrade and waits, with the ada-libs 4.0.0 it needs. Python 3.14.9 is not yet in Alpine, but its main fix, dropping the compromised emSign CA, already arrived in ca-certificates 20261020. The gap is the process: a daily job at 09:00 UTC refreshes the index and never upgrades. Two PHP runtimes are installed where one was asked for, because Composer depends on php85, and one pip package, pyadi-iio 0.0.21, sits where apk cannot see it. Only sshd listens, on TCP 22, and its configuration is sound; six more lines would narrow what a stolen key can do. The risk is what is switched off: sixteen daemons from catalog sweeps, each one command from listening, with no firewall running, and iiod enabled and crashing on a VM with no IIO hardware. The report ends with an eighteen-step checklist, ten suggested removals and eight backlog entries; none of it has been run.",
+ "passes": [
+  {
+   "text": "Paul works on a pretend computer that lives inside his Mac. The programs on it are like toys, and sometimes the people who make a toy send a fix for a part that could break. The fix for one toy, PHP, came just in time: someone put it in the night before. The fix for another toy, Node, came a little later, and it is still waiting, because the computer only reads the list of fixes every morning; it never puts them in by itself. The computer has only one door open, and that door has a good lock. But its cupboard holds sixteen more doors, closed but ready, each one switch away from opening, and no fence goes around the house. So the answer is a list of chores, done in order.",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "A fix in time, a fix that waits",
+     "caption": "The big picture: fixes arrive for the computer's programs; PHP's was put in in time, and Node's is still waiting.",
+     "panels": [
+      {
+       "icon": "computer",
+       "label": "A pretend computer"
+      },
+      {
+       "icon": "mail",
+       "label": "Fixes arrive"
+      },
+      {
+       "icon": "check",
+       "label": "PHP: in, in time"
+      },
+      {
+       "icon": "clock",
+       "label": "Node: still waiting"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "One locked door, sixteen closed ones",
+     "caption": "A second picture: one open door with a good lock, sixteen more ready to open, no fence, and a list of chores.",
+     "panels": [
+      {
+       "icon": "lock",
+       "label": "One door, locked well"
+      },
+      {
+       "icon": "box",
+       "label": "Sixteen closed doors"
+      },
+      {
+       "icon": "cross",
+       "label": "No fence"
+      },
+      {
+       "icon": "list",
+       "label": "A list of chores"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The bench is a Copal machine: Alpine Linux 3.24.3, a guest under UTM on a Mac, with 2,804 packages. The author asked whether PHP needed its security update, and what PHP, Node and Python need to be hardened. Alpine's package manager, apk, refreshes its list of what is available every day at 09:00 UTC, but it upgrades only when someone types the command. The review, which only read, went in order: what is pending against that list; whether upstream calls each update a security fix; which settings each runtime really uses; and every service enabled, running or merely installed, traced to the catalog row that installed it. PHP was patched the night before. Node's security release waits. Python's main fix came in the certificate bundle. Only the SSH server listens, and it is sound. Sixteen daemons from the store's test sweeps sit one command from listening, with no firewall. The answer is an eighteen-step checklist, not yet run.",
+   "diagrams": [
+    {
+     "kind": "usecase",
+     "title": "Who uses the review, and for what",
+     "caption": "UML use cases, the outside: the author, apk, the upstream feeds and doas, and what each is used for in the review.",
+     "system": "The bench review",
+     "actors": [
+      {
+       "id": "author",
+       "label": "The author",
+       "side": "left"
+      },
+      {
+       "id": "doas",
+       "label": "doas (root)",
+       "side": "left"
+      },
+      {
+       "id": "apk",
+       "label": "apk",
+       "side": "right"
+      },
+      {
+       "id": "feeds",
+       "label": "Upstream feeds",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Find pending updates"
+      },
+      {
+       "id": "c2",
+       "label": "Confirm security fixes"
+      },
+      {
+       "id": "c3",
+       "label": "Read live settings"
+      },
+      {
+       "id": "c4",
+       "label": "List services, ports"
+      },
+      {
+       "id": "c5",
+       "label": "Trace catalog rows"
+      },
+      {
+       "id": "c6",
+       "label": "Write the checklist"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "c1"
+      ],
+      [
+       "author",
+       "c2"
+      ],
+      [
+       "author",
+       "c3"
+      ],
+      [
+       "author",
+       "c4"
+      ],
+      [
+       "author",
+       "c5"
+      ],
+      [
+       "author",
+       "c6"
+      ],
+      [
+       "doas",
+       "c3"
+      ],
+      [
+       "apk",
+       "c1"
+      ],
+      [
+       "apk",
+       "c5"
+      ],
+      [
+       "feeds",
+       "c2"
+      ]
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "The review, start to end",
+     "caption": "UML activity, one level in: the pending list, a check for security releases, live settings, services, catalog rows, then the checklist.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Start",
+       "kind": "start",
+       "sub": "index of 09:00 UTC"
+      },
+      {
+       "id": "a1",
+       "label": "Pending list",
+       "kind": "action",
+       "sub": "apk version -l '<'"
+      },
+      {
+       "id": "d",
+       "label": "Security release?",
+       "kind": "decision"
+      },
+      {
+       "id": "a2",
+       "label": "Mark it first",
+       "kind": "action",
+       "sub": "nodejs 24.22.1"
+      },
+      {
+       "id": "a3",
+       "label": "Live settings",
+       "kind": "action",
+       "sub": "php -i, sshd -T"
+      },
+      {
+       "id": "a4",
+       "label": "Services, ports",
+       "kind": "action",
+       "sub": "rc-update, netstat"
+      },
+      {
+       "id": "a5",
+       "label": "Catalog row",
+       "kind": "action",
+       "sub": "apk info -W"
+      },
+      {
+       "id": "e",
+       "label": "Checklist",
+       "kind": "end",
+       "sub": "18 steps"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a1"
+      },
+      {
+       "from": "a1",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "a2",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "a3",
+       "label": "no"
+      },
+      {
+       "from": "a2",
+       "to": "a3"
+      },
+      {
+       "from": "a3",
+       "to": "a4"
+      },
+      {
+       "from": "a4",
+       "to": "a5"
+      },
+      {
+       "from": "a5",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "text": "The parts: apk and its index on disk, /var/cache/apk/APKINDEX.*, refreshed by /sbin/apk update daily at 09:00 UTC; the feeds, Alpine's secdb, Node's dist index, php.net's release JSON and endoflife.date; the runtimes; sshd; and OpenRC. The pending set P holds every package p with I(p) < X(p), where I(p) is its installed version and X(p) the version in the index; apk's version command lists it. Of P, the feeds flag one security release: nodejs, 24.18.1 against 24.22.1, which needs ada-libs 4.0.0. A fix waits w = U − T, where T is when it reaches the bench's index and U the next apk upgrade; no job sets U. sshd keeps the first value it reads for each keyword, so Copal's managed block, first in sshd_config, decides: MaxAuthTries would go from 6 to 3, LoginGraceTime from 120 to 30 seconds. Listening now: L = 1, TCP 22; one rc-update add away: D = 16.",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The parts, and what each hands the next",
+     "caption": "UML components, two levels in: Alpine's repositories, the index, the feeds, the upgrade, the runtimes, and the script whose catalog rows installed the daemons.",
+     "system": "The bench",
+     "parts": [
+      {
+       "id": "repo",
+       "label": "Alpine v3.24",
+       "sub": "main, community"
+      },
+      {
+       "id": "idx",
+       "label": "apk index",
+       "sub": "09:00 UTC daily"
+      },
+      {
+       "id": "feeds",
+       "label": "Upstream feeds",
+       "sub": "secdb, nodejs, php.net"
+      },
+      {
+       "id": "up",
+       "label": "apk upgrade",
+       "sub": "typed by hand"
+      },
+      {
+       "id": "rt",
+       "label": "Runtimes",
+       "sub": "PHP, Node, Python"
+      },
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "sub": "catalog rows"
+      },
+      {
+       "id": "rc",
+       "label": "OpenRC, sshd",
+       "sub": "runlevels, port 22"
+      }
+     ],
+     "links": [
+      {
+       "from": "repo",
+       "to": "idx",
+       "label": "apk update"
+      },
+      {
+       "from": "feeds",
+       "to": "idx",
+       "label": "which are fixes"
+      },
+      {
+       "from": "idx",
+       "to": "up",
+       "label": "pending P"
+      },
+      {
+       "from": "up",
+       "to": "rt",
+       "label": "new builds"
+      },
+      {
+       "from": "prep",
+       "to": "rc",
+       "label": "daemons"
+      }
+     ],
+     "formulas": [
+      [
+       "P: every p with I(p) < X(p)",
+       "pending: installed older than the index"
+      ],
+      [
+       "w = U − T",
+       "a fix waits until the next upgrade"
+      ],
+      [
+       "L = 1, D = 16",
+       "listening now; one command from listening"
+      ]
+     ]
+    },
+    {
+     "kind": "state",
+     "title": "A security fix's life on the bench",
+     "caption": "UML states, the innermost level: released upstream, in Alpine's index, pending on the bench, and installed only when someone upgrades.",
+     "states": [
+      {
+       "id": "rel",
+       "label": "Upstream",
+       "initial": true
+      },
+      {
+       "id": "alp",
+       "label": "In Alpine"
+      },
+      {
+       "id": "pend",
+       "label": "Pending"
+      },
+      {
+       "id": "inst",
+       "label": "Installed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "rel",
+       "to": "alp",
+       "label": "built"
+      },
+      {
+       "from": "alp",
+       "to": "pend",
+       "label": "apk update"
+      },
+      {
+       "from": "pend",
+       "to": "inst",
+       "label": "apk upgrade"
+      }
+     ],
+     "formulas": [
+      [
+       "w = U − T",
+       "the wait: no job sets U, a person does"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "data": {
+  "text": "Everything was read on 23 October 2026 in one terminal on the bench, as an unprivileged user; the one root-only reading, sshd -T, was taken through doas, and nothing was changed. Pending updates came from apk's version command, against an index dated 09:00 UTC that morning, and the history from /var/log/apk.log; each was then checked against Alpine's secdb, Node's dist index, php.net's release JSON and endoflife.date, fetched that day, and again against published advisories the same day (Section IX). Effective settings came from php83 -i, php85 -i and sshd -T; services from rc-update show -v, rc-status -a and netstat -tulpn; and each init script in no runlevel was traced with apk info -W to its package, then to its catalog row in copal-prep.sh.",
+  "table": {
+   "head": [
+    "Package",
+    "Installed",
+    "Available",
+    "Security?"
+   ],
+   "rows": [
+    [
+     "php83",
+     "8.3.36",
+     "—",
+     "done 22 Oct: CVE-2026-109618 and CVE-2026-109619 (unauthenticated RCE, 9.2)"
+    ],
+    [
+     "php85",
+     "8.5.12",
+     "—",
+     "done 22 Oct, current upstream"
+    ],
+    [
+     "nodejs",
+     "24.18.1",
+     "24.22.1",
+     "yes: Node security release, 21 Oct"
+    ],
+    [
+     "ada-libs",
+     "3.3.0",
+     "4.0.0",
+     "needed by nodejs 24.22.1"
+    ],
+    [
+     "python3",
+     "3.14.8",
+     "— (upstream 3.14.9)",
+     "upstream security release 21 Oct; not yet in Alpine"
+    ],
+    [
+     "ca-certificates",
+     "20261020",
+     "—",
+     "done 22 Oct: no emSign roots in the bundle"
+    ]
+   ]
+  },
+  "charts": [
+   {
+    "kind": "bars",
+    "title": "Services on the bench, by state",
+    "caption": "Test data: one service listens, thirteen start at boot, and sixteen more are installed but in no runlevel.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Listening",
+      "value": 1,
+      "note": "sshd, TCP 22"
+     },
+     {
+      "label": "Enabled at boot",
+      "value": 13,
+      "note": "default runlevel"
+     },
+     {
+      "label": "Installed, not enabled",
+      "value": 16,
+      "note": "Section IV-G"
+     }
+    ]
+   },
+   {
+    "kind": "bars",
+    "title": "The checklist's steps, by group",
+    "caption": "Test data: the eighteen steps of the checklist by group, from the updates first to the services last.",
+    "unit": "",
+    "bars": [
+     {
+      "label": "Update",
+      "value": 4
+     },
+     {
+      "label": "PHP",
+      "value": 4
+     },
+     {
+      "label": "Node",
+      "value": 2
+     },
+     {
+      "label": "Python",
+      "value": 1
+     },
+     {
+      "label": "sshd",
+      "value": 2
+     },
+     {
+      "label": "Services",
+      "value": 5
+     }
+    ]
+   }
+  ],
+  "simulation": "Neither chart is a simulation, and the report runs no model forward. Fig. T1 is a replay of the counts in Sections IV-F and IV-G: one listener, thirteen services in the default runlevel, and sixteen daemons installed in no runlevel. Fig. T2 counts Section VI's eighteen steps by group; seven of them carry a repo change to copal-prep.sh."
+ },
+ "sections": [
+  {
+   "heading": "I. Objective",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Five aims, one checklist",
+     "caption": "The big picture: five objectives, from the updates outstanding to a checklist that can be run top to bottom.",
+     "panels": [
+      {
+       "icon": "list",
+       "label": "Outstanding updates"
+      },
+      {
+       "icon": "gear",
+       "label": "Effective settings"
+      },
+      {
+       "icon": "network",
+       "label": "Services and ports"
+      },
+      {
+       "icon": "search",
+       "label": "Back to the catalog"
+      },
+      {
+       "icon": "check",
+       "label": "A checklist to run"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who the review is for",
+     "caption": "UML use cases: the author uses the review on the bench, and every Copal install gains from the catalog rows it traces.",
+     "system": "The review",
+     "actors": [
+      {
+       "id": "author",
+       "label": "The author",
+       "side": "left"
+      },
+      {
+       "id": "base",
+       "label": "Every Copal install",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Find outstanding updates"
+      },
+      {
+       "id": "c2",
+       "label": "Name what to harden"
+      },
+      {
+       "id": "c3",
+       "label": "List services, ports"
+      },
+      {
+       "id": "c4",
+       "label": "Trace catalog rows"
+      },
+      {
+       "id": "c5",
+       "label": "Write the checklist"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "c1"
+      ],
+      [
+       "author",
+       "c2"
+      ],
+      [
+       "author",
+       "c3"
+      ],
+      [
+       "author",
+       "c4"
+      ],
+      [
+       "author",
+       "c5"
+      ],
+      [
+       "base",
+       "c4"
+      ],
+      [
+       "base",
+       "c5"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "II. Materials",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "The materials",
+     "caption": "UML components: the bench and its runtimes, the OpenSSH it serves, the feeds it was checked against, and the copal script behind it.",
+     "system": "Materials, 23 October",
+     "parts": [
+      {
+       "id": "feeds",
+       "label": "Feeds",
+       "sub": "fetched 23 October"
+      },
+      {
+       "id": "copal",
+       "label": "copal",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "bench",
+       "label": "The bench",
+       "sub": "2,804 packages"
+      },
+      {
+       "id": "rt",
+       "label": "Runtimes",
+       "sub": "PHP, Node, Python"
+      },
+      {
+       "id": "ssh",
+       "label": "OpenSSH",
+       "sub": "managed block"
+      }
+     ],
+     "links": [
+      {
+       "from": "feeds",
+       "to": "bench",
+       "label": "checked against"
+      },
+      {
+       "from": "copal",
+       "to": "bench",
+       "label": "installed"
+      },
+      {
+       "from": "bench",
+       "to": "rt",
+       "label": "runs"
+      },
+      {
+       "from": "bench",
+       "to": "ssh",
+       "label": "serves"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "What was read, and how",
+     "caption": "The big picture: a bench of 2,804 packages, four feeds fetched on 23 October, one terminal, and one reading through doas.",
+     "panels": [
+      {
+       "icon": "server",
+       "label": "2,804 packages"
+      },
+      {
+       "icon": "globe",
+       "label": "Four feeds"
+      },
+      {
+       "icon": "terminal",
+       "label": "One terminal"
+      },
+      {
+       "icon": "key",
+       "label": "One doas reading"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "III. Method",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The method, in order",
+     "caption": "UML activity: the method in order, from the index's age to pending updates, upstream fixes, live settings, services and catalog rows.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Index age",
+       "kind": "start",
+       "sub": "09:00 UTC"
+      },
+      {
+       "id": "a",
+       "label": "Pending",
+       "kind": "action",
+       "sub": "apk version"
+      },
+      {
+       "id": "b",
+       "label": "Fixed upstream?",
+       "kind": "action",
+       "sub": "the feeds"
+      },
+      {
+       "id": "c",
+       "label": "Effective config",
+       "kind": "action",
+       "sub": "php -i, sshd -T"
+      },
+      {
+       "id": "d",
+       "label": "Services",
+       "kind": "action",
+       "sub": "rc-update"
+      },
+      {
+       "id": "f",
+       "label": "Catalog row",
+       "kind": "action",
+       "sub": "apk info -W"
+      },
+      {
+       "id": "e",
+       "label": "Evidence for VI",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "e"
+      }
+     ]
+    },
+    {
+     "kind": "story",
+     "title": "Read, never changed",
+     "caption": "The big picture: everything was read as an ordinary user, with one reading through doas, and nothing on the machine was changed.",
+     "panels": [
+      {
+       "icon": "eye",
+       "label": "Read as a user"
+      },
+      {
+       "icon": "key",
+       "label": "One reading via doas"
+      },
+      {
+       "icon": "cross",
+       "label": "Nothing changed"
+      },
+      {
+       "icon": "document",
+       "label": "Evidence for each line"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Pending, from the index",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "Pending, against the index on disk",
+     "caption": "UML sequence: the daily job refreshes the index; the author checks its age, lists what is pending and reads the history.",
+     "lifelines": [
+      {
+       "id": "job",
+       "label": "Daily job"
+      },
+      {
+       "id": "idx",
+       "label": "apk index"
+      },
+      {
+       "id": "author",
+       "label": "Author"
+      },
+      {
+       "id": "log",
+       "label": "apk.log"
+      }
+     ],
+     "messages": [
+      {
+       "from": "job",
+       "to": "idx",
+       "label": "apk update, 09:00 UTC"
+      },
+      {
+       "from": "author",
+       "to": "idx",
+       "label": "how old?"
+      },
+      {
+       "from": "idx",
+       "to": "author",
+       "label": "23 Oct, 09:00 UTC",
+       "reply": true
+      },
+      {
+       "from": "author",
+       "to": "idx",
+       "label": "apk version -l '<'"
+      },
+      {
+       "from": "idx",
+       "to": "author",
+       "label": "pending list",
+       "reply": true
+      },
+      {
+       "from": "author",
+       "to": "log",
+       "label": "read the history"
+      },
+      {
+       "from": "log",
+       "to": "author",
+       "label": "who ran what, when",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. Fixed, from upstream",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Each runtime against its own project",
+     "caption": "UML components: the pending list is checked against Node's index, php.net and Alpine's security database.",
+     "parts": [
+      {
+       "id": "p",
+       "label": "Pending list",
+       "sub": "newer build"
+      },
+      {
+       "id": "n",
+       "label": "Node's index",
+       "sub": "flags security"
+      },
+      {
+       "id": "php",
+       "label": "php.net",
+       "sub": "latest per branch"
+      },
+      {
+       "id": "sec",
+       "label": "Alpine secdb",
+       "sub": "release to CVEs"
+      }
+     ],
+     "links": [
+      {
+       "from": "p",
+       "to": "n",
+       "label": "Node?"
+      },
+      {
+       "from": "p",
+       "to": "php",
+       "label": "PHP?"
+      },
+      {
+       "from": "p",
+       "to": "sec",
+       "label": "which CVEs?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Configuration, as the runtime sees it",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "What is in force, not what a file says",
+     "caption": "The big picture: each runtime was asked for the values in force; sshd needs the host keys, so it ran under doas.",
+     "panels": [
+      {
+       "icon": "document",
+       "label": "What a file says"
+      },
+      {
+       "icon": "terminal",
+       "label": "php -i: in force"
+      },
+      {
+       "icon": "key",
+       "label": "sshd -T, under doas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Services: enabled, running, installed",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "Every init script, to its row",
+     "caption": "UML activity: runlevels, state and listeners first; each script in no runlevel is traced to its package, then to its catalog row.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "init.d scripts",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Runlevels",
+       "kind": "action",
+       "sub": "rc-update show"
+      },
+      {
+       "id": "b",
+       "label": "State",
+       "kind": "action",
+       "sub": "rc-status -a"
+      },
+      {
+       "id": "c",
+       "label": "Listeners",
+       "kind": "action",
+       "sub": "netstat -tulpn"
+      },
+      {
+       "id": "d",
+       "label": "In no runlevel",
+       "kind": "action"
+      },
+      {
+       "id": "f",
+       "label": "Its package",
+       "kind": "action",
+       "sub": "apk info -W"
+      },
+      {
+       "id": "g",
+       "label": "Its catalog row",
+       "kind": "action",
+       "sub": "copal-prep.sh"
+      },
+      {
+       "id": "e",
+       "label": "Sections IV-F, IV-G",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "f"
+      },
+      {
+       "from": "f",
+       "to": "g"
+      },
+      {
+       "from": "g",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. Limits",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Two readings out of reach",
+     "caption": "The big picture: without root, the daily Lynis report and root's crontab were out of reach; both became steps in Section VI.",
+     "panels": [
+      {
+       "icon": "lock",
+       "label": "Lynis report, 0640"
+      },
+      {
+       "icon": "lock",
+       "label": "Root's crontab"
+      },
+      {
+       "icon": "list",
+       "label": "Steps 2 and 3"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IV. Results",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "The findings at a glance",
+     "caption": "The big picture: PHP patched, Node waiting, Python's CA fix in, only sshd listening, and sixteen daemons switched off.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "PHP: patched"
+      },
+      {
+       "icon": "clock",
+       "label": "Node: waiting"
+      },
+      {
+       "icon": "shield",
+       "label": "Python: CA fixed"
+      },
+      {
+       "icon": "lock",
+       "label": "Only sshd listens"
+      },
+      {
+       "icon": "box",
+       "label": "16 daemons off"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Who reaches the bench, and how",
+     "caption": "UML use cases: the author runs code and fetches its dependencies; a stolen key reaches only sshd; a peer reaches any daemon once started.",
+     "system": "The bench",
+     "actors": [
+      {
+       "id": "author",
+       "label": "The author",
+       "side": "left"
+      },
+      {
+       "id": "thief",
+       "label": "A stolen key",
+       "side": "right"
+      },
+      {
+       "id": "peer",
+       "label": "A network peer",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Run PHP, Node, Python"
+      },
+      {
+       "id": "c2",
+       "label": "Fetch dependencies"
+      },
+      {
+       "id": "c3",
+       "label": "SSH in with a key"
+      },
+      {
+       "id": "c4",
+       "label": "Reach a started daemon"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "c1"
+      ],
+      [
+       "author",
+       "c2"
+      ],
+      [
+       "author",
+       "c3"
+      ],
+      [
+       "thief",
+       "c3"
+      ],
+      [
+       "peer",
+       "c4"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "A. Updates",
+   "after": "How the updates arrive",
+   "diagrams": [
+    {
+     "kind": "sequence",
+     "title": "How the updates arrived",
+     "caption": "UML sequence: PHP's fixes were in the index before the upgrade typed by hand; Node's arrived after it, and now waits as pending.",
+     "lifelines": [
+      {
+       "id": "up",
+       "label": "Upstream"
+      },
+      {
+       "id": "alp",
+       "label": "Alpine index"
+      },
+      {
+       "id": "job",
+       "label": "Daily job"
+      },
+      {
+       "id": "author",
+       "label": "Author"
+      },
+      {
+       "id": "bench",
+       "label": "Bench"
+      }
+     ],
+     "messages": [
+      {
+       "from": "up",
+       "to": "alp",
+       "label": "PHP 8.3.36, 8.5.12"
+      },
+      {
+       "from": "author",
+       "to": "bench",
+       "label": "apk upgrade, 20:22 UTC"
+      },
+      {
+       "from": "up",
+       "to": "alp",
+       "label": "Node 24.22.1"
+      },
+      {
+       "from": "job",
+       "to": "bench",
+       "label": "apk update, 09:00 UTC"
+      },
+      {
+       "from": "bench",
+       "to": "author",
+       "label": "nodejs pending",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "B. PHP",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Two PHP runtimes from one row",
+     "caption": "UML components: the catalog row installs PHP 8.3 and Composer, and Composer brings PHP 8.5, which has no debugger.",
+     "parts": [
+      {
+       "id": "row",
+       "label": "Languages row",
+       "sub": "PHP 8.3 + Composer"
+      },
+      {
+       "id": "p83",
+       "label": "php83",
+       "sub": "Xdebug loaded"
+      },
+      {
+       "id": "comp",
+       "label": "composer",
+       "sub": "2.10.3"
+      },
+      {
+       "id": "p85",
+       "label": "php85",
+       "sub": "not in world"
+      }
+     ],
+     "links": [
+      {
+       "from": "row",
+       "to": "p83",
+       "label": "installs"
+      },
+      {
+       "from": "row",
+       "to": "comp",
+       "label": "installs"
+      },
+      {
+       "from": "comp",
+       "to": "p85",
+       "label": "depends on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "C. Node",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Node and the libraries it links",
+     "caption": "UML components: Alpine's Node links the shared Brotli library, not its bundled copy, and the fixed release needs ada-libs 4.0.",
+     "parts": [
+      {
+       "id": "node",
+       "label": "node 24.18.1",
+       "sub": "TLS, DNS: own code"
+      },
+      {
+       "id": "brl",
+       "label": "brotli-libs",
+       "sub": "1.2.1, shared"
+      },
+      {
+       "id": "ada",
+       "label": "ada-libs",
+       "sub": "3.3.0, 4.0.0 waits"
+      },
+      {
+       "id": "dep",
+       "label": "deps/brotli",
+       "sub": "bundled, not used"
+      }
+     ],
+     "links": [
+      {
+       "from": "node",
+       "to": "brl",
+       "label": "libbrotlidec.so.1"
+      },
+      {
+       "from": "node",
+       "to": "ada",
+       "label": "24.22.1 needs 4.0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "D. Python",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "Where Python's certificates come from",
+     "caption": "UML components: Alpine's certifi returns the system bundle, which has no emSign certificate; a venv's own certifi does not.",
+     "parts": [
+      {
+       "id": "cert",
+       "label": "py3-certifi",
+       "sub": "certifi.where()"
+      },
+      {
+       "id": "bundle",
+       "label": "System bundle",
+       "sub": "ca-certificates.crt"
+      },
+      {
+       "id": "ca",
+       "label": "ca-certificates",
+       "sub": "20261020, no emSign"
+      },
+      {
+       "id": "venv",
+       "label": "A venv's certifi",
+       "sub": "upgrade pip by hand"
+      }
+     ],
+     "links": [
+      {
+       "from": "cert",
+       "to": "bundle",
+       "label": "returns"
+      },
+      {
+       "from": "ca",
+       "to": "bundle",
+       "label": "writes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "E. sshd",
+   "after": "The changes belong in Copal's managed block",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "How the managed block goes in",
+     "caption": "UML activity: the six lines go in Copal's managed block, which sshd checks before the file is swapped in; first in the file, its values win.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "Six lines added",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "Block first in file",
+       "kind": "action"
+      },
+      {
+       "id": "b",
+       "label": "sshd -t checks it",
+       "kind": "action"
+      },
+      {
+       "id": "c",
+       "label": "File swapped in",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Its values win",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "b"
+      },
+      {
+       "from": "b",
+       "to": "c"
+      },
+      {
+       "from": "c",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "F. Services",
+   "after": "**No firewall is running.**",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Services at boot, and no net",
+     "caption": "The big picture: one listener, thirteen services at boot, iiod crashing on hardware that is not there, and no firewall running.",
+     "panels": [
+      {
+       "icon": "network",
+       "label": "Listening: TCP 22"
+      },
+      {
+       "icon": "power",
+       "label": "13 at boot"
+      },
+      {
+       "icon": "bug",
+       "label": "iiod crashes"
+      },
+      {
+       "icon": "cross",
+       "label": "No firewall"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "G. Installed, not enabled",
+   "after": "The full-monty bundle",
+   "diagrams": [
+    {
+     "kind": "state",
+     "title": "One command from listening",
+     "caption": "UML states: a stopped daemon is one command from enabled, and then listening with a stock configuration; or it is removed.",
+     "states": [
+      {
+       "id": "inst",
+       "label": "Installed, stopped",
+       "initial": true
+      },
+      {
+       "id": "en",
+       "label": "Enabled"
+      },
+      {
+       "id": "lis",
+       "label": "Listening, stock config"
+      },
+      {
+       "id": "rem",
+       "label": "Removed",
+       "final": true
+      }
+     ],
+     "transitions": [
+      {
+       "from": "inst",
+       "to": "en",
+       "label": "rc-update add"
+      },
+      {
+       "from": "en",
+       "to": "lis",
+       "label": "boot or start"
+      },
+      {
+       "from": "inst",
+       "to": "rem",
+       "label": "apk del"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "V. Discussion",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Luck, runtimes, and what is switched off",
+     "caption": "The big picture: the upgrade was luck, the runtimes serve nothing, and most of the risk is what is installed and switched off.",
+     "panels": [
+      {
+       "icon": "clock",
+       "label": "Upgrade by luck"
+      },
+      {
+       "icon": "code",
+       "label": "Runtimes serve nothing"
+      },
+      {
+       "icon": "box",
+       "label": "Risk: switched off"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "Let the daily job say so",
+     "caption": "UML sequence, as step four proposes: the daily job lists what is pending, security first, and the desktop announces it.",
+     "lifelines": [
+      {
+       "id": "job",
+       "label": "Daily job"
+      },
+      {
+       "id": "idx",
+       "label": "apk index"
+      },
+      {
+       "id": "desk",
+       "label": "Desktop"
+      },
+      {
+       "id": "author",
+       "label": "Author"
+      }
+     ],
+     "messages": [
+      {
+       "from": "job",
+       "to": "idx",
+       "label": "apk update"
+      },
+      {
+       "from": "job",
+       "to": "idx",
+       "label": "apk version -l '<'"
+      },
+      {
+       "from": "idx",
+       "to": "job",
+       "label": "pending, security first",
+       "reply": true
+      },
+      {
+       "from": "job",
+       "to": "desk",
+       "label": "a pending: line"
+      },
+      {
+       "from": "desk",
+       "to": "author",
+       "label": "a fix announced"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VI. The checklist",
+   "diagrams": [
+    {
+     "kind": "activity",
+     "title": "The checklist, top to bottom",
+     "caption": "UML activity: the checklist runs in order, the updates first, then PHP, Node, Python and sshd, and the services last.",
+     "steps": [
+      {
+       "id": "st",
+       "label": "Start",
+       "kind": "start"
+      },
+      {
+       "id": "u",
+       "label": "Update",
+       "kind": "action",
+       "sub": "steps 1 to 4"
+      },
+      {
+       "id": "p",
+       "label": "PHP",
+       "kind": "action",
+       "sub": "steps 5 to 8"
+      },
+      {
+       "id": "n",
+       "label": "Node",
+       "kind": "action",
+       "sub": "steps 9 and 10"
+      },
+      {
+       "id": "y",
+       "label": "Python",
+       "kind": "action",
+       "sub": "step 11"
+      },
+      {
+       "id": "s",
+       "label": "sshd",
+       "kind": "action",
+       "sub": "steps 12 and 13"
+      },
+      {
+       "id": "v",
+       "label": "Services",
+       "kind": "action",
+       "sub": "steps 14 to 18"
+      },
+      {
+       "id": "en",
+       "label": "Done",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "st",
+       "to": "u"
+      },
+      {
+       "from": "v",
+       "to": "en"
+      },
+      {
+       "from": "u",
+       "to": "p"
+      },
+      {
+       "from": "p",
+       "to": "n"
+      },
+      {
+       "from": "n",
+       "to": "y"
+      },
+      {
+       "from": "y",
+       "to": "s"
+      },
+      {
+       "from": "s",
+       "to": "v"
+      }
+     ]
+    },
+    {
+     "kind": "usecase",
+     "title": "Bench steps and repo steps",
+     "caption": "UML use cases: the author runs each step on the bench; steps marked repo change the prep script, which carries them to every install.",
+     "system": "The checklist",
+     "actors": [
+      {
+       "id": "author",
+       "label": "The author",
+       "side": "left"
+      },
+      {
+       "id": "prep",
+       "label": "copal-prep.sh",
+       "side": "right"
+      },
+      {
+       "id": "base",
+       "label": "Every Copal install",
+       "side": "right"
+      }
+     ],
+     "cases": [
+      {
+       "id": "c1",
+       "label": "Upgrade Node first"
+      },
+      {
+       "id": "c2",
+       "label": "Remove php83"
+      },
+      {
+       "id": "c3",
+       "label": "Tighten sshd"
+      },
+      {
+       "id": "c4",
+       "label": "Change the prep script"
+      },
+      {
+       "id": "c5",
+       "label": "Disable iiod, enable ufw"
+      },
+      {
+       "id": "c6",
+       "label": "Reach every install"
+      }
+     ],
+     "links": [
+      [
+       "author",
+       "c1"
+      ],
+      [
+       "author",
+       "c2"
+      ],
+      [
+       "author",
+       "c3"
+      ],
+      [
+       "author",
+       "c4"
+      ],
+      [
+       "author",
+       "c5"
+      ],
+      [
+       "prep",
+       "c4"
+      ],
+      [
+       "base",
+       "c6"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VII. Suggested removals (bench)",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Ten rows to remove",
+     "caption": "The big picture: ten rows to remove with apk del, the clients the author uses kept, and nothing removed yet.",
+     "panels": [
+      {
+       "icon": "box",
+       "label": "Ten rows to remove"
+      },
+      {
+       "icon": "cross",
+       "label": "apk del each"
+      },
+      {
+       "icon": "check",
+       "label": "Keep the clients"
+      },
+      {
+       "icon": "eye",
+       "label": "Nothing removed yet"
+      }
+     ]
+    },
+    {
+     "kind": "activity",
+     "title": "One removal",
+     "caption": "UML activity: each row is removed with apk del; where another package depends on it, apk refuses and names it, and the row is kept.",
+     "steps": [
+      {
+       "id": "s",
+       "label": "A row of VII",
+       "kind": "start"
+      },
+      {
+       "id": "a",
+       "label": "doas apk del",
+       "kind": "action"
+      },
+      {
+       "id": "d",
+       "label": "Refused?",
+       "kind": "decision"
+      },
+      {
+       "id": "k",
+       "label": "Row kept",
+       "kind": "action"
+      },
+      {
+       "id": "r",
+       "label": "Removed",
+       "kind": "action"
+      },
+      {
+       "id": "e",
+       "label": "Next row",
+       "kind": "end"
+      }
+     ],
+     "edges": [
+      {
+       "from": "s",
+       "to": "a"
+      },
+      {
+       "from": "a",
+       "to": "d"
+      },
+      {
+       "from": "d",
+       "to": "k",
+       "label": "yes"
+      },
+      {
+       "from": "d",
+       "to": "r",
+       "label": "no"
+      },
+      {
+       "from": "k",
+       "to": "e"
+      },
+      {
+       "from": "r",
+       "to": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "VIII. Proposed backlog entries",
+   "after": "**SEC-1** Daily job announces",
+   "diagrams": [
+    {
+     "kind": "component",
+     "title": "From checklist steps to backlog entries",
+     "caption": "UML components: the checklist's repo steps become eight backlog entries, not yet written to the backlog.",
+     "parts": [
+      {
+       "id": "vi",
+       "label": "Section VI",
+       "sub": "18 steps"
+      },
+      {
+       "id": "sec",
+       "label": "SEC-1 to SEC-8",
+       "sub": "8 entries"
+      },
+      {
+       "id": "bl",
+       "label": "docs/backlog.md",
+       "sub": "not yet written"
+      }
+     ],
+     "links": [
+      {
+       "from": "vi",
+       "to": "sec",
+       "label": "repo steps"
+      },
+      {
+       "from": "sec",
+       "to": "bl",
+       "label": "to be written"
+      }
+     ]
+    },
+    {
+     "kind": "bars",
+     "title": "The entries, by area",
+     "caption": "Test data: the eight proposed entries by area, two for PHP and two for the services.",
+     "unit": "",
+     "bars": [
+      {
+       "label": "Update",
+       "value": 1
+      },
+      {
+       "label": "PHP",
+       "value": 2
+      },
+      {
+       "label": "Node",
+       "value": 1
+      },
+      {
+       "label": "Python",
+       "value": 1
+      },
+      {
+       "label": "sshd",
+       "value": 1
+      },
+      {
+       "label": "Services",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IX. Addendum: checked against the web (23 October 2026)",
+   "after": "**PHP**: confirmed, and more serious",
+   "diagrams": [
+    {
+     "kind": "story",
+     "title": "Checked against the web",
+     "caption": "The big picture: PHP and Node confirmed, Python corrected, Node 26's date confirmed, and iiod's port not confirmed.",
+     "panels": [
+      {
+       "icon": "check",
+       "label": "PHP: confirmed, worse"
+      },
+      {
+       "icon": "check",
+       "label": "Node: confirmed"
+      },
+      {
+       "icon": "wrench",
+       "label": "Python: corrected"
+      },
+      {
+       "icon": "star",
+       "label": "Node 26 LTS: confirmed"
+      },
+      {
+       "icon": "search",
+       "label": "iiod: unconfirmed"
+      }
+     ]
+    },
+    {
+     "kind": "sequence",
+     "title": "The same-day check",
+     "caption": "UML sequence: at the author's request the findings were checked against published advisories the same day, and the corrections folded in.",
+     "lifelines": [
+      {
+       "id": "author",
+       "label": "Author"
+      },
+      {
+       "id": "review",
+       "label": "The review"
+      },
+      {
+       "id": "adv",
+       "label": "Advisories"
+      }
+     ],
+     "messages": [
+      {
+       "from": "author",
+       "to": "review",
+       "label": "check against the web"
+      },
+      {
+       "from": "review",
+       "to": "adv",
+       "label": "read advisories"
+      },
+      {
+       "from": "adv",
+       "to": "review",
+       "label": "confirm or correct",
+       "reply": true
+      },
+      {
+       "from": "review",
+       "to": "author",
+       "label": "corrections folded in",
+       "reply": true
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "corrections": [
+  {
+   "find": "Node's fix entered the index nine hours later.",
+   "note": "Nine hours does not follow from the times given here. The bench's index is refreshed only by the daily job at 09:00 UTC, and the first run after the 20:22 UTC upgrade of 22 October was at 09:00 UTC on 23 October, 12 h 38 min later. The report gives no time for Node's arrival in Alpine's own index, against which nine hours could be checked."
+  },
+  {
+   "find": "missed the upgrade by nine\nhours.",
+   "note": "See the correction in Section IV-A: by the times the report gives, the bench's next index refresh came 12 h 38 min after the upgrade."
+  }
+ ],
+ "bridges": [
+  {
+   "after": "How the updates arrive",
+   "done": "PHP patched; Node's fix still waits",
+   "next": "how long each line is supported",
+   "icon": "clock"
+  },
+  {
+   "after": "Xdebug itself is configured well",
+   "done": "two PHP runtimes and their settings",
+   "next": "what matters when nothing serves PHP",
+   "icon": "gear"
+  },
+  {
+   "after": "The 24.22.1 security update is outstanding",
+   "done": "Node's fix waits in the index",
+   "next": "what already holds, and what is missing",
+   "icon": "lock"
+  },
+  {
+   "after": "**What holds.**",
+   "done": "what sshd already refuses",
+   "next": "six settings to tighten",
+   "icon": "key"
+  },
+  {
+   "after": "**iiod is enabled and crashed.**",
+   "done": "three findings among the boot services",
+   "next": "no firewall behind any of them",
+   "icon": "shield"
+  },
+  {
+   "after": "The worry that started this",
+   "done": "an upgrade by luck, not process",
+   "next": "what hardening a runtime means here",
+   "icon": "scale"
+  },
+  {
+   "after": "`doas apk update && doas apk upgrade --available`: brings",
+   "done": "the update steps, Node first",
+   "next": "PHP, Node and Python",
+   "icon": "list"
+  },
+  {
+   "after": "**repo**: add these lines to the managed block",
+   "done": "the runtimes and sshd",
+   "next": "services, the firewall and removals",
+   "icon": "power"
+  }
+ ],
+ "update": "Later work changed parts of this story, though no record says the checklist was run. On 29 October, orrery's *Two Copal Machines Join the Fleet* gave the fleet's eight Linux machines, five of them Copal, an upgrade daily and at boot (fleet-auto-update.sh; on Alpine, busybox crond at 2:00): a cadence by timer, which Section V declines for the machine the author develops on, where step 4 proposes an announcement instead; the bench, a guest under UTM, is not among the eight machines it lists. On 1 November, *A Dead Clock Battery and an Expired Certificate* saw the per-source penalties that Section IV-E counts as holding cut both ways: each refusal of an expired operator certificate cost the Mac's address a penalty in OpenSSH 10.3, and sshd dropped its connections, the fleet keeper's among them, 104, 26 and 6 times on the three Copal machines. And as of copal's main branch on 5 December, copal-prep.sh has none of the repo steps: the Languages row still installs php83, Copal's managed sshd block has none of step 12's six lines, build_npm still runs npm ci --no-audit with no audit after it, stage 14 still enables iiod without looking for IIO hardware and still installs pyadi-iio with pip --break-system-packages, and docs/backlog.md has no SEC entries. The file has grown to 39,954 lines, so the line numbers cited here have moved: the Languages row now stands at line 4790."
+}

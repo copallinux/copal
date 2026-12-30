@@ -6,7 +6,7 @@
 # category: Handover
 # step:     Hand root over to the admin user
 # weight:   4
-# levels:   server medium full
+# levels:   server console medium full
 # summary:  Locks the root account and hands administration to your own account through doas. It
 #           checks that the account works first, so it cannot lock you out.
 
