@@ -16228,6 +16228,11 @@ class CopalTwitterPhotosIE(TwitterIE, plugin_name='copal'):
     def _graphql_to_legacy(self, data, twid):
         status = super()._graphql_to_legacy(data, twid)
         result = traverse_obj(data, ('tweetResult', 'result', {dict})) or {}
+        if not result or result.get('__typename') == 'TweetTombstone':
+            # A deleted post is an empty answer or a bare tombstone, and the
+            # stock extractor goes on to look for a video in it. ytq knows
+            # these words, and does not ask for a sign-in over them.
+            raise ExtractorError('X says this post is gone: deleted, or taken down', expected=True)
         result = traverse_obj(result, ('tweet', {dict})) or result
         note = traverse_obj(result, ('note_tweet', 'note_tweet_results', 'result', {dict})) or {}
         if note.get('text'):
